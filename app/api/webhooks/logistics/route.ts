@@ -44,27 +44,6 @@ export async function POST(request: NextRequest) {
     );
   }
   if (!authCheck.valid) {
-    try {
-      const kv = (globalThis as any)?.[Symbol.for('__cloudflare-request-context__')]?.env?.RATE_LIMIT_KV;
-      if (kv && typeof kv.put === 'function') {
-        const bodyPreview = await request.clone().text().catch(() => '');
-        await kv.put(
-          'debug:last-shiprocket-401',
-          JSON.stringify({
-            ts: new Date().toISOString(),
-            headerNames: Array.from(request.headers.keys()),
-            hasXApiKey: apiKeyHeader !== null,
-            xApiKeyLen: apiKeyHeader ? apiKeyHeader.length : 0,
-            xApiKeyPrefix: apiKeyHeader ? apiKeyHeader.slice(0, 6) : null,
-            bodyLen: bodyPreview.length,
-            bodyPreview: bodyPreview.slice(0, 200),
-          }),
-          { expirationTtl: 600 }
-        );
-      }
-    } catch {
-      // ignore diagnostic errors
-    }
     return NextResponse.json({ error: 'Invalid webhook security token' }, { status: 401 });
   }
 
