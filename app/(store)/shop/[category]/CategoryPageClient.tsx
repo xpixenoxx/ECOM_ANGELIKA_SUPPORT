@@ -952,38 +952,6 @@ export function CategoryPageClient({
           </div>
         </section>
       )}
-      {/* Concierge Assistance Desk (from Shop & Category Page Editors) */}
-      {activeCategoryContent?.concierge?.enabled && (
-        <section className="py-12 bg-[var(--color-snow)] border-t border-[var(--color-whisper)]">
-          <div className="container-custom px-6">
-            <div className="max-w-4xl mx-auto rounded-2xl bg-[var(--color-ink)] text-white p-6 sm:p-10 border border-[var(--color-gold)]/40 shadow-lg flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="space-y-2 text-center md:text-left">
-                <span className="inline-block px-3 py-0.5 rounded-full bg-[var(--color-gold)]/20 border border-[var(--color-gold)]/40 text-[var(--color-gold)] text-[10px] font-bold uppercase tracking-widest">
-                  Personal Styling Concierge
-                </span>
-                <h2 className="text-[var(--font-display)] text-2xl sm:text-3xl font-normal text-white">
-                  {activeCategoryContent.concierge.title || 'Need Bespoke Sizing or Styling?'}
-                </h2>
-                {activeCategoryContent.concierge.subtitle && (
-                  <p className="text-sm text-white/80 max-w-xl leading-relaxed">
-                    {activeCategoryContent.concierge.subtitle}
-                  </p>
-                )}
-              </div>
-              {activeCategoryContent.concierge.link && (
-                <Link
-                  href={activeCategoryContent.concierge.link}
-                  target={activeCategoryContent.concierge.link.startsWith('http') ? '_blank' : undefined}
-                  rel={activeCategoryContent.concierge.link.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  className="px-6 py-3 rounded-full bg-gradient-to-r from-[var(--color-gold)] to-[var(--color-gold-hover)] text-[var(--color-ink)] font-semibold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all shrink-0"
-                >
-                  Chat with Vidhya →
-                </Link>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }
