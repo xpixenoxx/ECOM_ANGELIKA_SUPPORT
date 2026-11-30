@@ -4,14 +4,13 @@ compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env"]
 pages_build_output_dir = ".vercel/output/static"
 
 # Non-secret public/runtime configuration (source of truth for Cloudflare Pages).
-# IMPORTANT: NEVER place secrets or test credentials in this file.
-# Configure ALL secrets and live/test gateway keys in Cloudflare Pages Dashboard ->
-# Settings -> Variables and Secrets:
-#   - SUPABASE_SERVICE_ROLE_KEY, OTP_SECRET, ORDER_TOKEN_SECRET, REVALIDATE_SECRET
-#   - RAZORPAY_ENV, NEXT_PUBLIC_RAZORPAY_ENV, RAZORPAY_KEY_ID, NEXT_PUBLIC_RAZORPAY_KEY_ID
+# IMPORTANT: NEVER place secrets in this file.
+# Secrets (key_secret, webhook_secret, passwords, tokens) live ONLY in
+# Cloudflare Pages Dashboard -> Settings -> Variables and Secrets:
+#   - SUPABASE_SERVICE_ROLE_KEY, OTP_SECRET, ORDER_TOKEN_SECRET
+#   - REVALIDATE_SECRET, REVALIDATION_SECRET, RESEND_API_KEY
 #   - RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET
-#   - SHIPROCKET_EMAIL, SHIPROCKET_PASSWORD, SHIPROCKET_WEBHOOK_TOKEN
-#   - RESEND_API_KEY
+#   - SHIPROCKET_PASSWORD, SHIPROCKET_WEBHOOK_TOKEN
 [vars]
 NODE_VERSION = "20"
 NEXT_PUBLIC_SITE_URL = "https://angelikafashions.com"
@@ -20,6 +19,13 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOi
 EMAIL_FROM = "Angelika Fashions <vidhya@angelikafashions.com>"
 SHIPROCKET_PICKUP_LOCATION = "Primary"
 SHIPROCKET_PICKUP_PINCODE = "500069"
+# Razorpay gateway mode & public key (non-secret — safe to commit)
+RAZORPAY_ENV = "live"
+NEXT_PUBLIC_RAZORPAY_ENV = "live"
+RAZORPAY_KEY_ID = "rzp_live_U6IcKzXaWUnTyM"
+NEXT_PUBLIC_RAZORPAY_KEY_ID = "rzp_live_U6IcKzXaWUnTyM"
+# Shiprocket account email (non-secret — safe to commit)
+SHIPROCKET_EMAIL = "jaaagtest@gmail.com"
 
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"
