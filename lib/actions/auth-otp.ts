@@ -86,7 +86,7 @@ function generateOtpEmailHtml(params: {
   <div style="max-width: 560px; margin: 30px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #EAE3D9; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
     <!-- Header banner -->
     <div style="background: linear-gradient(135deg, #1C1917 0%, #2A2421 100%); padding: 32px 24px; text-align: center; border-bottom: 3px solid #C9A84C;">
-      <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; font-weight: 600;">Angelika Atelier &bull; Security</p>
+      <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; font-weight: 600;">Angelika Fashions &bull; Security</p>
       <h1 style="margin: 0; font-size: 24px; font-weight: 500; color: #FFFFFF; letter-spacing: 1.5px; font-family: Georgia, serif;">ANGELIKA FASHIONS</h1>
       <p style="margin: 6px 0 0 0; font-size: 12px; color: #A8A29E; letter-spacing: 1px; text-transform: uppercase;">Haute Couture &amp; Heritage Silks</p>
     </div>

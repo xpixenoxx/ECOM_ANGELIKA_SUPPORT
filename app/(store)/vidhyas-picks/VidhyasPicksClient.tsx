@@ -1074,7 +1074,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
         </div>
       </section>
 
-      {/* Streamlined Atelier Styling Concierge Strip */}
+      {/* Streamlined Boutique Styling Concierge Strip */}
       <section className="py-10 sm:py-14 bg-[#FAF8F5] border-t border-[var(--color-whisper)]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="rounded-2xl bg-[#1A1A1A] text-white p-6 sm:p-10 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-6">

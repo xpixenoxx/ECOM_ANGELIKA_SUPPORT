@@ -46,7 +46,7 @@ export const CIRCLE_QUICK_TEMPLATES = [
     cta_link: '/shop/lehengas',
   },
   {
-    title: 'Exclusive Circle Member Privilege: 15% Atelier Gift',
+    title: 'Exclusive Circle Member Privilege: 15% Boutique Gift',
     subject: 'Your Private Angelika Circle Privilege Code: CIRCLE15',
     content: 'As a cherished member of the Angelika Circle, enjoy a complimentary 15% styling gift on all handwoven sarees and anarkali sets this weekend. Use code CIRCLE15 at checkout.',
     cta_text: 'Shop with CIRCLE15',
@@ -54,7 +54,7 @@ export const CIRCLE_QUICK_TEMPLATES = [
   },
   {
     title: 'Bespoke Blouse Stitching & Styling Masterclass',
-    subject: 'Atelier Note: How to Measure and Pair Handcrafted Blouses with Vidhya',
+    subject: 'Boutique Note: How to Measure and Pair Handcrafted Blouses with Vidhya',
     content: 'Discover the art of royal Indian drapery. In our new styling guide, designer Vidhya shares measurement tips for customized necklines, sleeve embellishments, and pairing heritage textiles.',
     cta_text: 'Read Styling Guide',
     cta_link: '/size-finder',

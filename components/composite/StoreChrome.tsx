@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { AtelierCurtain } from '@/components/composite/AtelierCurtain';
+import { BoutiqueCurtain } from '@/components/composite/BoutiqueCurtain';
 
 interface StoreChromeProps {
   header: ReactNode;
@@ -17,7 +17,7 @@ interface StoreChromeProps {
 /**
  * Hides the global storefront navbar, announcement bar, logo, and footer on `/checkout`,
  * `/login`, and `/register` so auth and checkout render as distraction-free luxury flows,
- * and mounts the signature centered-logo Atelier Curtain across every storefront load & navigation.
+ * and mounts the signature centered-logo Boutique Curtain across every storefront load & navigation.
  */
 export function StoreChrome({
   header,
@@ -39,7 +39,7 @@ export function StoreChrome({
 
   return (
     <div className="flex min-h-screen min-h-dvh flex-col">
-      <AtelierCurtain
+      <BoutiqueCurtain
         logoUrl={logoUrl}
         brandName={brandName}
         brandTagline={brandTagline}

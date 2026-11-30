@@ -665,7 +665,7 @@ export function ProductClient({
                   )}
                 </button>
 
-                {/* Quiet Secondary Utility Row (Buy Now + Atelier Styling) */}
+                {/* Quiet Secondary Utility Row (Buy Now + Boutique Styling) */}
                 <div className="pt-1.5 flex items-center justify-between text-[11px] text-[#6E6A63]">
                   <button
                     type="button"

@@ -134,7 +134,7 @@ function extractVoucherCodesFromTransactions(transactions: LoyaltyTransaction[])
 
 /**
  * Single fast parallel SSR loader for /account and /account/loyalty.
- * Loads profile, orders, loyalty ledger, redeemed vouchers, and Atelier broadcasts together.
+ * Loads profile, orders, loyalty ledger, redeemed vouchers, and Boutique broadcasts together.
  */
 export async function getCustomerAccountOverview(): Promise<CustomerAccountOverview> {
   const emptyLoyalty: CustomerLoyaltySummary = {

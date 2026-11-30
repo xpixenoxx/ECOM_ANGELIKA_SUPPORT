@@ -391,7 +391,7 @@ export async function getAnalyticsData(
     total: trafficTotal,
     sources: [
       {
-        source: 'Direct Atelier',
+        source: 'Direct Boutique',
         visits: Math.round(trafficTotal * 0.41),
         percentage: 41.0,
         trend: 'up',

@@ -175,9 +175,10 @@ export default function HomePageClient({
         ? Math.round(((compareNum - priceNum) / compareNum) * 100)
         : 0
     );
+    const cleanItemSlug = (item.slug || item.href?.replace(/^\/product\//, '') || (item.name ? item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : `product-${idx + 1}`)).replace(/^\/product\//, '');
     return {
       id: item.id || `vp-${idx + 1}`,
-      slug: item.slug || (item.name ? item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `product-${idx + 1}`),
+      slug: cleanItemSlug,
       name: item.name || '',
       variant_id: null,
       price: priceNum,
@@ -268,10 +269,10 @@ export default function HomePageClient({
           >
             {/* Brand Signature Headline - Exact Luxury Editorial Style */}
             <div className="flex flex-col items-start gap-1 mb-6">
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12]">
-                {headlinePrimary}{' '}
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
+                <span className="text-white font-semibold">{headlinePrimary}</span>{' '}
                 {headlineHighlight && (
-                  <span className="font-serif italic font-light text-gradient-gold">
+                  <span className="font-serif italic font-light text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
                     {headlineHighlight}
                   </span>
                 )}
@@ -291,17 +292,17 @@ export default function HomePageClient({
               {primaryCtaText && (
                 <Link
                   href={primaryCtaLink}
-                  className="group relative inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-[#111111] bg-[#FBF4EC] hover:bg-white transition-all duration-300 shadow-md hover:shadow-xl"
+                  className="group relative inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-white bg-[#1A1A1A] hover:bg-black active:scale-[0.98] border border-white/30 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer"
                 >
-                  <span>{primaryCtaText}</span>
-                  <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-300">&rarr;</span>
+                  <span className="text-white font-medium">{primaryCtaText}</span>
+                  <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-300 text-white">&rarr;</span>
                 </Link>
               )}
               {secondaryCtaText && (
                 <Link
                   href={secondaryCtaLink}
                   style={{ color: '#FAF6F0' }}
-                  className="inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-medium text-[#FAF6F0] border border-white/50 hover:border-white hover:bg-white/10 transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]"
+                  className="inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-medium text-white border-2 border-white hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
                 >
                   {secondaryCtaText}
                 </Link>
@@ -381,11 +382,7 @@ export default function HomePageClient({
                     category={product.category?.name || ''}
                     isVidhyasPick={product.is_vidyas_pick}
                     discount={product.discount}
-                    href={
-                      product.slug
-                        ? `/product/${product.slug}`
-                        : `/product/${(product.name || '').toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')}`
-                    }
+                    href={`/product/${product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`}
                     onAddToBag={() => handleAddToBag(product)}
                     onAddToWishlist={() => handleToggleWishlist(product)}
                     isWishlisted={isInWishlist(product.slug || product.id)}
@@ -500,9 +497,9 @@ export default function HomePageClient({
                     const origPrice = product.originalPrice ?? product.compare_at_price ?? undefined;
                     const isVPick = product.isVidhyasPick ?? product.is_vidyas_pick ?? false;
                     const productHref =
+                      (product.slug && `/product/${product.slug.replace(/^\/product\//, '')}`) ||
                       (product.href && product.href.startsWith('/product/') && product.href) ||
-                      (product.slug && `/product/${product.slug}`) ||
-                      (product.name && `/product/${product.name.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')}`) ||
+                      (product.name && `/product/${product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`) ||
                       '/shop';
 
                     return (
@@ -589,7 +586,7 @@ export default function HomePageClient({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
               >
-                {/* Left: Layered Sculptural Atelier Portrait Collage (Unboxed, True 1:1 Proportion) */}
+                {/* Left: Layered Sculptural Boutique Portrait Collage (Unboxed, True 1:1 Proportion) */}
                 <div className="lg:col-span-5 relative pb-10 sm:pb-12 pr-4 sm:pr-8">
                   {/* Offset Architectural Antique-Gold Double Frame */}
                   <div
@@ -607,7 +604,7 @@ export default function HomePageClient({
                     />
                   </div>
 
-                  {/* Overlapping Floating Handmade-Paper Atelier Quote Card */}
+                  {/* Overlapping Floating Handmade-Paper Boutique Quote Card */}
                   {storyQuote && (
                     <figure className="relative sm:absolute sm:bottom-0 sm:right-0 mt-4 sm:mt-0 z-10 max-w-[330px] bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_18px_40px_rgba(24,18,10,0.12)]">
                       <span
@@ -697,10 +694,10 @@ export default function HomePageClient({
                   >
                     <Link
                       href={primaryCtaLink}
-                      className="min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#171310] hover:bg-[#2E261E] text-[#FAF6F0] text-xs font-bold uppercase tracking-[0.2em] transition-colors"
+                      className="min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#1A1A1A] hover:bg-black active:scale-[0.98] text-white text-xs font-bold uppercase tracking-[0.2em] transition-all shadow-md hover:shadow-xl cursor-pointer"
                     >
-                      <span>{primaryCtaText}</span>
-                      <span aria-hidden="true">→</span>
+                      <span className="text-white">{primaryCtaText}</span>
+                      <span aria-hidden="true" className="text-white">→</span>
                     </Link>
                     <Link
                       href={whatsappLink}

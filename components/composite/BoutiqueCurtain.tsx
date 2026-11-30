@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
-interface AtelierCurtainProps {
+interface BoutiqueCurtainProps {
   logoUrl?: string;
   brandName?: string;
   brandTagline?: string;
@@ -79,7 +79,7 @@ const COUTURE_THEMES: CoutureDrapeTheme[] = [
   },
 ];
 
-const ATELIER_WHISPERS = [
+const BOUTIQUE_WHISPERS = [
   'Grace in Every Drape',
   'Pure Handloom Heritage',
   'Curated by Vidhya',
@@ -445,10 +445,10 @@ function preloadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-export function AtelierCurtain({
+export function BoutiqueCurtain({
   logoUrl = '/images/logo.png',
   brandName = 'Angelika',
-}: AtelierCurtainProps) {
+}: BoutiqueCurtainProps) {
   const pathname = usePathname() || '/';
 
   const [phase, setPhase] = useState<CurtainPhase>('holding');
@@ -475,7 +475,7 @@ export function AtelierCurtain({
   phaseRef.current = phase;
 
   const theme = COUTURE_THEMES[themeIndex] ?? COUTURE_THEMES[0]!;
-  const whisper = ATELIER_WHISPERS[whisperIndex] ?? ATELIER_WHISPERS[0]!;
+  const whisper = BOUTIQUE_WHISPERS[whisperIndex] ?? BOUTIQUE_WHISPERS[0]!;
 
   // Use studio-isolated transparent logo variants for default Angelika logo; honor custom admin uploads cleanly
   const isDefaultBrandLogo =
@@ -589,7 +589,7 @@ export function AtelierCurtain({
 
       // Alternate luminous Champagne Silk <-> Heirloom Mulberry Velvet & rotate whisper
       setThemeIndex((prev) => (prev + 1) % COUTURE_THEMES.length);
-      setWhisperIndex((prev) => (prev + 1) % ATELIER_WHISPERS.length);
+      setWhisperIndex((prev) => (prev + 1) % BOUTIQUE_WHISPERS.length);
 
       pendingOpenRef.current = false;
       clearAllTimers();
@@ -627,7 +627,7 @@ export function AtelierCurtain({
       lastNavTimeRef.current = now;
       setIsRapidNav(rapid);
       setThemeIndex((prev) => (prev + 1) % COUTURE_THEMES.length);
-      setWhisperIndex((prev) => (prev + 1) % ATELIER_WHISPERS.length);
+      setWhisperIndex((prev) => (prev + 1) % BOUTIQUE_WHISPERS.length);
       setPhase('holding');
     }
 
@@ -957,7 +957,7 @@ export function AtelierCurtain({
       data-curtain-phase={phase}
       data-curtain-theme={theme.id}
       data-curtain-webgl={webglReady ? 'active' : 'fallback'}
-      className={`atelier-curtain-root fixed inset-0 z-[9999] overflow-hidden select-none ${pointerClass}`}
+      className={`boutique-curtain-root fixed inset-0 z-[9999] overflow-hidden select-none ${pointerClass}`}
       style={
         reducedMotion
           ? {
@@ -1007,10 +1007,10 @@ export function AtelierCurtain({
         }}
       />
 
-      {/* Razor-Sharp, Uncropped Angelika Couture Ribbon Logo & Poetic Atelier Whisper */}
+      {/* Razor-Sharp, Uncropped Angelika Couture Ribbon Logo & Poetic Couture Whisper */}
       <div
         ref={crestRef}
-        className={`atelier-curtain-crest absolute inset-0 flex flex-col items-center justify-center px-6 will-change-transform ${
+        className={`boutique-curtain-crest absolute inset-0 flex flex-col items-center justify-center px-6 will-change-transform ${
           isOpening ? 'is-exiting' : ''
         }`}
         style={
@@ -1044,7 +1044,7 @@ export function AtelierCurtain({
             style={{ background: theme.ruleGradient }}
           />
 
-          {/* Subtle Atelier Whisper (No Duplicate Wordmark!) */}
+          {/* Subtle Couture Whisper (No Duplicate Wordmark!) */}
           <p
             className="mt-3 text-[10.5px] sm:text-[11px] font-medium uppercase tracking-[0.28em]"
             style={{ color: theme.whisperColor }}
@@ -1056,3 +1056,5 @@ export function AtelierCurtain({
     </div>
   );
 }
+
+

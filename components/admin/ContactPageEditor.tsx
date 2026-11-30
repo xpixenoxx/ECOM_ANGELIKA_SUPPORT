@@ -67,8 +67,8 @@ function AdminFormField({
 
 const DEFAULT_CONTACT_DATA: ContactPageContent = {
   header: {
-    badge: 'ANGELIKA ATELIER · CLIENT CONCIERGE',
-    title: 'Private Styling & Atelier Concierge',
+    badge: 'ANGELIKA COUTURE · CLIENT CONCIERGE',
+    title: 'Private Styling & Boutique Concierge',
     description:
       'Whether you are curating a bridal trousseau, seeking bespoke blouse measurements, or tracking an heirloom dispatch—designer Vidhya and our stylists assist you directly.',
   },
@@ -77,7 +77,7 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
       id: 'studio',
       icon: 'studio',
       title: 'Private Bridal & Couture Appointments',
-      description: 'By scheduled atelier or video session',
+      description: 'By scheduled boutique or video session',
       detail: '1-on-1 drape, fabric & measurement consultation\nMon – Sat · 10:30 AM – 7:30 PM IST',
       cta: 'Request Private Consultation',
       href: '#contact-form',
@@ -86,7 +86,7 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
     {
       id: 'email',
       icon: 'email',
-      title: 'Atelier Client Desk',
+      title: 'Boutique Client Desk',
       description: 'Response within 2–4 business hours',
       detail: 'hello@angelikafashions.com\nCustom sizing, order care & trunk show inquiries',
       cta: 'Write to Concierge',
@@ -111,7 +111,7 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
       { value: 'styling', label: 'Bridal & Trousseau Consultation' },
       { value: 'sizing', label: 'Bespoke Sizing & Fit Guidance' },
       { value: 'order', label: 'Order Status & Dispatch Support' },
-      { value: 'return', label: 'Exchanges & Atelier Care' },
+      { value: 'return', label: 'Exchanges & Boutique Care' },
       { value: 'wholesale', label: 'Wholesale & Trunk Shows' },
       { value: 'artisan', label: 'Artisan Collaboration' },
       { value: 'media', label: 'Press & Editorial' },
@@ -121,10 +121,10 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
     submitButtonText: 'Submit Concierge Request',
     successTitle: 'Concierge Request Logged',
     successDescription:
-      'Thank you for writing to Angelika Atelier. A senior stylist will respond personally within 2–4 business hours.',
+      'Thank you for writing to Angelika Fashions. A senior stylist will respond personally within 2–4 business hours.',
   },
   quickAnswers: {
-    title: 'Atelier Quick Answers',
+    title: 'Boutique Quick Answers',
     faqs: [
       {
         q: 'How can I book a private styling or trousseau consultation?',
@@ -135,8 +135,8 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
         a: 'Yes, we offer insured express worldwide shipping across 25+ countries, delivering typically within 5–7 business days alongside complimentary pan-India express dispatch on qualifying orders.',
       },
       {
-        q: 'What is your exchange and atelier care policy?',
-        a: 'Unworn, unwashed ready-to-wear ensembles with original tags qualify for seamless size exchanges or returns within the policy window. Custom-stitched couture pieces include complimentary atelier fit adjustments.',
+        q: 'What is your exchange and boutique care policy?',
+        a: 'Unworn, unwashed ready-to-wear ensembles with original tags qualify for seamless size exchanges or returns within the policy window. Custom-stitched couture pieces include complimentary boutique fit adjustments.',
       },
     ],
     viewAllText: 'Explore Complete FAQ Guide',
@@ -150,7 +150,7 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
         author: 'Priya Kulkarni, Delhi',
       },
       {
-        text: 'The private styling session made choosing three festive outfits effortless. Truly personal atelier care.',
+        text: 'The private styling session made choosing three festive outfits effortless. Truly personal boutique care.',
         author: 'Ananya Deshmukh, Mumbai',
       },
       {
@@ -169,7 +169,7 @@ const DEFAULT_CONTACT_DATA: ContactPageContent = {
   seo: {
     metaTitle: 'Client Concierge & Private Styling | Angelika Fashions',
     metaDescription:
-      'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and atelier appointments.',
+      'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and boutique appointments.',
   },
 };
 
@@ -313,7 +313,7 @@ export function ContactPageEditor({
     const newOption: ContactOptionItem = {
       id: `opt-${Date.now()}`,
       icon: 'phone',
-      title: 'Atelier Concierge Channel',
+      title: 'Boutique Concierge Channel',
       description: 'Mon – Sat · 10:30 AM – 7:30 PM IST',
       detail: 'Concierge Line: +91 97046 44780\nhello@angelikafashions.com',
       cta: 'Call Concierge',

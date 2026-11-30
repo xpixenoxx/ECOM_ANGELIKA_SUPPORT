@@ -318,7 +318,7 @@ export function Footer({
       </svg>
 
       <div className="relative z-10 max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-14 sm:pt-16 pb-8 sm:pb-10">
-        {/* TOP ROW: Asymmetric Editorial Columns + Atelier Bio & Socials */}
+        {/* TOP ROW: Asymmetric Editorial Columns + Boutique Bio & Socials */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-y-12 lg:gap-x-12 items-start">
           {/* Left & Middle: Open Editorial Link Columns */}
           <nav
@@ -383,7 +383,7 @@ export function Footer({
             ))}
           </nav>
 
-          {/* Right: Editorial Atelier Bio & Sculpted Social Medallions (Small wordmark removed in favor of monumental watermark below) */}
+          {/* Right: Editorial Boutique Bio & Sculpted Social Medallions (Small wordmark removed in favor of monumental watermark below) */}
           <div
             className={cn(
               'lg:col-span-5 flex flex-col items-start lg:pl-8 lg:border-l',

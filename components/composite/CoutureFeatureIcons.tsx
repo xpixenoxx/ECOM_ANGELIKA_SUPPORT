@@ -10,7 +10,7 @@ export type CoutureFeatureIconKey =
   | 'gift'
   | 'handloom'
   | 'drape'
-  | 'atelier'
+  | 'boutique'
   | 'authenticity';
 
 export interface CoutureFeatureIconOption {
@@ -26,7 +26,7 @@ export const COUTURE_FEATURE_ICON_OPTIONS: CoutureFeatureIconOption[] = [
   { key: 'gift', label: 'Trousseau Ribbon Box', hint: 'Complimentary gift wrapping' },
   { key: 'drape', label: 'Saree Pallu Wave', hint: 'Flowing silk drape & craftsmanship' },
   { key: 'handloom', label: 'Heritage Loom Weave', hint: 'Artisanal handwoven textiles' },
-  { key: 'atelier', label: 'Atelier Shears & Stitch', hint: 'Custom tailoring & alterations' },
+  { key: 'boutique', label: 'Couture Shears & Stitch', hint: 'Custom tailoring & alterations' },
   { key: 'authenticity', label: 'Silk Mark Crest', hint: 'Certified authenticity & quality' },
 ];
 
@@ -45,9 +45,9 @@ const LEGACY_EMOJI_MAP: Record<string, CoutureFeatureIconKey> = {
   '🥻': 'drape',
   '🎁': 'gift',
   '🎀': 'gift',
-  '✨': 'atelier',
+  '✨': 'boutique',
   '🧵': 'handloom',
-  '🪡': 'atelier',
+  '🪡': 'boutique',
   '🛡️': 'authenticity',
   '💎': 'authenticity',
   '👑': 'authenticity',
@@ -93,7 +93,7 @@ export function resolveCoutureFeatureIconKey(
   if (/gift|wrap|trousseau|box|pack/.test(lowerTitle)) return 'gift';
   if (/loom|hand|weave|artisan|craft/.test(lowerTitle)) return 'handloom';
   if (/drape|saree|silk|pallu/.test(lowerTitle)) return 'drape';
-  if (/tailor|stitch|atelier|custom/.test(lowerTitle)) return 'atelier';
+  if (/tailor|stitch|boutique|custom/.test(lowerTitle)) return 'boutique';
   if (/auth|cert|secure|payment|quality|pure/.test(lowerTitle)) return 'authenticity';
 
   return ORDER_FALLBACKS[index % ORDER_FALLBACKS.length] ?? 'drape';
@@ -182,7 +182,7 @@ export function CoutureFeatureIcon({
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          {/* Haute couture ladies dressmaker form / atelier silhouette */}
+          {/* Haute couture ladies dressmaker form / boutique silhouette */}
           <circle cx="14" cy="4.2" r="1.2" />
           <path d="M14 5.4v1.8" />
           <path d="M10.2 8.2c1.2-.8 2.5-1 3.8-1s2.6.2 3.8 1c.7.5.9 1.4.4 2.2l-1.5 2.4c-.3.5-.3 1.1 0 1.6l2.5 4.6c.4.8-.1 1.7-1 1.7H9.8c-.9 0-1.4-.9-1-1.7l2.5-4.6c.3-.5.3-1.1 0-1.6L9.8 10.4c-.5-.8-.3-1.7.4-2.2z" />
@@ -251,7 +251,7 @@ export function CoutureFeatureIcon({
         </svg>
       );
 
-    case 'atelier':
+    case 'boutique':
       return (
         <svg
           className={svgClasses}
@@ -263,7 +263,7 @@ export function CoutureFeatureIcon({
           strokeLinejoin="round"
           aria-hidden="true"
         >
-          {/* Atelier needle, silk thread wave, and couture star */}
+          {/* Boutique needle, silk thread wave, and couture star */}
           <path d="M21.5 6.5L8.5 19.5" />
           <circle cx="20.4" cy="7.6" r="1.1" />
           <path d="M7.5 14.5c1.5-4.8 6.5-5.5 8.5-2.2 2 3.3 5.5 3.5 6.8-.3" />

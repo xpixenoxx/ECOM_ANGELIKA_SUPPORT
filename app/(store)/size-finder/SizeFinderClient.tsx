@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils/cn';
 import type { SizeFinderPageContent, SizeFinderSilhouette } from '@/lib/actions/site-content-types';
 
 /* =========================================================================
-   SILHOUETTES & ATELIER PROPORTIONS DATA
+   SILHOUETTES & COUTURE PROPORTIONS DATA
    ========================================================================= */
 
 type UnitType = 'inches' | 'cm';
@@ -310,7 +310,7 @@ export function SizeFinderClient({ content }: { content: SizeFinderPageContent }
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* =============================================================
-            ATELIER EDITORIAL HEADER
+            COUTURE EDITORIAL HEADER
             ============================================================= */}
         <div className="text-center max-w-3xl mx-auto mb-12">
           <nav className="text-xs text-[var(--color-slate)] mb-3 flex items-center justify-center gap-2" aria-label="Breadcrumb">

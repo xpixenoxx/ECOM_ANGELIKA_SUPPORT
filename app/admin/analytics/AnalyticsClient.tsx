@@ -217,7 +217,7 @@ function InteractiveAreaChart({
 // Generate & Download Comprehensive CSV Report
 function exportAnalyticsCsv(data: AnalyticsData) {
   const rows: string[][] = [
-    ['ANGELIKA FASHIONS - ATELIER ANALYTICS REPORT'],
+    ['ANGELIKA FASHIONS - COUTURE ANALYTICS REPORT'],
     [`Time Range: ${data.timeRange.toUpperCase()}`],
     [`Generated At: ${new Date().toLocaleString('en-IN')}`],
     [''],

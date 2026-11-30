@@ -53,7 +53,7 @@ test.describe('Storefront Core Flows, Security Headers & SEO', () => {
     expect(sitemapText).toContain('/shop');
     expect(sitemapText).toContain('/new-arrivals');
 
-    const notFoundRes = await request.get('/nonexistent-atelier-route-404');
+    const notFoundRes = await request.get('/nonexistent-couture-route-404');
     expect(notFoundRes.status()).toBe(404);
   });
 

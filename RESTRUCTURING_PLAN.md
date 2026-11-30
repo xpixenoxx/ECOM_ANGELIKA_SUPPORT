@@ -124,7 +124,7 @@ To prevent direct database querying from UI components or controllers, every fea
 │   ├── ui/                                 # Atomic UI Primitives (Button, Card, Input, Modal, Badge, etc.)
 │   ├── layout/                             # Global Layout Organisms
 │   │   ├── header/                         # Header, MegaMenu, MobileNav, SearchModal
-│   │   └── footer/                         # Global Atelier Footer, AnnouncementBar
+│   │   └── footer/                         # Global Boutique Footer, AnnouncementBar
 │   └── animations/                         # Consolidated Framer Motion & Motion One Primitives
 │
 ├── features/ (or lib/modules/)             # Modular Monolith Feature Domains
@@ -229,7 +229,7 @@ Before file movements, existing compiler and type errors must be fixed in-place 
   - Extract static default dictionaries into domain service modules:
     - `category-content.ts` (Kurtis, Sarees, Lehengas, Salwars, Dupattas defaults)
     - `policy-content.ts` (Privacy, Terms, Cookies, Shipping, Returns)
-    - `editorial-content.ts` (Vidhya's story, Atelier story, FAQ, Contact)
+    - `editorial-content.ts` (Vidhya's story, Boutique story, FAQ, Contact)
   - `site-content.ts` becomes a clean action controller under 300 lines delegating to these services.
 * **Deconstruct `components/composite/Header.tsx` (1,548 lines)**:
   - Extract `HeaderMegaMenu.tsx`, `HeaderMobileDrawer.tsx`, and `HeaderSearchModal.tsx`.

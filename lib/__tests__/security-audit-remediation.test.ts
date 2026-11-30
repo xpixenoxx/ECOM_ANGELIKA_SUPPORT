@@ -288,7 +288,7 @@ describe('Security Audit Remediation Regression Tests', () => {
     const { sendLoginOtp } = await import('@/lib/actions/auth-otp');
     profilesMap.set('ops@angelikafashions.com', {
       id: 'staff-1',
-      full_name: 'Atelier Manager',
+      full_name: 'Boutique Manager',
       role: 'manager',
     });
 

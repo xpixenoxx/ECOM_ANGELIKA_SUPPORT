@@ -115,7 +115,7 @@ const homepageSections: ContentSectionMeta[] = [
     id: 'brand-story',
     label: 'Brand Story ("Crafted with Love")',
     type: 'story',
-    description: 'Heritage textile narrative, atelier craftsmanship, and founder quote',
+    description: 'Heritage textile narrative, boutique craftsmanship, and founder quote',
   },
   {
     id: 'size-finder-page',
@@ -202,7 +202,7 @@ const staticPagesList: StaticPageMeta[] = [
     name: 'Meet Designer Vidhya',
     path: '/about/vidhya',
     category: 'Brand Heritage',
-    description: 'Creative director profile, atelier heritage, and styling philosophy',
+    description: 'Creative director profile, boutique heritage, and styling philosophy',
   },
   {
     id: 'vidhyas-picks-page',
@@ -244,7 +244,7 @@ const staticPagesList: StaticPageMeta[] = [
     name: 'Contact Us & Concierge Studio',
     path: '/contact',
     category: 'Customer Care',
-    description: 'Atelier hotline, WhatsApp concierge, email, and bespoke inquiry form',
+    description: 'Boutique hotline, WhatsApp concierge, email, and bespoke inquiry form',
   },
   {
     id: 'wholesale-page',

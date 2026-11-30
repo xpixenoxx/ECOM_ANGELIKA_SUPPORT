@@ -1,13 +1,13 @@
 # Angelika Luxury Fashion E-Commerce (`Gemini.md`)
 
-> **Atelier E-Commerce Architecture & Engineering Guide for Gemini & Antigravity Agents**  
+> **Boutique E-Commerce Architecture & Engineering Guide for Gemini & Antigravity Agents**  
 > Storefront: `angelikafashions.com` | Primary Branch: `main`
 
 ---
 
 ## 1. Project Overview
 
-**Angelika Fashions** is an artisanal Indian luxury haute couture and festive wear e-commerce web application. The platform offers curated collections of modal silk kurtis, pure mulberry silk sarees, bridal ensembles, and contemporary festive silhouettes with custom atelier concierge fitting.
+**Angelika Fashions** is an artisanal Indian luxury haute couture and festive wear e-commerce web application. The platform offers curated collections of modal silk kurtis, pure mulberry silk sarees, bridal ensembles, and contemporary festive silhouettes with custom boutique concierge fitting.
 
 ### Core Architecture Pillars
 - **Framework**: Next.js 14 (App Router) targeting **Cloudflare Workers** (Edge runtime) with `nodejs_compat`.

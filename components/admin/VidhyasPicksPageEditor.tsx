@@ -108,7 +108,7 @@ function AdminTextArea({
 const DEFAULT_PAGE_DATA: VidhyasPicksPageContent = {
   header: {
     eyebrowBadge: "FOUNDER'S CURATION",
-    badgeSubtitle: 'Handpicked Atelier Edit',
+    badgeSubtitle: 'Handpicked Boutique Edit',
     title: "Vidhya's Personal Picks",
     titleHighlight: 'Personal',
     description:
@@ -123,7 +123,7 @@ const DEFAULT_PAGE_DATA: VidhyasPicksPageContent = {
     },
   },
   concierge: {
-    badge: 'ATELIER CONCIERGE',
+    badge: 'COUTURE CONCIERGE',
     title: 'Need Draping, Blouse Cut, or Sizing Advice?',
     description:
       'Connect directly with Vidhya’s styling desk for drape guidance, custom blouse tailoring, and fabric matching for your upcoming occasion.',
@@ -546,7 +546,7 @@ export function VidhyasPicksPageEditor({
                     header: { ...prev.header, badgeSubtitle: val },
                   }))
                 }
-                placeholder="Handpicked Atelier Edit"
+                placeholder="Handpicked Boutique Edit"
               />
               <AdminFormField
                 label="Main Title"
@@ -931,7 +931,7 @@ export function VidhyasPicksPageEditor({
       {activeTab === 'concierge' && (
         <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)]">
-            Atelier Styling Concierge Strip
+            Boutique Styling Concierge Strip
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AdminFormField
@@ -943,7 +943,7 @@ export function VidhyasPicksPageEditor({
                   concierge: { ...prev.concierge, badge: val },
                 }))
               }
-              placeholder="ATELIER CONCIERGE"
+              placeholder="COUTURE CONCIERGE"
             />
             <AdminFormField
               label="Headline"

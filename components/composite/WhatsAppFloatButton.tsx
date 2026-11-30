@@ -149,11 +149,8 @@ export function WhatsAppFloatButton({
   }, [mounted, initialDelay, pulseInterval, showOnMobile, showOnDesktop]);
 
   const handleMainClick = () => {
-    setIsExpanded((prev) => !prev);
-    setShowPulse(false);
-    if (pulseTimeoutRef.current) {
-      clearTimeout(pulseTimeoutRef.current);
-    }
+    const url = `https://wa.me/${normalizedDigits}?text=${encodeURIComponent(defaultMessage)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const handleActionClick = (action: WhatsAppAction) => {

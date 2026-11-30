@@ -109,7 +109,7 @@ const DEFAULT_SHIPPING_DATA: ShippingPageContent = {
       id: 'made-to-order',
       title: '2. Made-to-Order & Bridal Trousseau Orders',
       content:
-        "Custom-tailored ensembles, custom blouses, and bridal lehengas require bespoke hand-embroidery and zari finishing. These pieces have an atelier creation window of 10 to 14 business days before dispatch. You will receive progress photographs and status updates via WhatsApp from designer Vidhya's concierge team.",
+        "Custom-tailored ensembles, custom blouses, and bridal lehengas require bespoke hand-embroidery and zari finishing. These pieces have an boutique creation window of 10 to 14 business days before dispatch. You will receive progress photographs and status updates via WhatsApp from designer Vidhya's concierge team.",
     },
     {
       id: 'cod-guidelines',

@@ -135,7 +135,7 @@ export function CoutureAssurancesStrip({
 
       {/* Main Content Container */}
       <div className={cn('relative z-10 max-w-[1440px] mx-auto', compactPreview ? 'px-4' : 'px-5 sm:px-8 lg:px-12')}>
-        {/* Refined Atelier Strip Header */}
+        {/* Refined Boutique Strip Header */}
         {eyebrow && (
           <div className={cn('flex items-center justify-center gap-3.5 sm:gap-4', compactPreview ? 'mb-5' : 'mb-7 sm:mb-8')}>
             <span className="h-[1.5px] w-10 sm:w-20 bg-gradient-to-r from-transparent via-[#B8922E] to-[#74590E]" aria-hidden="true" />

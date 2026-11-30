@@ -68,7 +68,7 @@ const DEFAULT_RETURNS_DATA: ReturnsPageContent = {
     eyebrow: '7-DAY COMPLIMENTARY ASSURANCE',
     title: 'Returns & Size Exchanges',
     description:
-      "We want you to feel extraordinary in every Angelika ensemble. If the fit isn't immaculate, our atelier provides seamless doorstep size exchanges and easy returns.",
+      "We want you to feel extraordinary in every Angelika ensemble. If the fit isn't immaculate, our boutique provides seamless doorstep size exchanges and easy returns.",
   },
   process: {
     title: 'How Our 3-Step Size Exchange Works',
@@ -111,8 +111,8 @@ const DEFAULT_RETURNS_DATA: ReturnsPageContent = {
       title: '3. Refund Options',
       content: 'If you prefer a return rather than a size exchange:',
       bulletPoints: [
-        'Atelier Store Credit (Recommended): Receive 100% of your order value as lifelong store credit plus a bonus 10% styling credit for your next order.',
-        'Original Payment Source: Refunds to original debit/credit cards or net banking are processed within 3 to 5 business days following quality verification at our atelier.',
+        'Boutique Store Credit (Recommended): Receive 100% of your order value as lifelong store credit plus a bonus 10% styling credit for your next order.',
+        'Original Payment Source: Refunds to original debit/credit cards or net banking are processed within 3 to 5 business days following quality verification at our boutique.',
       ],
     },
     {
@@ -770,7 +770,7 @@ export function ReturnsPageEditor({
                         Bullet Points ({section.bulletPoints?.length || 0})
                       </h4>
                       <p className="text-[11px] text-[var(--color-slate)]">
-                        Optional itemized rules (e.g. Atelier Store Credit, Original Payment Source).
+                        Optional itemized rules (e.g. Boutique Store Credit, Original Payment Source).
                       </p>
                     </div>
                     <button
@@ -793,7 +793,7 @@ export function ReturnsPageEditor({
                             onChange={(e) =>
                               handleUpdateBulletPoint(idx, pIdx, e.target.value)
                             }
-                            placeholder="Atelier Store Credit: Receive 100% of your order value..."
+                            placeholder="Boutique Store Credit: Receive 100% of your order value..."
                             className="w-full text-xs p-2 rounded border border-[var(--color-whisper)] leading-relaxed"
                           />
                           <button

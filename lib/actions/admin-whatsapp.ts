@@ -426,11 +426,11 @@ const DEFAULT_WHATSAPP_FLOWS: WhatsAppFlowConfigItem[] = [
   },
   {
     id: 'f3',
-    name: 'Bridal Atelier Consultation Booking',
+    name: 'Bridal Boutique Consultation Booking',
     description:
-      'Qualifies bridal inquiries, collects event date, preferences, and connects clients with atelier stylists.',
+      'Qualifies bridal inquiries, collects event date, preferences, and connects clients with boutique stylists.',
     status: 'ACTIVE',
-    triggers: ['Bridal Lehenga Page "Book Atelier Consultation"', 'Keyword "BRIDAL"'],
+    triggers: ['Bridal Lehenga Page "Book Boutique Consultation"', 'Keyword "BRIDAL"'],
     stepsCount: 6,
   },
   {

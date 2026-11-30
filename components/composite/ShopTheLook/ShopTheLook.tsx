@@ -249,7 +249,7 @@ export function ShopTheLook({
         </p>
       </div>
 
-      {/* RIGHT STAGE: Curated Atelier Wardrobe Panel */}
+      {/* RIGHT STAGE: Curated Curated Wardrobe Panel */}
       <div className="xl:col-span-6 flex flex-col justify-between bg-[#FFFDF9]">
         {/* Editorial Title Header */}
         <div className="px-6 sm:px-7 py-5 border-b border-[#E3D5BC] bg-[#FAF4E8]">

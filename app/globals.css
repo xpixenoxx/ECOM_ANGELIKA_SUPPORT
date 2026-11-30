@@ -340,7 +340,7 @@
     background-size: 100% 100%, 100% 100%, 100% 100%, 72px 72px, 72px 72px, 50px 50px, 50px 50px;
   }
 
-  /* --- Soft Blush-Rose Silk Atelier Grid (Footer Light Variant) --- */
+  /* --- Soft Blush-Rose Silk Boutique Grid (Footer Light Variant) --- */
   .couture-footer-blush-brocade {
     background-color: #F4E8E1;
     background-image:
@@ -566,7 +566,7 @@ dialog::backdrop {
   }
 }
 
-/* --- Atelier Top-to-Bottom Sculpted Silk Curtain Crest & Physics Easing --- */
+/* --- Boutique Top-to-Bottom Sculpted Silk Curtain Crest & Physics Easing --- */
 :root {
   /* Smooth physics-damped silk settle curve (cubic-bezier fallback + linear() enhancement) */
   --silk-crest-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -581,7 +581,7 @@ dialog::backdrop {
   }
 }
 
-@keyframes atelierCurtainFailsafe {
+@keyframes boutiqueCurtainFailsafe {
   0%, 88% {
     opacity: 1;
   }
@@ -592,11 +592,11 @@ dialog::backdrop {
   }
 }
 
-.atelier-curtain-root[data-curtain-phase="holding"] {
-  animation: atelierCurtainFailsafe 2.4s ease-out forwards;
+.boutique-curtain-root[data-curtain-phase="holding"] {
+  animation: boutiqueCurtainFailsafe 2.4s ease-out forwards;
 }
 
-.atelier-curtain-crest {
+.boutique-curtain-crest {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
   transition-property: opacity, transform;
@@ -605,15 +605,15 @@ dialog::backdrop {
   transition-timing-function: var(--silk-crest-ease);
 }
 
-.atelier-curtain-crest.is-exiting {
+.boutique-curtain-crest.is-exiting {
   opacity: 0;
   transform: translate3d(0, -16px, 0) scale(0.96);
   transition-duration: 240ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .atelier-curtain-crest,
-  .atelier-curtain-crest.is-exiting {
+  .boutique-curtain-crest,
+  .boutique-curtain-crest.is-exiting {
     transform: none;
     transition: opacity 190ms ease-out;
   }

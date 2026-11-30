@@ -121,7 +121,7 @@ export default function CircleClient({ initialData }: Props) {
             } else if (settings['kind'] === 'circle_update' || row.key?.startsWith('circle_update_')) {
               const newUpd: CircleUpdate = {
                 id: row.id,
-                title: contentData['title'] || row.title || 'Atelier Update',
+                title: contentData['title'] || row.title || 'Boutique Update',
                 subject: contentData['subject'] || 'Angelika Circle Update',
                 content: contentData['content'] || '',
                 cta_text: contentData['cta_text'] || null,
@@ -355,7 +355,7 @@ export default function CircleClient({ initialData }: Props) {
             />
           </div>
           <p className="text-sm text-[var(--color-slate,#666666)] mt-1">
-            Real-time subscriber capture &amp; atelier announcement broadcast engine
+            Real-time subscriber capture &amp; boutique announcement broadcast engine
           </p>
         </div>
 
@@ -872,7 +872,7 @@ export default function CircleClient({ initialData }: Props) {
 
                 <div>
                   <label className="block text-xs font-semibold text-[var(--color-ink,#111111)] mb-1">
-                    Atelier Message / Styling Update *
+                    Boutique Message / Styling Update *
                   </label>
                   <textarea
                     value={content}

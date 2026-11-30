@@ -250,7 +250,7 @@ export function CookiesPageEditor({
               Cookie Policy Editor
             </h2>
             <p className="text-xs text-white/70 max-w-xl">
-              Manage cookie disclosures, categories (Essential, Preference, Analytical), concierge enquiries, and privacy compliance across the digital atelier.
+              Manage cookie disclosures, categories (Essential, Preference, Analytical), concierge enquiries, and privacy compliance across the digital boutique.
             </p>
           </div>
 

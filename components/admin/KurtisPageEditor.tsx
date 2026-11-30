@@ -130,7 +130,7 @@ const DEFAULT_KURTIS_CONTENT: KurtisPageContent = {
     },
   ],
   showStylingGuide: true,
-  stylingBadge: 'ATELIER NOTES & STYLING',
+  stylingBadge: 'COUTURE NOTES & STYLING',
   stylingTitle: "Vidhya's Styling Guide for Kurtis",
   stylingNote: 'Our kurtis are cut from pure breathable Chanderi, Mulmul and Tussar silk. For a contemporary festive look, pair straight-cut kurtis with cigarette pants, or flared anarkalis with statement jhumkas.',
   stylingImage: '/images/vidhya-story.jpg',
@@ -155,15 +155,15 @@ const DEFAULT_KURTIS_CONTENT: KurtisPageContent = {
 const PRESET_HERO_IMAGES = [
   { label: 'Hero Couture Drape', url: '/images/hero-new-couture.jpg' },
   { label: 'Kurtis Collection', url: '/images/collection-kurtis.jpg' },
-  { label: 'Atelier Workshop', url: '/images/artisan-workshop.jpg' },
+  { label: 'Boutique Workshop', url: '/images/artisan-workshop.jpg' },
   { label: 'Cat Kurtis Portrait', url: '/images/cat-kurtis.jpg' },
   { label: 'Cat Lehengas', url: '/images/cat-lehengas.jpg' },
-  { label: 'Vidhya Atelier', url: '/images/vidhya-story.jpg' },
+  { label: 'Vidhya Boutique', url: '/images/vidhya-story.jpg' },
 ];
 
 const PRESET_CARD_IMAGES = [
   { label: 'Kurtis Featured Card', url: '/images/collection-kurtis.jpg' },
-  { label: 'Cat Kurtis Atelier', url: '/images/cat-kurtis.jpg' },
+  { label: 'Cat Kurtis Boutique', url: '/images/cat-kurtis.jpg' },
   { label: 'Hero Couture Drape', url: '/images/hero-new-couture.jpg' },
   { label: 'Salwars Ensemble', url: '/images/collection-salwars.jpg' },
   { label: 'Artisan Workshop', url: '/images/artisan-workshop.jpg' },
@@ -532,7 +532,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
           { id: 'hero', label: '1. Hero & Header', icon: '✨' },
           { id: 'promo', label: '2. Promo Banner', icon: '🏷️' },
           { id: 'products', label: `3. Kurtis Products (${data.products.length})`, icon: '👗' },
-          { id: 'styling', label: '4. Atelier Notes & Styling', icon: '🧵' },
+          { id: 'styling', label: '4. Couture Notes & Styling', icon: '🧵' },
           { id: 'nav', label: '5. Nav & Sidebar', icon: '🧭' },
           { id: 'preview', label: '6. Live Storefront Preview', icon: '👁️' },
         ].map((tab) => (
@@ -1221,7 +1221,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
         </div>
       )}
 
-      {/* TAB 4: Atelier Notes & Styling */}
+      {/* TAB 4: Couture Notes & Styling */}
       {activeTab === 'styling' && (
         <div className="space-y-6">
           <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
@@ -1232,7 +1232,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                   Vidhya&apos;s Styling Guide & Story (Editorial Section)
                 </h4>
                 <p className="text-xs text-[var(--color-slate)] mt-0.5">
-                  Editorial styling advice, atelier portrait, and 3 craftsmanship highlights
+                  Editorial styling advice, boutique portrait, and 3 craftsmanship highlights
                 </p>
               </div>
 
@@ -1259,7 +1259,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                     <Input
                       value={data.stylingBadge}
                       onChange={(e) => handleChange('stylingBadge', e.target.value)}
-                      placeholder="e.g. ATELIER NOTES & STYLING"
+                      placeholder="e.g. COUTURE NOTES & STYLING"
                       className="bg-white font-mono uppercase text-xs"
                     />
                   </div>
@@ -1289,7 +1289,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                   />
                 </div>
 
-                {/* Atelier Photo Upload */}
+                {/* Studio Photo Upload */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start pt-2">
                   <div className="md:col-span-1">
                     <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-[var(--color-whisper)] shadow-sm bg-black/10">
@@ -1305,7 +1305,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
 
                   <div className="md:col-span-2 space-y-3">
                     <label className="block text-xs font-semibold text-[var(--color-slate)]">
-                      Atelier / Founder Photo
+                      Boutique / Founder Photo
                     </label>
                     <div className="flex items-center gap-3">
                       <Button
@@ -1697,7 +1697,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                   </div>
                   <div className="md:col-span-2 space-y-2.5">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-gold)] bg-[var(--color-gold)]/10 px-2.5 py-0.5 rounded-full inline-block">
-                      {data.stylingBadge || 'ATELIER NOTES & STYLING'}
+                      {data.stylingBadge || 'COUTURE NOTES & STYLING'}
                     </span>
                     <h3 className="text-[var(--font-display)] text-xl font-medium text-[var(--color-ink)]">
                       {data.stylingTitle || "Vidhya's Styling Guide for Kurtis"}

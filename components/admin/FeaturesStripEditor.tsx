@@ -31,7 +31,7 @@ interface FeaturesStripEditorProps {
 }
 
 const DEFAULT_FEATURES_CONTENT: FeaturesContent = {
-  eyebrow: 'THE ANGELIKA ATELIER PROMISE',
+  eyebrow: 'THE ANGELIKA COUTURE PROMISE',
   showGrid: true,
   showWaves: true,
   items: [
@@ -47,13 +47,13 @@ const DEFAULT_FEATURES_CONTENT: FeaturesContent = {
       icon: 'returns',
       eyebrow: 'Effortless Care',
       title: '15-Day Exchanges',
-      desc: 'Seamless size exchanges & atelier-assisted returns',
-      description: 'Seamless size exchanges & atelier-assisted returns',
+      desc: 'Seamless size exchanges & concierge-assisted returns',
+      description: 'Seamless size exchanges & concierge-assisted returns',
       href: '/returns',
     },
     {
       icon: 'styling',
-      eyebrow: 'Vidhya Atelier',
+      eyebrow: 'Vidhya Boutique',
       title: 'Personal Styling',
       desc: 'Private drape & trousseau guidance with Vidhya',
       description: 'Private drape & trousseau guidance with Vidhya',
@@ -83,7 +83,7 @@ function sanitizeLoadedFeatures(raw?: Partial<FeaturesContent>): FeaturesContent
       const text = item.desc || item.description || '';
       return {
         icon: resolvedIcon,
-        eyebrow: item.eyebrow || DEFAULT_FEATURES_CONTENT.items[idx % DEFAULT_FEATURES_CONTENT.items.length]?.eyebrow || 'Atelier Service',
+        eyebrow: item.eyebrow || DEFAULT_FEATURES_CONTENT.items[idx % DEFAULT_FEATURES_CONTENT.items.length]?.eyebrow || 'Boutique Service',
         title: item.title || '',
         desc: text,
         description: text,
@@ -365,14 +365,14 @@ export function FeaturesStripEditor({ onSaved, onCancel }: FeaturesStripEditorPr
               htmlFor="features-strip-eyebrow"
               className="block text-xs font-semibold text-[var(--color-ink)] mb-1"
             >
-              Top Atelier Eyebrow
+              Top Boutique Eyebrow
             </label>
             <input
               id="features-strip-eyebrow"
               type="text"
               value={content.eyebrow || ''}
               onChange={(e) => setContent({ ...content, eyebrow: e.target.value })}
-              placeholder="THE ANGELIKA ATELIER PROMISE"
+              placeholder="THE ANGELIKA COUTURE PROMISE"
               className="w-full px-3 py-2 text-xs border border-[var(--color-whisper)] rounded-lg bg-white focus:outline-none focus:border-[var(--color-gold)] uppercase tracking-wider"
             />
           </div>

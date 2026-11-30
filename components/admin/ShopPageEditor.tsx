@@ -418,10 +418,10 @@ const DEFAULT_SHOP_PAGE_DATA: ShopPageContent = {
   announcement: {
     enabled: true,
     badge: 'SPECIAL OFFER',
-    headline: 'Complimentary Bespoke Consultation on orders above ₹15,000 | Use Code: ATELIER',
-    code: 'ATELIER',
+    headline: 'Complimentary Bespoke Consultation on orders above ₹15,000 | Use Code: COUTURE',
+    code: 'COUTURE',
     link: '/shop',
-    linkText: 'Explore Atelier →',
+    linkText: 'Explore Boutique →',
   },
   navigation: {
     enabled: true,
@@ -464,7 +464,7 @@ const PRESET_BACKGROUND_IMAGES = [
   { label: 'Heirloom Salwars Drape', url: '/images/collection-salwars.jpg' },
   { label: 'Royal Lehengas Drape', url: '/images/collection-lehengas.jpg' },
   { label: 'Banarasi Sarees Weave', url: '/images/collection-sarees.jpg' },
-  { label: 'Artisan Workshop Atelier', url: '/images/artisan-workshop.jpg' },
+  { label: 'Artisan Workshop Boutique', url: '/images/artisan-workshop.jpg' },
 ];
 
 const PRESET_CARD_IMAGES = [
@@ -1004,7 +1004,7 @@ export function ShopPageEditor({
                   },
                 }))
               }
-              placeholder="e.g. ATELIER"
+              placeholder="e.g. COUTURE"
             />
           </div>
 
@@ -1038,7 +1038,7 @@ export function ShopPageEditor({
                   },
                 }))
               }
-              placeholder="e.g. Explore Atelier →"
+              placeholder="e.g. Explore Boutique →"
             />
             <AdminFormField
               label="Button / Link Destination URL"

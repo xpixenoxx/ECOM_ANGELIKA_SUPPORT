@@ -69,7 +69,7 @@ export function HotspotPin({
           }`}
         />
 
-        {/* Sculpted Pearl-Ivory & Spun-Gold Atelier Bead */}
+        {/* Sculpted Pearl-Ivory & Spun-Gold Couture Bead */}
         <motion.span
           initial={{ scale: 0 }}
           animate={{ scale: emphasized ? 1.18 : 1 }}

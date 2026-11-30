@@ -259,7 +259,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#1A1A1A]">
-      {/* Editorial Atelier Hero */}
+      {/* Editorial Boutique Hero */}
       <section className="relative border-b border-[#E5DDD0] bg-gradient-to-b from-[#F5F0E8] to-[#FAF8F5] py-14 sm:py-20">
         <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12">
           <motion.div
@@ -430,7 +430,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
         </div>
       </section>
 
-      {/* Main Concierge Form & Atelier Guide */}
+      {/* Main Concierge Form & Boutique Guide */}
       <section id="contact-form" className="py-12 sm:py-16 bg-[#F3EFEA] border-t border-[#E5DDD0]">
         <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12">
           <div className="grid lg:grid-cols-12 gap-10 items-start">
@@ -685,7 +685,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
               </div>
             </motion.div>
 
-            {/* Right Rail: Quick Answers + Patron Voices + Instagram Atelier (5 cols) */}
+            {/* Right Rail: Quick Answers + Patron Voices + Instagram Boutique (5 cols) */}
             <motion.div
               className="lg:col-span-5 space-y-6"
               initial={{ opacity: 0, y: 20 }}
@@ -755,7 +755,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
                 </div>
               )}
 
-              {/* Instagram Atelier Card */}
+              {/* Instagram Boutique Card */}
               <div className="rounded-2xl bg-[#161310] text-[#FAF8F5] p-6 sm:p-7 border border-[#2E2924]">
                 <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#C9A84C] block mb-1.5">
                   Boutique Stories &amp; Drops

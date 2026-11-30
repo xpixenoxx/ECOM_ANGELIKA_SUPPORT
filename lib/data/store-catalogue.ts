@@ -178,7 +178,7 @@ export const VIDHYAS_PICKS_LIST: CatalogueProduct[] = [
     fabric: 'Pure Viscose Chiffon',
     color: 'Powder Blue',
     colorFamily: 'blue',
-    origin: 'Jaipur Hand-Dye Atelier',
+    origin: 'Jaipur Hand-Dye Boutique',
     vidhyaNote: 'Twirl factor: 10/10. Designed with lightweight flare for all-day festive comfort without heaviness.',
     tags: ['kurti', 'kurtis', 'kurta', 'anarkali', 'blue', 'powder blue', 'chiffon', 'flared', 'festive'],
   },
@@ -344,7 +344,7 @@ export const STORE_CATALOGUE: CatalogueProduct[] = [
     fabric: 'Pure Velvet',
     color: 'Midnight Navy & Gold',
     colorFamily: 'blue',
-    origin: 'Agra Zardosi Ateliers',
+    origin: 'Agra Zardosi Studios',
     tags: ['kurti', 'kurtis', 'velvet', 'navy', 'blue', 'gold', 'zardosi', 'winter couture'],
   },
   {

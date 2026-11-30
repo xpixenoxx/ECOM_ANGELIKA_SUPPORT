@@ -76,19 +76,19 @@ const DEFAULT_FOOTER_V2: FooterContent = {
   showRegionSelector: true,
   regionLabel: 'India (INR ₹)',
   regionOptions: [...BOUTIQUE_DEFAULT_REGIONS],
-  showAtelierDesk: false,
-  atelierBadge: "VIDHYA'S STYLING ATELIER",
-  atelierStatusText: 'Concierge Active',
-  atelierTitle: 'Personal Styling & Drape Consultation',
-  atelierDescription:
+  showConciergeDesk: false,
+  conciergeBadge: "VIDHYA'S STYLING COUTURE",
+  conciergeStatusText: 'Concierge Active',
+  conciergeTitle: 'Personal Styling & Drape Consultation',
+  conciergeDescription:
     'Complimentary bespoke drape guidance, custom blouse measurements & festive trousseau curation directly with designer Vidhya.',
-  atelierWhatsappCta: 'Connect with Vidhya on WhatsApp',
-  atelierWhatsappNumber: '+91 97046 44780',
-  atelierWhatsappMessage:
+  conciergeWhatsappCta: 'Connect with Vidhya on WhatsApp',
+  conciergeWhatsappNumber: '+91 97046 44780',
+  conciergeWhatsappMessage:
     'Hi Vidhya, I would love personal styling guidance and drape consultation for my order.',
-  atelierPhone: '+91 97046 44780',
-  atelierEmail: 'hello@angelikafashions.com',
-  atelierSchedule: 'Mon – Sat · 10:00 AM – 7:00 PM IST',
+  conciergePhone: '+91 97046 44780',
+  conciergeEmail: 'hello@angelikafashions.com',
+  conciergeSchedule: 'Mon – Sat · 10:00 AM – 7:00 PM IST',
   socialTitle: 'Connect With Us',
   socialLinks: [
     {
@@ -124,7 +124,7 @@ const DEFAULT_FOOTER_V2: FooterContent = {
       icon: 'youtube',
       href: 'https://youtube.com/angelikafashions',
       label: 'YouTube',
-      handle: 'Angelika Atelier',
+      handle: 'Angelika Fashions',
       enabled: true,
     },
   ],
@@ -773,7 +773,7 @@ export function FooterEditor({ initialContent, onSaved, onCancel }: FooterEditor
                   {
                     id: 'blush-brocade' as const,
                     label: 'Blush Rose Brocade',
-                    desc: 'Soft blush-ivory + rose-gold atelier grid',
+                    desc: 'Soft blush-ivory + rose-gold boutique grid',
                     swatchClass: 'couture-footer-blush-brocade',
                   },
                   {

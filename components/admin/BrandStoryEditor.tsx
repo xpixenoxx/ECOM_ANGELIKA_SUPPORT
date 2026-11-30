@@ -23,7 +23,7 @@ const DEFAULT_BRAND_STORY: BrandStoryContent = {
   headingHighlight: 'Love',
   headingSuffix: ', Worn with Pride',
   image: '/images/vidhya-story.jpg',
-  imageAlt: 'Vidhya in her atelier',
+  imageAlt: 'Vidhya in her boutique',
   storyParagraphs: [
     "Angelika Fashions was born from Vidhya's passion for preserving Indian textile heritage while creating contemporary silhouettes for the modern woman.",
     "Every piece in our collection is thoughtfully designed, from selecting the finest fabrics to collaborating with skilled artisans who bring generations of expertise to each stitch.",
@@ -38,7 +38,7 @@ const DEFAULT_BRAND_STORY: BrandStoryContent = {
 };
 
 const PRESET_STORY_IMAGES = [
-  { label: 'Vidhya in Atelier (Default)', url: '/images/vidhya-story.jpg' },
+  { label: 'Vidhya in Boutique (Default)', url: '/images/vidhya-story.jpg' },
   { label: 'Vidhya Founder Portrait', url: '/images/vidhya-founder.jpg' },
   { label: 'Artisan Workshop', url: '/images/artisan-workshop.jpg' },
   { label: 'About Page Hero', url: '/images/about-hero.jpg' },
@@ -127,7 +127,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
 
   const handleAddParagraph = () => {
     setData((prev: BrandStoryContent) => {
-      const storyParagraphs = [...(prev.storyParagraphs || []), 'New paragraph about Vidhya and Angelika atelier...'];
+      const storyParagraphs = [...(prev.storyParagraphs || []), 'New paragraph about Vidhya and Angelika boutique...'];
       return {
         ...prev,
         storyParagraphs,
@@ -300,7 +300,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
           )}
         >
           <span>📸</span>
-          <span>Atelier Photo & Upload</span>
+          <span>Studio Photo & Upload</span>
         </button>
 
         <button
@@ -480,7 +480,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
         </motion.div>
       )}
 
-      {/* TAB 2: ATELIER PHOTO & LOCAL DEVICE UPLOAD */}
+      {/* TAB 2: COUTURE PHOTO & LOCAL DEVICE UPLOAD */}
       {activeTab === 'image' && (
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -490,7 +490,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
           <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
             <div>
               <h3 className="font-display text-base font-semibold text-[var(--color-ink)]">
-                Atelier Photo & Image Upload
+                Studio Photo & Image Upload
               </h3>
               <p className="text-xs text-[var(--color-slate)] mt-0.5">
                 The portrait of Vidhya in her workshop shown on the left side of the Our Story section
@@ -524,7 +524,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
                 </label>
                 <Input
                   value={data.imageAlt || ''}
-                  placeholder="Vidhya in her atelier"
+                  placeholder="Vidhya in her boutique"
                   onChange={(e) => handleChange('imageAlt', e.target.value)}
                 />
               </div>
@@ -604,13 +604,13 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
             {/* Visual Image Preview (5 Cols) */}
             <div className="lg:col-span-5 space-y-2">
               <span className="text-xs font-semibold text-[var(--color-ink)] block">
-                Photo Preview with Atelier Scrim
+                Photo Preview with Boutique Scrim
               </span>
               <div className="relative aspect-[4/5] rounded-2xl overflow-hidden bg-[var(--color-whisper)] shadow-md">
                 {data.image ? (
                   <Image
                     src={data.image}
-                    alt={data.imageAlt || 'Vidhya in atelier'}
+                    alt={data.imageAlt || 'Vidhya in boutique'}
                     fill
                     unoptimized
                     className="object-cover"
@@ -654,7 +654,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
             {/* Primary Button */}
             <div className="p-4 bg-white rounded-xl border border-[var(--color-whisper)] space-y-3">
               <span className="text-xs font-bold text-[var(--color-ink)] block">
-                Primary Button (Gold Atelier Button)
+                Primary Button (Gold Boutique Button)
               </span>
 
               <div>
@@ -743,7 +743,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
               {data.image ? (
                 <Image
                   src={data.image}
-                  alt={data.imageAlt || 'Vidhya in atelier'}
+                  alt={data.imageAlt || 'Vidhya in boutique'}
                   fill
                   unoptimized
                   className="object-cover"

@@ -75,7 +75,7 @@ const DEFAULT_VIDHYA_PAGE_DATA: DesignerVidhyaPageContent = {
       '"Ethnic wear shouldn\'t just be worn for an occasion; it should feel like an heirloom that holds the memory of the celebration and honors the hands that wove it."',
   },
   story: {
-    eyebrow: 'HERITAGE & ATELIER PHILOSOPHY',
+    eyebrow: 'HERITAGE & COUTURE PHILOSOPHY',
     title: 'Reinventing Handloom Couture for the Contemporary Woman',
     paragraphs: [
       'Trained in the historic weaving heartlands of Varanasi, Chanderi, and Kanchipuram, Vidhya established Angelika Fashions to bridge the generational divide between timeless Indian textiles and effortless modern silhouettes.',
@@ -92,7 +92,7 @@ const DEFAULT_VIDHYA_PAGE_DATA: DesignerVidhyaPageContent = {
     ],
   },
   tenets: {
-    title: "The Three Tenets of Vidhya's Atelier",
+    title: "The Three Tenets of Vidhya's Boutique",
     items: [
       {
         number: '1.',
@@ -124,7 +124,7 @@ const DEFAULT_VIDHYA_PAGE_DATA: DesignerVidhyaPageContent = {
       'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20a%20personal%20styling%20session%20with%20you.',
   },
   seo: {
-    metaTitle: 'Meet Designer Vidhya | Angelika Fashions Atelier',
+    metaTitle: 'Meet Designer Vidhya | Angelika Fashions Boutique',
     metaDescription:
       'Discover the artisanal journey, design philosophy, and master craft heritage of Designer Vidhya at Angelika Fashions.',
   },
@@ -133,8 +133,8 @@ const DEFAULT_VIDHYA_PAGE_DATA: DesignerVidhyaPageContent = {
 const SUGGESTED_PORTRAITS = [
   { label: 'Category Sarees Portrait', path: '/images/categories/sarees.jpg' },
   { label: 'Vidhya Founder Portrait', path: '/images/vidhya-founder.jpg' },
-  { label: 'Vidhya Story Atelier', path: '/images/vidhya-story.jpg' },
-  { label: 'Team Vidhya Atelier', path: '/images/team-vidhya.jpg' },
+  { label: 'Vidhya Story Boutique', path: '/images/vidhya-story.jpg' },
+  { label: 'Team Vidhya Boutique', path: '/images/team-vidhya.jpg' },
   { label: 'Hero Couture Drape', path: '/images/hero-new-couture.jpg' },
 ];
 
@@ -350,7 +350,7 @@ export function DesignerVidhyaPageEditor({
           {
             number: nextNum,
             title: 'New Tenet Title',
-            description: 'Provide an inspiring description of this atelier design pillar.',
+            description: 'Provide an inspiring description of this boutique design pillar.',
           },
         ],
       },
@@ -405,7 +405,7 @@ export function DesignerVidhyaPageEditor({
               Meet Designer Vidhya Page Editor
             </span>
             <Badge variant="outline" className="text-[10px] text-amber-700 bg-amber-50 border-amber-200">
-              Atelier & Heritage
+              Boutique & Heritage
             </Badge>
           </div>
           <p className="text-xs text-[var(--color-slate)]">
@@ -473,7 +473,7 @@ export function DesignerVidhyaPageEditor({
         {(
           [
             { id: 'header', label: '1. Header & Quote' },
-            { id: 'story', label: '2. Atelier Story & Metrics' },
+            { id: 'story', label: '2. Boutique Story & Metrics' },
             { id: 'tenets', label: '3. Three Tenets' },
             { id: 'consultation', label: '4. WhatsApp Desk' },
             { id: 'seo', label: '5. SEO & Meta' },
@@ -614,22 +614,22 @@ export function DesignerVidhyaPageEditor({
         </div>
       )}
 
-      {/* TAB 2: Atelier Story & Metrics */}
+      {/* TAB 2: Boutique Story & Metrics */}
       {activeTab === 'story' && (
         <div className="space-y-6">
           <div className="bg-[#FAF8F5] border border-[#EAE4D9] rounded-xl p-5 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)]">
-              Heritage & Atelier Philosophy Card
+              Heritage & Boutique Philosophy Card
             </h3>
             <p className="text-xs text-[var(--color-slate)]">
-              Manage the 2-column hero profile card: designer portrait image, founder tag, story narrative, and verifiable atelier metrics.
+              Manage the 2-column hero profile card: designer portrait image, founder tag, story narrative, and verifiable boutique metrics.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <AdminFormField
                 label="Section Eyebrow"
                 value={formData.story.eyebrow}
-                placeholder="HERITAGE & ATELIER PHILOSOPHY"
+                placeholder="HERITAGE & COUTURE PHILOSOPHY"
                 onChange={(val) =>
                   setFormData((prev) => ({
                     ...prev,
@@ -685,7 +685,7 @@ export function DesignerVidhyaPageEditor({
               {/* Quick Image Picker */}
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--color-slate)] mb-1.5">
-                  Suggested Atelier Imagery
+                  Suggested Boutique Imagery
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {SUGGESTED_PORTRAITS.map((img) => (
@@ -782,7 +782,7 @@ export function DesignerVidhyaPageEditor({
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-semibold text-[var(--color-ink)]">
-                  Atelier Metric Badges ({formData.story.metrics.length})
+                  Boutique Metric Badges ({formData.story.metrics.length})
                 </label>
                 <Button
                   variant="outline"
@@ -832,7 +832,7 @@ export function DesignerVidhyaPageEditor({
           {/* Live Card Preview */}
           <div className="border border-[#EAE4D9] rounded-2xl p-6 bg-white shadow-xs">
             <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-slate)] block mb-4">
-              Live Atelier Card Preview
+              Live Boutique Card Preview
             </span>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
               <div className="md:col-span-5 relative">
@@ -894,10 +894,10 @@ export function DesignerVidhyaPageEditor({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)]">
-                  Atelier Pillars & Tenets
+                  Boutique Pillars & Tenets
                 </h3>
                 <p className="text-xs text-[var(--color-slate)]">
-                  The three core artisanal commitments of Designer Vidhya&apos;s atelier.
+                  The three core artisanal commitments of Designer Vidhya&apos;s boutique.
                 </p>
               </div>
               <Button
@@ -913,7 +913,7 @@ export function DesignerVidhyaPageEditor({
             <AdminFormField
               label="Tenets Section Heading"
               value={formData.tenets.title}
-              placeholder="The Three Tenets of Vidhya's Atelier"
+              placeholder="The Three Tenets of Vidhya's Boutique"
               onChange={(val) =>
                 setFormData((prev) => ({
                   ...prev,
@@ -1139,7 +1139,7 @@ export function DesignerVidhyaPageEditor({
             <AdminFormField
               label="Meta Title"
               value={formData.seo.metaTitle}
-              placeholder="Meet Designer Vidhya | Angelika Fashions Atelier"
+              placeholder="Meet Designer Vidhya | Angelika Fashions Boutique"
               onChange={(val) =>
                 setFormData((prev) => ({
                   ...prev,
@@ -1184,7 +1184,7 @@ export function DesignerVidhyaPageEditor({
                 <span>angelikafashions.com › about › vidhya</span>
               </div>
               <p className="text-base text-[#1a0dab] hover:underline cursor-pointer font-medium leading-snug">
-                {formData.seo.metaTitle || 'Meet Designer Vidhya | Angelika Fashions Atelier'}
+                {formData.seo.metaTitle || 'Meet Designer Vidhya | Angelika Fashions Boutique'}
               </p>
               <p className="text-xs text-[#4d5156] leading-relaxed max-w-xl">
                 {formData.seo.metaDescription ||

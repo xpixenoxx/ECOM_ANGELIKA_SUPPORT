@@ -3782,19 +3782,19 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       'United Kingdom (GBP £)',
       'United States (USD $)',
     ],
-    showAtelierDesk: false,
-    atelierBadge: "VIDHYA'S STYLING BOUTIQUE",
-    atelierStatusText: 'Concierge Active',
-    atelierTitle: 'Personal Styling & Drape Consultation',
-    atelierDescription:
-      'Complimentary bespoke drape guidance, custom blouse measurements & festive trousseau curation directly with designer Vidhya.',
-    atelierWhatsappCta: 'Connect with Vidhya on WhatsApp',
-    atelierWhatsappNumber: '+91 97046 44780',
-    atelierWhatsappMessage:
-      'Hi Vidhya, I would love personal styling guidance and drape consultation for my order.',
-    atelierPhone: '+91 97046 44780',
-    atelierEmail: 'hello@angelikafashions.com',
-    atelierSchedule: 'Mon - Sat: 10:00 AM - 7:00 PM IST · Direct boutique response',
+    showConciergeDesk: false,
+    conciergeBadge: "VIDHYA'S STYLING BOUTIQUE",
+    conciergeStatusText: 'Concierge Active',
+    conciergeTitle: 'Personal Styling & Drape Consultation',
+    conciergeDescription:
+    'Complimentary bespoke drape guidance, custom blouse measurements & festive trousseau curation directly with designer Vidhya.',
+    conciergeWhatsappCta: 'Connect with Vidhya on WhatsApp',
+    conciergeWhatsappNumber: '+91 97046 44780',
+    conciergeWhatsappMessage:
+    'Hi Vidhya, I would love personal styling guidance and drape consultation for my order.',
+    conciergePhone: '+91 97046 44780',
+    conciergeEmail: 'hello@angelikafashions.com',
+    conciergeSchedule: 'Mon - Sat: 10:00 AM - 7:00 PM IST · Direct boutique response',
     socialTitle: 'Connect With Us',
     socialLinks: [
       {

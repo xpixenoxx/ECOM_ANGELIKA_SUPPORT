@@ -18,7 +18,7 @@ interface NewArrivalsEditorProps {
 const DEFAULT_NEW_ARRIVALS: NewArrivalsContent = {
   badge: 'New Arrivals',
   heading: 'Fresh from',
-  headingHighlight: 'the Atelier',
+  headingHighlight: 'the Boutique',
   ctaText: 'View All New',
   ctaLink: '/new-arrivals',
   mode: 'auto',
@@ -294,7 +294,7 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
       if (result.success) {
         setSaveStatus({
           type: 'success',
-          message: '"Fresh from the Atelier" section saved successfully! Your changes are now live on the storefront.',
+          message: '"Fresh from the Boutique" section saved successfully! Your changes are now live on the storefront.',
         });
         if (onSaved) onSaved(data);
       } else {
@@ -491,11 +491,11 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
               </label>
               <Input
                 value={data.headingHighlight}
-                placeholder="the Atelier"
+                placeholder="the Boutique"
                 onChange={(e) => handleHeaderChange('headingHighlight', e.target.value)}
               />
               <p className="text-[11px] text-[var(--color-slate)] mt-1">
-                Second part styled with luxury gold gradient (e.g. the Atelier)
+                Second part styled with luxury gold gradient (e.g. the Boutique)
               </p>
             </div>
           </div>
@@ -593,7 +593,7 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
               <h2 className="font-display text-3xl font-medium text-[var(--color-ink)]">
                 {data.heading || 'Fresh from'}{' '}
                 <span className="text-gradient-gold">
-                  {data.headingHighlight || 'the Atelier'}
+                  {data.headingHighlight || 'the Boutique'}
                 </span>
               </h2>
             </div>
@@ -957,7 +957,7 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
               <h2 className="font-display text-3xl sm:text-4xl font-medium text-[var(--color-ink)]">
                 {data.heading || 'Fresh from'}{' '}
                 <span className="text-gradient-gold">
-                  {data.headingHighlight || 'the Atelier'}
+                  {data.headingHighlight || 'the Boutique'}
                 </span>
               </h2>
             </div>

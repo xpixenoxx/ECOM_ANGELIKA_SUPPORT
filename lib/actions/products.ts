@@ -118,7 +118,7 @@ export async function getProductBySlug(slug: string): Promise<ProductWithRelatio
           id: item.id || `cat-${normalizedSlug}`,
           slug: normalizedSlug,
           name: item.title,
-          description: item.vidhyaNote || item.subtitle || `${item.title} — Handcrafted at the Angelika atelier.`,
+          description: item.vidhyaNote || item.subtitle || `${item.title} — Handcrafted at the Angelika boutique.`,
           short_description: item.subtitle || null,
           fabric: item.fabric || null,
           care_instructions: ['Dry clean only recommended for fine artisanal weaves.'],
@@ -132,7 +132,7 @@ export async function getProductBySlug(slug: string): Promise<ProductWithRelatio
           updated_at: new Date().toISOString(),
           category: {
             id: 'cat-1',
-            name: item.category || 'Atelier Collection',
+            name: item.category || 'Boutique Collection',
             slug: (item.category || 'shop').toLowerCase(),
             description: null,
             image_url: null,

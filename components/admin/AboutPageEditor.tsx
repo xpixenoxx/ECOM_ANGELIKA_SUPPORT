@@ -313,7 +313,7 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
 
 const PRESET_HERO_IMAGES = [
   { label: 'Boutique Studio (Default)', url: '/images/about-hero.jpg' },
-  { label: 'Vidhya in Atelier', url: '/images/vidhya-story.jpg' },
+  { label: 'Vidhya in Boutique', url: '/images/vidhya-story.jpg' },
   { label: 'Artisan Workshop', url: '/images/artisan-workshop.jpg' },
   { label: 'Luxury Couture Drape', url: '/images/hero-new-couture.jpg' },
 ];
@@ -526,7 +526,7 @@ export function AboutPageEditor({
   const handleAddTeamMember = () => {
     const newMember: AboutTeamMember = {
       name: 'New Team Member',
-      role: 'Atelier Specialist',
+      role: 'Boutique Specialist',
       bio: 'Brief background highlighting passion and craftsmanship.',
       image: '/images/avatar-vidhya.jpg',
     };
@@ -559,7 +559,7 @@ export function AboutPageEditor({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2 py-0.5 rounded-full bg-[var(--color-gold)] text-[var(--color-ink)] text-[10px] font-bold uppercase tracking-wider">
-              Brand Atelier Story
+              Brand Boutique Story
             </span>
             <Badge variant="outline" className="text-white/80 border-white/20 text-[10px]">
               /about
@@ -1149,7 +1149,7 @@ export function AboutPageEditor({
           </div>
 
           <ImageUploader
-            title="Workshop Atelier Image"
+            title="Workshop Boutique Image"
             aspectRatio="aspect-[4/3]"
             imageUrl={formData.artisanSpotlight.image}
             onChange={(url) => setFormData((p) => ({ ...p, artisanSpotlight: { ...p.artisanSpotlight, image: url } }))}

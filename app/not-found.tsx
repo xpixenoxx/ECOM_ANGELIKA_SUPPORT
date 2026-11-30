@@ -8,7 +8,7 @@ export default function NotFound() {
     >
       <div className="max-w-lg w-full bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-2xl p-8 md:p-12 text-center shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--color-gold)] mb-3">
-          Atelier Error 404
+          Boutique Error 404
         </p>
         <h1 className="font-serif text-3xl md:text-4xl font-medium text-[var(--color-ink)] mb-4">
           This Drape Could Not Be Found

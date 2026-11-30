@@ -33,7 +33,7 @@ export interface EmailDispatchReport {
 }
 
 /**
- * Low-level utility: Transmit branded Atelier email broadcast via Nodemailer SMTP
+ * Low-level utility: Transmit branded Boutique email broadcast via Nodemailer SMTP
  */
 export async function sendCircleEmailBroadcast(params: {
   title: string;
@@ -85,15 +85,15 @@ export async function sendCircleEmailBroadcast(params: {
   <div style="max-width: 600px; margin: 30px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #EAE3D9; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
     <!-- Header banner -->
     <div style="background: linear-gradient(135deg, #1C1917 0%, #2A2421 100%); padding: 36px 30px; text-align: center; border-bottom: 3px solid #C9A84C;">
-      <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; font-weight: 600;">Angelika Circle Atelier</p>
+      <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; font-weight: 600;">Angelika Circle Boutique</p>
       <h1 style="margin: 0; font-size: 24px; font-weight: 500; color: #FFFFFF; letter-spacing: 1px; font-family: Georgia, serif;">ANGELIKA FASHIONS</h1>
-      <p style="margin: 6px 0 0 0; font-size: 12px; color: #A8A29E; letter-spacing: 1.5px; text-transform: uppercase;">Private Couture & Atelier Dispatch</p>
+      <p style="margin: 6px 0 0 0; font-size: 12px; color: #A8A29E; letter-spacing: 1.5px; text-transform: uppercase;">Private Couture & Boutique Dispatch</p>
     </div>
 
     <!-- Body content -->
     <div style="padding: 36px 32px;">
       <div style="display: inline-block; background-color: #FDF8ED; border: 1px solid #F3E4B8; color: #9A7718; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; padding: 4px 12px; border-radius: 20px; margin-bottom: 20px;">
-        Exclusive Atelier Drop
+        Exclusive Boutique Drop
       </div>
 
       <h2 style="margin: 0 0 16px 0; font-size: 22px; font-weight: 600; color: #111111; line-height: 1.35; font-family: Georgia, serif;">
@@ -300,9 +300,9 @@ export async function subscribeToAngelikaCircle(
 <body style="margin: 0; padding: 0; background-color: #FBF8F5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #111111;">
   <div style="max-width: 560px; margin: 30px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #EAE3D9; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
     <div style="background: linear-gradient(135deg, #1C1917 0%, #2A2421 100%); padding: 32px 24px; text-align: center; border-bottom: 3px solid #C9A84C;">
-      <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; font-weight: 600;">Angelika Atelier</p>
+      <p style="margin: 0 0 6px 0; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: #C9A84C; font-weight: 600;">Angelika Fashions</p>
       <h1 style="margin: 0; font-size: 24px; font-weight: 500; color: #FFFFFF; letter-spacing: 1.5px; font-family: Georgia, serif;">ANGELIKA FASHIONS</h1>
-      <p style="margin: 6px 0 0 0; font-size: 12px; color: #A8A29E; letter-spacing: 1px; text-transform: uppercase;">Private Couture &amp; Atelier Dispatch</p>
+      <p style="margin: 6px 0 0 0; font-size: 12px; color: #A8A29E; letter-spacing: 1px; text-transform: uppercase;">Private Couture &amp; Boutique Dispatch</p>
     </div>
     <div style="padding: 36px 32px; text-align: center;">
       <div style="display: inline-block; background-color: #FDF8ED; border: 1px solid #F3E4B8; color: #9A7718; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; padding: 4px 14px; border-radius: 20px; margin-bottom: 20px;">
@@ -316,7 +316,7 @@ export async function subscribeToAngelikaCircle(
       </p>
       <div style="margin: 28px 0;">
         <a href="${siteUrl}/shop" style="display: inline-block; background: #C9A84C; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none; padding: 14px 34px; border-radius: 12px; letter-spacing: 0.5px;">
-          Explore Atelier Collection &rarr;
+          Explore Boutique Collection &rarr;
         </a>
       </div>
       <div style="padding-top: 20px; border-top: 1px solid #F3EEE8; font-size: 13px; color: #6B7280;">
@@ -331,7 +331,7 @@ export async function subscribeToAngelikaCircle(
 
       sendEmailViaResend({
         to: cleanEmail,
-        subject: 'Welcome to the Angelika Circle Atelier',
+        subject: 'Welcome to the Angelika Circle Boutique',
         html: welcomeHtml,
       }).catch((e) => console.warn('[Angelika Circle] Welcome email delivery notice:', e));
     }
@@ -413,7 +413,7 @@ export async function getCircleDashboardData(): Promise<CircleDashboardData> {
       } else if (settings['kind'] === 'circle_update' || b.key.startsWith('circle_update_')) {
         updates.push({
           id: b.id,
-          title: content['title'] || b.title || 'Atelier Update',
+          title: content['title'] || b.title || 'Boutique Update',
           subject: content['subject'] || content['title'] || 'Angelika Circle Update',
           content: content['content'] || '',
           cta_text: content['cta_text'] || null,
@@ -459,7 +459,7 @@ export async function getCircleDashboardData(): Promise<CircleDashboardData> {
       const defaultTpl = CIRCLE_QUICK_TEMPLATES[0];
       updates.push({
         id: 'seed_update_welcome',
-        title: defaultTpl?.title || 'Welcome to the Angelika Circle Atelier',
+        title: defaultTpl?.title || 'Welcome to the Angelika Circle Boutique',
         subject: defaultTpl?.subject || 'Namaste! Welcome to Vidhya’s Private Ethnic Couture Circle',
         content: defaultTpl?.content || 'Welcome to our private couture circle.',
         cta_text: defaultTpl?.cta_text || null,
@@ -689,7 +689,7 @@ export async function resendCircleUpdate(
     const recipientEmails = activeSubs.map((s) => s.email).filter(Boolean);
 
     const dispatchReport = await sendCircleEmailBroadcast({
-      title: content['title'] || block.title || 'Atelier Update',
+      title: content['title'] || block.title || 'Boutique Update',
       subject: content['subject'] || content['title'] || 'Angelika Circle Update',
       content: content['content'] || '',
       cta_text: content['cta_text'] || null,
@@ -747,7 +747,7 @@ export async function getLatestCircleUpdates(limit: number = 3): Promise<CircleU
       if (settings['kind'] === 'circle_update' || b.key?.startsWith('circle_update_')) {
         updates.push({
           id: b.id,
-          title: content['title'] || b.title || 'Atelier Update',
+          title: content['title'] || b.title || 'Boutique Update',
           subject: content['subject'] || content['title'] || 'Angelika Circle Update',
           content: content['content'] || '',
           cta_text: content['cta_text'] || null,

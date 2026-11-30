@@ -330,7 +330,7 @@ export async function sendOrderConfirmedNotification(orderId: string): Promise<v
       to: adminEmail,
       subject: `[New Order #${order.order_number}] ₹${Number(order.total_amount).toLocaleString('en-IN')} (${order.payment_method?.toUpperCase()})`,
       html: wrapBrandedEmail({
-        badge: 'Atelier Admin Alert',
+        badge: 'Boutique Admin Alert',
         heading: `New Order #${order.order_number}`,
         bodyHtml: `
           <p style="font-size:14px;color:#44403C;"><strong>Customer:</strong> ${escapeHtml(addr.fullName || order.email)} (${escapeHtml(order.email)} · ${escapeHtml(order.phone || addr.phone || 'N/A')})</p>

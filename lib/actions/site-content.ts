@@ -835,7 +835,7 @@ export async function updateSectionContent(
         eyebrow:
           sectionData?.eyebrow !== undefined
             ? String(sectionData.eyebrow)
-            : (DEFAULT_SITE_CONTENT.features.eyebrow || 'THE ANGELIKA ATELIER PROMISE'),
+            : (DEFAULT_SITE_CONTENT.features.eyebrow || 'THE ANGELIKA COUTURE PROMISE'),
         showGrid: sectionData?.showGrid !== undefined ? Boolean(sectionData.showGrid) : true,
         showWaves: sectionData?.showWaves !== undefined ? Boolean(sectionData.showWaves) : true,
         items: sectionData.items.map((item: any) => ({
@@ -938,7 +938,7 @@ export async function updateSectionContent(
         headingHighlight: sectionData?.headingHighlight ?? defaultBS?.headingHighlight ?? 'Love',
         headingSuffix: sectionData?.headingSuffix ?? defaultBS?.headingSuffix ?? ', Worn with Pride',
         image: sectionData?.image || defaultBS?.image || '/images/vidhya-story.jpg',
-        imageAlt: sectionData?.imageAlt || defaultBS?.imageAlt || 'Vidhya in her atelier',
+        imageAlt: sectionData?.imageAlt || defaultBS?.imageAlt || 'Vidhya in her boutique',
         storyParagraphs: paragraphs,
         story: sectionData?.story || paragraphs.join('\n\n'),
         quote: sectionData?.quote || defaultBS?.quote || '',
@@ -973,7 +973,7 @@ export async function updateSectionContent(
         promoCtaText: sectionData?.promoCtaText || defaultKP?.promoCtaText || 'Shop Kurtis',
         promoCtaLink: sectionData?.promoCtaLink || defaultKP?.promoCtaLink || '/shop/kurtis',
         showStylingGuide: sectionData?.showStylingGuide !== undefined ? Boolean(sectionData.showStylingGuide) : true,
-        stylingBadge: sectionData?.stylingBadge || defaultKP?.stylingBadge || 'ATELIER NOTES & STYLING',
+        stylingBadge: sectionData?.stylingBadge || defaultKP?.stylingBadge || 'COUTURE NOTES & STYLING',
         stylingTitle: sectionData?.stylingTitle || defaultKP?.stylingTitle || "Vidhya's Styling Guide for Kurtis",
         stylingNote: sectionData?.stylingNote || defaultKP?.stylingNote || '',
         stylingImage: sectionData?.stylingImage || defaultKP?.stylingImage || '/images/vidhya-story.jpg',
@@ -1021,17 +1021,17 @@ export async function updateSectionContent(
         regionOptions: Array.isArray(sectionData?.regionOptions) && sectionData.regionOptions.length > 0
           ? sectionData.regionOptions
           : defaultFooter.regionOptions,
-        showAtelierDesk: sectionData?.showAtelierDesk !== undefined ? Boolean(sectionData.showAtelierDesk) : defaultFooter.showAtelierDesk,
-        atelierBadge: sectionData?.atelierBadge || defaultFooter.atelierBadge,
-        atelierStatusText: sectionData?.atelierStatusText || defaultFooter.atelierStatusText,
-        atelierTitle: sectionData?.atelierTitle || defaultFooter.atelierTitle,
-        atelierDescription: sectionData?.atelierDescription || defaultFooter.atelierDescription,
-        atelierWhatsappCta: sectionData?.atelierWhatsappCta || defaultFooter.atelierWhatsappCta,
-        atelierWhatsappNumber: sectionData?.atelierWhatsappNumber || defaultFooter.atelierWhatsappNumber,
-        atelierWhatsappMessage: sectionData?.atelierWhatsappMessage || defaultFooter.atelierWhatsappMessage,
-        atelierPhone: sectionData?.atelierPhone || defaultFooter.atelierPhone,
-        atelierEmail: sectionData?.atelierEmail || defaultFooter.atelierEmail,
-        atelierSchedule: sectionData?.atelierSchedule || defaultFooter.atelierSchedule,
+        showConciergeDesk: sectionData?.showConciergeDesk !== undefined ? Boolean(sectionData.showConciergeDesk) : defaultFooter.showConciergeDesk,
+        conciergeBadge: sectionData?.conciergeBadge || defaultFooter.conciergeBadge,
+        conciergeStatusText: sectionData?.conciergeStatusText || defaultFooter.conciergeStatusText,
+        conciergeTitle: sectionData?.conciergeTitle || defaultFooter.conciergeTitle,
+        conciergeDescription: sectionData?.conciergeDescription || defaultFooter.conciergeDescription,
+        conciergeWhatsappCta: sectionData?.conciergeWhatsappCta || defaultFooter.conciergeWhatsappCta,
+        conciergeWhatsappNumber: sectionData?.conciergeWhatsappNumber || defaultFooter.conciergeWhatsappNumber,
+        conciergeWhatsappMessage: sectionData?.conciergeWhatsappMessage || defaultFooter.conciergeWhatsappMessage,
+        conciergePhone: sectionData?.conciergePhone || defaultFooter.conciergePhone,
+        conciergeEmail: sectionData?.conciergeEmail || defaultFooter.conciergeEmail,
+        conciergeSchedule: sectionData?.conciergeSchedule || defaultFooter.conciergeSchedule,
         socialTitle: sectionData?.socialTitle || defaultFooter.socialTitle,
         socialLinks: Array.isArray(sectionData?.socialLinks)
           ? sectionData.socialLinks
@@ -1138,7 +1138,7 @@ export async function updateSectionContent(
       'founder-note': 'Founder Note',
       newsletter: 'Newsletter Subscription Banner',
       'couture-fit-studio': 'Couture Fit Studio',
-      footer: 'Global Site Footer & Atelier Desk',
+      footer: 'Global Site Footer & Boutique Desk',
       'shop-the-look': 'Shop The Look (Interactive Pins)',
       hero: 'Homepage Hero & Navigation',
     };
