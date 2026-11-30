@@ -958,7 +958,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
             label="WhatsApp Number (With country code)"
             value={formData.conciergeWhatsApp}
             onChange={(e) => handleChange('conciergeWhatsApp', e.target.value)}
-            placeholder="+91 98765 43210"
+            placeholder="+91 98201 44510"
             hint="Used when clients tap the concierge button for styling advice"
           />
 

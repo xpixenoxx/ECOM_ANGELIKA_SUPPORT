@@ -1,8 +1,8 @@
 'use client';
 
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -45,12 +45,14 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { useTheme } from '@/lib/hooks/useTheme';
 import { canAccessAdminPath, type AdminRole } from '@/lib/supabase/rbac';
 import { adminSignOutAction } from '@/lib/actions/admin-auth';
+import { getAdminActionBadgeCount } from '@/lib/actions/admin-action-center';
 
 const navigation = [
   {
     group: 'Dashboard',
     items: [
       { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, badge: null },
+      { href: '/admin/actions', label: 'Action Center', icon: Bell, badge: null },
     ],
   },
   {
@@ -130,12 +132,28 @@ interface AdminShellProps {
 
 export function AdminShell({ children, initialRole, initialEmail }: AdminShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [actionBadgeCount, setActionBadgeCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getAdminActionBadgeCount()
+      .then((res) => {
+        if (active) setActionBadgeCount(res.total);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const handleAdminSignOut = async () => {
     setIsSigningOut(true);
@@ -146,12 +164,36 @@ export function AdminShell({ children, initialRole, initialEmail }: AdminShellPr
     }
   };
 
-  const visibleNavigation = navigation
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => canAccessAdminPath(initialRole, item.href)),
-    }))
-    .filter((section) => section.items.length > 0);
+  const visibleNavigation = useMemo(
+    () =>
+      navigation
+        .map((section) => ({
+          ...section,
+          items: section.items
+            .filter((item) => canAccessAdminPath(initialRole, item.href))
+            .map((item) =>
+              item.href === '/admin/actions' && actionBadgeCount > 0
+                ? { ...item, badge: String(actionBadgeCount > 99 ? '99+' : actionBadgeCount) }
+                : item
+            ),
+        }))
+        .filter((section) => section.items.length > 0),
+    [initialRole, actionBadgeCount]
+  );
+
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const flat = visibleNavigation.flatMap((sec) =>
+      sec.items.map((item) => ({ ...item, group: sec.group }))
+    );
+    return flat.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        item.href.toLowerCase().includes(q)
+    );
+  }, [searchQuery, visibleNavigation]);
 
   const getActiveItem = () => {
     for (const section of visibleNavigation) {
@@ -317,16 +359,68 @@ export function AdminShell({ children, initialRole, initialEmail }: AdminShellPr
 
             {/* Right side actions */}
             <div className="flex items-center gap-3">
-              {/* Search */}
+              {/* Working Admin Quick-Jump Search */}
               <div className="relative hidden sm:block">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-mist)]" aria-hidden="true" />
                 <input
                   type="search"
-                  placeholder="Search admin..."
+                  value={searchQuery}
+                  onFocus={() => setSearchOpen(true)}
+                  onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && searchMatches[0]) {
+                      router.push(searchMatches[0].href);
+                      setSearchQuery('');
+                      setSearchOpen(false);
+                    }
+                  }}
+                  placeholder="Jump to admin section..."
                   className="w-64 pl-10 pr-4 py-2 bg-[var(--color-snow)] border border-[var(--color-whisper)] rounded-[var(--radius-md)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-2 focus:ring-[var(--color-gold)]/20 transition-all"
                   aria-label="Search admin panel"
                 />
+                {searchOpen && searchQuery.trim() && (
+                  <div className="absolute right-0 mt-1.5 w-72 rounded-xl bg-[var(--color-white)] border border-[var(--color-whisper)] shadow-xl z-50 py-1.5 max-h-72 overflow-y-auto">
+                    {searchMatches.length === 0 ? (
+                      <p className="px-3.5 py-2.5 text-xs text-[var(--color-slate)]">No matching admin section</p>
+                    ) : (
+                      searchMatches.map((item) => (
+                        <button
+                          key={item.href}
+                          type="button"
+                          onMouseDown={() => {
+                            router.push(item.href);
+                            setSearchQuery('');
+                            setSearchOpen(false);
+                          }}
+                          className="w-full text-left px-3.5 py-2 hover:bg-[var(--color-whisper)] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-medium text-[var(--color-ink)]">{item.label}</span>
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--color-slate)]">{item.group}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
+
+              {/* Action & Notification Center Bell */}
+              <Link
+                href="/admin/actions"
+                className="relative p-2 rounded-[var(--radius-md)] hover:bg-[var(--color-whisper)] transition-colors text-[var(--color-slate)] hover:text-[var(--color-ink)]"
+                aria-label={`Action Center (${actionBadgeCount} items)`}
+                title="Admin Action & Notification Center"
+              >
+                <Bell className="h-5 w-5" />
+                {actionBadgeCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B91C1C] text-white text-[10px] font-bold flex items-center justify-center">
+                    {actionBadgeCount > 99 ? '99+' : actionBadgeCount}
+                  </span>
+                )}
+              </Link>
 
               {/* Theme toggle */}
               <button

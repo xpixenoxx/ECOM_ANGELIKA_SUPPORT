@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { SocialIcon } from '@/components/ui/SocialIcon';
 import { ToastProvider, useToastHelpers } from '@/components/ui/Toast';
 import { submitContactInquiry, subscribeNewsletter } from '@/lib/actions/inquiries';
 import type { ContactPageContent } from '@/lib/actions/site-content-types';
@@ -21,79 +21,150 @@ interface ContactFormData {
   newsletter: boolean;
 }
 
+interface LiveConciergeMeta {
+  phone: string;
+  whatsapp: string;
+  email: string;
+  instagramUrl: string;
+}
+
 interface ContactClientProps {
   content: ContactPageContent;
+  liveConcierge?: LiveConciergeMeta;
+}
+
+const DEFAULT_WHATSAPP_DIGITS = '919704644780';
+const DEFAULT_INSTAGRAM_URL = 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5';
+
+function formatIndianDisplayPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  const ten = digits.length >= 10 ? digits.slice(-10) : '9704644780';
+  return `+91 ${ten.slice(0, 5)} ${ten.slice(5)}`;
+}
+
+function normalizeWhatsAppDigits(raw?: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (
+    !digits ||
+    digits === '919876543210' ||
+    digits === '917207256690' ||
+    digits === '919999999999' ||
+    digits === '910000000000'
+  ) {
+    return DEFAULT_WHATSAPP_DIGITS;
+  }
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
+function isStaleContactValue(val?: string): boolean {
+  if (!val) return true;
+  return (
+    val.includes('98765 43210') ||
+    val.includes('919876543210') ||
+    val.includes('87654 32109') ||
+    val.includes('72072 56690') ||
+    val.includes('917207256690') ||
+    val.includes('91XXXXXXXXXX') ||
+    val.includes('919999999999')
+  );
 }
 
 function ContactChannelIcon({ icon }: { icon: string }) {
   if (icon === 'studio') {
     return (
-      <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-        <circle cx="12" cy="10" r="3" />
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <path d="M12 2L14.8 8.2L21 9.2L16.5 13.6L17.6 19.8L12 16.8L6.4 19.8L7.5 13.6L3 9.2L9.2 8.2L12 2Z" />
       </svg>
     );
   }
   if (icon === 'email') {
     return (
-      <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
         <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
         <path d="M22 6l-10 7L2 6" />
       </svg>
     );
   }
   if (icon === 'whatsapp') {
-    return (
-      <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-      </svg>
-    );
+    return <SocialIcon platform="whatsapp" size="sm" />;
   }
   return (
-    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
       <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
     </svg>
   );
 }
 
-function ContactContent({ content }: ContactClientProps) {
+function ContactContent({ content, liveConcierge }: ContactClientProps) {
   const { success, error: showError } = useToastHelpers();
+
+  const waDigits = normalizeWhatsAppDigits(liveConcierge?.whatsapp || liveConcierge?.phone);
+  const displayPhone = formatIndianDisplayPhone(waDigits);
+  const telHref = `tel:+${waDigits}`;
+  const whatsappDeskHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(
+    'Namaste Angelika Concierge, I would like personal assistance with styling or an order.'
+  )}`;
+  const conciergeEmail = liveConcierge?.email || 'hello@angelikafashions.com';
+  const instagramUrl = liveConcierge?.instagramUrl || DEFAULT_INSTAGRAM_URL;
 
   const {
     header = {
-      badge: 'GET IN TOUCH',
-      title: "We'd Love to Hear from You",
+      badge: 'ANGELIKA ATELIER · CLIENT CONCIERGE',
+      title: 'Private Styling & Atelier Concierge',
       description:
-        'Whether you need styling advice, have a question about an order, or just want to say hello - Vidhya, Meera, and the team are here for you. No bots, no ticket numbers, just real people.',
+        'Whether you are curating a bridal trousseau, seeking bespoke blouse measurements, or tracking an heirloom dispatch—designer Vidhya and our stylists assist you directly.',
     },
     contactOptions = [],
     form = {
-      title: 'Send Us a Message',
-      description: 'We typically respond within 4 hours during business hours.',
+      title: 'Request Personal Assistance',
+      description: 'Dedicated responses from our styling desk within 2–4 business hours.',
       subjects: [],
-      newsletterLabel: "Subscribe to Vidhya's monthly style notes & early access invites",
-      submitButtonText: 'Send Message',
-      successTitle: 'Message Sent!',
-      successDescription: "Thank you for reaching out. We'll get back to you within 24 hours.",
+      newsletterLabel: "Receive Vidhya's seasonal lookbooks & private trunk show invitations",
+      submitButtonText: 'Submit Concierge Request',
+      successTitle: 'Concierge Request Logged',
+      successDescription:
+        'Thank you for writing to Angelika Atelier. A senior stylist will respond personally within 2–4 business hours.',
     },
     quickAnswers = {
-      title: 'Quick Answers',
+      title: 'Atelier Quick Answers',
       faqs: [],
-      viewAllText: 'View All FAQs (6 questions)',
+      viewAllText: 'Explore Complete FAQ Guide',
       viewAllLink: '/faq',
     },
     socialProof = {
-      title: 'Why Customers Love Us',
+      title: 'Patron Experiences',
       reviews: [],
     },
     newsletter = {
       title: "Join Vidhya's Inner Circle",
       description:
-        'Monthly style edits, early access to new collections, artisan stories, and exclusive offers. No spam, just love. 15,000+ women already subscribed.',
-      buttonText: 'Subscribe',
-      placeholder: 'Enter your email',
+        'Private previews of handloom saree editions, bridal trunk shows, and seasonal styling notes.',
+      buttonText: 'Join Circle',
+      placeholder: 'Enter your email address',
     },
   } = content || {};
+
+  const resolvedOptions = (contactOptions || []).map((opt) => {
+    const isWa = Boolean(opt.isWhatsApp || opt.icon === 'whatsapp');
+    const cleanDetail = isStaleContactValue(opt.detail)
+      ? isWa
+        ? `Concierge Line: ${displayPhone}\nMon – Sat · 10:30 AM – 7:30 PM IST`
+        : opt.detail
+      : opt.detail;
+
+    let cleanHref = opt.href || '#contact-form';
+    if (cleanHref === '/book-appointment') {
+      cleanHref = '#contact-form';
+    } else if (isWa && isStaleContactValue(cleanHref)) {
+      cleanHref = whatsappDeskHref;
+    }
+
+    return {
+      ...opt,
+      detail: cleanDetail,
+      href: cleanHref,
+    };
+  });
 
   const [formData, setFormData] = useState<ContactFormData>({
     name: '',
@@ -113,17 +184,17 @@ function ContactContent({ content }: ContactClientProps) {
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
-    if (!formData.name?.trim()) newErrors['name'] = 'Name is required';
-    if (!formData.email?.trim()) newErrors['email'] = 'Email is required';
+    if (!formData.name?.trim()) newErrors['name'] = 'Please enter your full name';
+    if (!formData.email?.trim()) newErrors['email'] = 'Email address is required';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email || ''))
-      newErrors['email'] = 'Please enter a valid email';
-    if (!formData.phone?.trim()) newErrors['phone'] = 'Phone number is required';
+      newErrors['email'] = 'Please enter a valid email address';
+    if (!formData.phone?.trim()) newErrors['phone'] = 'Phone or WhatsApp number is required';
     else if (!/^[\d\s\-\+\(\)]{10,}$/.test(formData.phone || ''))
-      newErrors['phone'] = 'Please enter a valid phone number';
-    if (!formData.subject) newErrors['subject'] = 'Please select a subject';
-    if (!formData.message?.trim()) newErrors['message'] = 'Message is required';
+      newErrors['phone'] = 'Please enter a valid 10-digit contact number';
+    if (!formData.subject) newErrors['subject'] = 'Please select an inquiry topic';
+    if (!formData.message?.trim()) newErrors['message'] = 'Please share a brief message';
     else if (formData.message.trim().length < 20)
-      newErrors['message'] = 'Message must be at least 20 characters';
+      newErrors['message'] = 'Please write at least 20 characters so we can assist you better';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -151,7 +222,7 @@ function ContactContent({ content }: ContactClientProps) {
         setSubmitStatus('error');
         const msg = res.error || 'Could not send your message. Please try again.';
         setSubmitError(msg);
-        showError('Unable to Send Message', msg);
+        showError('Unable to Send Request', msg);
         return;
       }
 
@@ -159,14 +230,14 @@ function ContactContent({ content }: ContactClientProps) {
       setSubmitStatus('success');
       setFormData({ name: '', email: '', phone: '', subject: '', message: '', newsletter: false });
       success(
-        'Message Sent',
-        `Thank you for reaching out! Reference: ${res.referenceId || 'Logged'}.`
+        'Concierge Request Logged',
+        `Thank you for reaching out. Reference: ${res.referenceId || 'Logged'}.`
       );
     } catch {
       setSubmitStatus('error');
       const msg = 'Network error sending your message. Please try again.';
       setSubmitError(msg);
-      showError('Unable to Send Message', msg);
+      showError('Unable to Send Request', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -184,126 +255,215 @@ function ContactContent({ content }: ContactClientProps) {
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
+  const quickTopicPresets = (form.subjects || []).slice(0, 4);
+
   return (
-    <div className="min-h-screen bg-[var(--color-white)]">
-      {/* Page Header */}
-      <section className="bg-[var(--color-snow)] border-b border-[var(--color-whisper)] py-16">
-        <div className="container-custom px-6">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#1A1A1A]">
+      {/* Editorial Atelier Hero */}
+      <section className="relative border-b border-[#E5DDD0] bg-gradient-to-b from-[#F5F0E8] to-[#FAF8F5] py-14 sm:py-20">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12">
           <motion.div
             className="max-w-3xl"
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
           >
-            {header.badge && (
-              <span className="inline-block px-4 py-1 bg-[var(--color-gold-light)] text-[var(--color-gold-text)] text-sm font-semibold rounded-[var(--radius-full)] mb-4">
-                {header.badge}
+            <div className="inline-flex items-center gap-2.5 mb-3">
+              <span className="h-[1.5px] w-7 bg-[#9E7820]" aria-hidden="true" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#74590E]">
+                {header.badge || 'ANGELIKA ATELIER · CLIENT CONCIERGE'}
               </span>
-            )}
-            <h1 className="text-[var(--font-display)] text-4xl md:text-5xl font-medium text-[var(--color-ink)] leading-tight mb-4">
+            </div>
+
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-medium text-[#161310] leading-[1.08] tracking-[-0.01em]">
               {header.title}
             </h1>
+
             {header.description && (
-              <p className="text-[var(--color-slate)] text-lg leading-relaxed">
+              <p className="mt-4 text-base sm:text-lg text-[#4A433B] leading-relaxed max-w-2xl">
                 {header.description}
               </p>
             )}
+
+            {/* Service Commitment & Direct Actions */}
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <a
+                href={whatsappDeskHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full bg-[#161310] hover:bg-[#2B251E] text-[#FAF8F5] text-xs font-semibold uppercase tracking-[0.16em] transition-colors"
+              >
+                <SocialIcon platform="whatsapp" size="sm" />
+                <span>WhatsApp Styling Desk</span>
+              </a>
+
+              <a
+                href={telHref}
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#C9BBA4] bg-[#FFFFFF] hover:border-[#74590E] text-[#161310] text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+              >
+                <span>Call {displayPhone}</span>
+              </a>
+
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#C9BBA4] bg-[#FFFFFF] hover:border-[#74590E] text-[#161310] text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+              >
+                <SocialIcon platform="instagram" size="sm" />
+                <span>@angelika_fashions</span>
+              </a>
+            </div>
+
+            <div className="mt-7 pt-6 border-t border-[#E5DDD0] flex flex-wrap gap-x-8 gap-y-2 text-xs text-[#5C5349]">
+              <span className="inline-flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#9E7820]" aria-hidden="true" />
+                Mon – Sat · 10:30 AM – 7:30 PM IST
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#9E7820]" aria-hidden="true" />
+                Typical Response Within 2–4 Business Hours
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#9E7820]" aria-hidden="true" />
+                Pan-India &amp; Worldwide Couture Dispatch
+              </span>
+            </div>
           </motion.div>
         </div>
       </section>
 
-      {/* Contact Options */}
-      <section className="py-16 bg-[var(--color-white)]">
-        <div className="container-custom px-6">
-          <motion.div
-            className="grid md:grid-cols-3 gap-6"
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-          >
-            {contactOptions.map((option, index) => (
-              <motion.article
-                key={option.id || option.title || index}
-                className="p-8 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-2xl)] hover:shadow-[var(--shadow-xl)] hover:border-[var(--color-gold)]/30 transition-all duration-500 h-full flex flex-col justify-between"
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1, duration: 0.5 }}
-              >
-                <div>
-                  <div className="w-14 h-14 rounded-[var(--radius-xl)] bg-[var(--color-gold-light)] flex items-center justify-center text-[var(--color-gold-text)] mb-6">
-                    <ContactChannelIcon icon={option.icon} />
+      {/* Elevated Concierge Channel Cards */}
+      <section className="py-12 sm:py-14 bg-[#FAF8F5]">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12">
+          <div className="grid md:grid-cols-3 gap-6">
+            {resolvedOptions.map((option, index) => {
+              const isWa = Boolean(option.isWhatsApp || option.icon === 'whatsapp');
+              const isEmail = option.icon === 'email';
+              const openExternal = Boolean(option.href?.startsWith('http'));
+
+              return (
+                <motion.article
+                  key={option.id || option.title || index}
+                  className="p-7 sm:p-8 bg-[#FFFFFF] border border-[#E5DDD0] rounded-2xl hover:border-[#C9A84C] hover:shadow-[0_18px_45px_rgba(22,19,16,0.06)] transition-all duration-300 flex flex-col justify-between"
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.08, duration: 0.4 }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-5">
+                      <div className="w-11 h-11 rounded-xl bg-[#F3EFEA] border border-[#E5DDD0] flex items-center justify-center text-[#74590E]">
+                        <ContactChannelIcon icon={option.icon} />
+                      </div>
+                      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#8C7B65]">
+                        0{index + 1}
+                      </span>
+                    </div>
+
+                    <h2 className="font-display text-2xl font-medium text-[#161310] mb-1.5">
+                      {option.title}
+                    </h2>
+
+                    {option.description && (
+                      <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#74590E] mb-4">
+                        {option.description}
+                      </p>
+                    )}
+
+                    {option.detail && (
+                      <p className="text-sm text-[#4A433B] whitespace-pre-line leading-relaxed mb-6">
+                        {option.detail}
+                      </p>
+                    )}
                   </div>
-                  <h3 className="text-[var(--font-display)] text-xl font-medium text-[var(--color-ink)] mb-2">
-                    {option.title}
-                  </h3>
-                  {option.description && (
-                    <p className="text-[var(--color-slate)] text-sm mb-3">{option.description}</p>
-                  )}
-                  {option.detail && (
-                    <p className="text-[var(--color-ink)] font-medium whitespace-pre-line mb-6">
-                      {option.detail}
-                    </p>
-                  )}
-                </div>
-                {option.cta && (() => {
-                  const isPlaceholderWa = !option.href || option.href.includes('919876543210') || option.href.includes('91XXXXXXXXXX');
-                  const resolvedHref = isPlaceholderWa ? '#contact-form' : option.href;
-                  const openExternal = option.isWhatsApp && !isPlaceholderWa;
-                  return (
-                    <Button
-                      variant={option.isWhatsApp ? 'whatsapp' : 'primary'}
-                      className="w-full"
-                      asChild
-                    >
+
+                  <div className="space-y-2.5 pt-2">
+                    {option.cta && (
                       <a
-                        href={resolvedHref}
+                        href={option.href || '#contact-form'}
                         target={openExternal ? '_blank' : undefined}
                         rel={openExternal ? 'noopener noreferrer' : undefined}
+                        onClick={() => {
+                          if ((option.href || '#contact-form') === '#contact-form') {
+                            setFormData((prev) => ({
+                              ...prev,
+                              subject: prev.subject || 'styling',
+                            }));
+                          }
+                        }}
+                        className={`w-full min-h-[44px] rounded-full px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] inline-flex items-center justify-center gap-2 transition-colors ${
+                          isWa
+                            ? 'bg-[#161310] hover:bg-[#2B251E] text-[#FAF8F5]'
+                            : 'border border-[#161310] text-[#161310] hover:bg-[#161310] hover:text-[#FAF8F5]'
+                        }`}
                       >
-                        {isPlaceholderWa && option.isWhatsApp ? 'Send Concierge Inquiry' : option.cta}
+                        {option.cta}
                       </a>
-                    </Button>
-                  );
-                })()}
-              </motion.article>
-            ))}
-          </motion.div>
+                    )}
+
+                    {isWa && (
+                      <a
+                        href={telHref}
+                        className="w-full min-h-[38px] rounded-full border border-[#DFD7CA] hover:border-[#74590E] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4A433B] hover:text-[#161310] inline-flex items-center justify-center transition-colors"
+                      >
+                        Direct Call · {displayPhone}
+                      </a>
+                    )}
+
+                    {isEmail && (
+                      <a
+                        href={instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full min-h-[38px] rounded-full border border-[#DFD7CA] hover:border-[#74590E] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4A433B] hover:text-[#161310] inline-flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <SocialIcon platform="instagram" size="sm" />
+                        <span>DM on Instagram</span>
+                      </a>
+                    )}
+                  </div>
+                </motion.article>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Contact Form & Side Columns */}
-      <section id="contact-form" className="py-16 bg-[var(--color-snow)]">
-        <div className="container-custom px-6">
-          <div className="grid lg:grid-cols-2 gap-12">
-            {/* Form */}
+      {/* Main Concierge Form & Atelier Guide */}
+      <section id="contact-form" className="py-12 sm:py-16 bg-[#F3EFEA] border-t border-[#E5DDD0]">
+        <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-12">
+          <div className="grid lg:grid-cols-12 gap-10 items-start">
+            {/* Concierge Inquiry Form (7 cols) */}
             <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              className="lg:col-span-7"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
             >
-              <Card variant="elevated" padding="none" className="overflow-hidden">
-                <CardHeader className="p-8 border-b border-[var(--color-whisper)]">
-                  <CardTitle className="text-[var(--font-display)] text-2xl">
+              <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DDD0] shadow-[0_20px_50px_rgba(22,19,16,0.06)] overflow-hidden">
+                <div className="h-[3px] w-full bg-gradient-to-r from-[#C9A84C] via-[#E6C770] to-[#74590E]" aria-hidden="true" />
+                <div className="px-6 sm:px-8 pt-7 pb-5 border-b border-[#EFE9DF]">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#74590E] block mb-1.5">
+                    Bespoke Atelier Desk
+                  </span>
+                  <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#161310]">
                     {form.title}
-                  </CardTitle>
+                  </h2>
                   {form.description && (
-                    <p className="text-[var(--color-slate)] mt-2">{form.description}</p>
+                    <p className="text-sm text-[#5C5349] mt-1.5">{form.description}</p>
                   )}
-                </CardHeader>
-                <CardContent className="p-8">
+                </div>
+
+                <div className="p-6 sm:p-8">
                   {submitStatus === 'success' ? (
                     <motion.div
-                      className="text-center py-12"
-                      initial={{ opacity: 0, scale: 0.9 }}
+                      className="text-center py-10 px-4"
+                      initial={{ opacity: 0, scale: 0.96 }}
                       animate={{ opacity: 1, scale: 1 }}
                     >
-                      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-[var(--color-success-bg)] flex items-center justify-center">
-                        <svg
-                          className="h-10 w-10 text-[var(--color-success)]"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
+                      <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center text-[#065F46]">
+                        <svg className="h-8 w-8" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                           <path
                             fillRule="evenodd"
                             d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
@@ -311,35 +471,82 @@ function ContactContent({ content }: ContactClientProps) {
                           />
                         </svg>
                       </div>
-                      <h3 className="text-[var(--font-display)] text-2xl text-[var(--color-ink)] mb-2">
-                        {form.successTitle || 'Message Sent!'}
+                      <h3 className="font-display text-2xl text-[#161310] mb-2">
+                        {form.successTitle || 'Concierge Request Logged'}
                       </h3>
                       {referenceId && (
-                        <p className="text-xs font-mono text-[var(--color-gold-hover)] mb-2">
-                          Inquiry Reference: {referenceId}
+                        <p className="inline-block px-3 py-1 rounded-full bg-[#FAF8F5] border border-[#E5DDD0] text-xs font-mono text-[#74590E] mb-3">
+                          Reference ID: {referenceId}
                         </p>
                       )}
-                      <p className="text-[var(--color-slate)] mb-6">
-                        {form.successDescription ||
-                          "Thank you for reaching out. We'll get back to you within 24 hours."}
+                      <p className="text-sm text-[#5C5349] max-w-md mx-auto mb-6 leading-relaxed">
+                        {form.successDescription}
                       </p>
-                      <Button variant="outline" onClick={() => setSubmitStatus('idle')}>
-                        Send Another Message
-                      </Button>
+                      <div className="flex flex-wrap items-center justify-center gap-3">
+                        <a
+                          href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                            `Namaste Angelika Concierge, I just submitted inquiry ${referenceId || ''} and would love to share look references.`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[42px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#161310] hover:bg-[#2B251E] text-[#FAF8F5] text-xs font-semibold uppercase tracking-[0.15em] transition-colors"
+                        >
+                          <SocialIcon platform="whatsapp" size="sm" />
+                          <span>Continue on WhatsApp</span>
+                        </a>
+                        <Button
+                          variant="outline"
+                          onClick={() => setSubmitStatus('idle')}
+                          className="rounded-full"
+                        >
+                          Send Another Inquiry
+                        </Button>
+                      </div>
                     </motion.div>
                   ) : (
-                    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+                    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                       {submitError && (
                         <div
                           role="alert"
-                          className="p-3.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]"
+                          className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B]"
                         >
                           {submitError}
                         </div>
                       )}
-                      <div className="grid sm:grid-cols-2 gap-6">
+
+                      {quickTopicPresets.length > 0 && (
                         <div>
-                          <label htmlFor="name" className="input-label">
+                          <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#5C5349] mb-2">
+                            Quick Select Topic
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {quickTopicPresets.map((topic) => {
+                              const active = formData.subject === topic.value;
+                              return (
+                                <button
+                                  key={topic.value}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData((prev) => ({ ...prev, subject: topic.value }));
+                                    if (errors['subject']) setErrors((prev) => ({ ...prev, subject: '' }));
+                                  }}
+                                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-[#161310] text-[#FAF8F5] border-[#161310]'
+                                      : 'bg-[#FAF8F5] text-[#4A433B] border-[#E5DDD0] hover:border-[#74590E]'
+                                  }`}
+                                >
+                                  {topic.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="grid sm:grid-cols-2 gap-5">
+                        <div>
+                          <label htmlFor="name" className="block text-xs font-semibold text-[#2E2924] mb-1.5">
                             Full Name *
                           </label>
                           <Input
@@ -348,13 +555,13 @@ function ContactContent({ content }: ContactClientProps) {
                             value={formData.name || ''}
                             onChange={handleChange}
                             error={errors['name']}
-                            placeholder="Your name"
+                            placeholder="e.g. Ananya Deshmukh"
                             autoComplete="name"
                             enterKeyHint="next"
                           />
                         </div>
                         <div>
-                          <label htmlFor="email" className="input-label">
+                          <label htmlFor="email" className="block text-xs font-semibold text-[#2E2924] mb-1.5">
                             Email Address *
                           </label>
                           <Input
@@ -366,17 +573,17 @@ function ContactContent({ content }: ContactClientProps) {
                             value={formData.email || ''}
                             onChange={handleChange}
                             error={errors['email']}
-                            placeholder="you@example.com"
+                            placeholder="e.g. ananya.deshmukh@gmail.com"
                             autoComplete="email"
                             enterKeyHint="next"
                           />
                         </div>
                       </div>
 
-                      <div className="grid sm:grid-cols-2 gap-6">
+                      <div className="grid sm:grid-cols-2 gap-5">
                         <div>
-                          <label htmlFor="phone" className="input-label">
-                            Phone Number *
+                          <label htmlFor="phone" className="block text-xs font-semibold text-[#2E2924] mb-1.5">
+                            Mobile / WhatsApp Number *
                           </label>
                           <Input
                             id="phone"
@@ -386,24 +593,25 @@ function ContactContent({ content }: ContactClientProps) {
                             value={formData.phone || ''}
                             onChange={handleChange}
                             error={errors['phone']}
-                            placeholder="+91 72072 56690"
+                            placeholder="e.g. +91 98201 44510"
                             autoComplete="tel"
                             enterKeyHint="next"
                           />
                         </div>
                         <div>
-                          <label htmlFor="subject" className="input-label">
-                            Subject *
+                          <label htmlFor="subject" className="block text-xs font-semibold text-[#2E2924] mb-1.5">
+                            Inquiry Topic *
                           </label>
                           <Select
                             value={formData.subject || ''}
-                            onValueChange={(value) =>
-                              setFormData((prev) => ({ ...prev, subject: value }))
-                            }
+                            onValueChange={(value) => {
+                              setFormData((prev) => ({ ...prev, subject: value }));
+                              if (errors['subject']) setErrors((prev) => ({ ...prev, subject: '' }));
+                            }}
                             error={!!errors['subject']}
                           >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a topic" />
+                            <SelectTrigger id="subject">
+                              <SelectValue placeholder="Choose consultation or support topic" />
                             </SelectTrigger>
                             <SelectContent>
                               {form.subjects.map((s) => (
@@ -413,26 +621,36 @@ function ContactContent({ content }: ContactClientProps) {
                               ))}
                             </SelectContent>
                           </Select>
+                          {errors['subject'] && (
+                            <p className="mt-1 text-xs text-[#B91C1C]" role="alert">
+                              {errors['subject']}
+                            </p>
+                          )}
                         </div>
                       </div>
 
                       <div>
-                        <label htmlFor="message" className="input-label">
-                          Message *
-                        </label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label htmlFor="message" className="block text-xs font-semibold text-[#2E2924]">
+                            How May We Assist You? *
+                          </label>
+                          <span className="text-[11px] text-[#7A7167]">
+                            {formData.message.trim().length}/20+ chars
+                          </span>
+                        </div>
                         <Textarea
                           id="message"
                           name="message"
                           value={formData.message || ''}
                           onChange={handleChange}
                           error={errors['message']}
-                          placeholder="Tell us how we can help... (minimum 20 characters)"
+                          placeholder="Share your occasion date, preferred silhouette (kurti, saree, lehenga), sizing notes, or order reference..."
                           rows={5}
                           className="resize-y"
                         />
                       </div>
 
-                      <div className="flex items-start gap-3">
+                      <div className="pt-1">
                         <Checkbox
                           id="newsletter"
                           name="newsletter"
@@ -442,199 +660,185 @@ function ContactContent({ content }: ContactClientProps) {
                         />
                       </div>
 
-                      <Button
-                        variant="primary"
+                      <button
                         type="submit"
-                        className="w-full py-4 text-lg"
                         disabled={isSubmitting}
+                        className="w-full min-h-[48px] rounded-full bg-[#161310] hover:bg-[#2B251E] active:bg-[#0D0B09] text-[#FAF8F5] text-xs font-bold uppercase tracking-[0.18em] transition-colors cursor-pointer disabled:opacity-65 disabled:cursor-wait flex items-center justify-center gap-2"
                       >
                         {isSubmitting ? (
-                          <span className="flex items-center justify-center gap-2">
-                            <svg
-                              className="h-5 w-5 animate-spin"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              aria-hidden="true"
-                            >
-                              <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-                              <path d="M12 2a10 10 0 0 1 10 10" strokeOpacity="1" />
-                            </svg>
-                            Sending...
-                          </span>
+                          <>
+                            <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-[#C9A84C] animate-spin" aria-hidden="true" />
+                            <span>Sending Request...</span>
+                          </>
                         ) : (
-                          form.submitButtonText || 'Send Message'
+                          <span>{form.submitButtonText || 'Submit Concierge Request'}</span>
                         )}
-                      </Button>
+                      </button>
 
-                      <p className="text-xs text-[var(--color-mist)] text-center">
-                        By submitting, you agree to our{' '}
-                        <a href="/privacy" className="underline hover:text-[var(--color-ink)]">
-                          Privacy Policy
-                        </a>{' '}
-                        and{' '}
-                        <a href="/terms" className="underline hover:text-[var(--color-ink)]">
-                          Terms of Service
-                        </a>
-                        .
+                      <p className="text-[11px] text-[#7A7167] text-center">
+                        Direct desk: <a href={`mailto:${conciergeEmail}`} className="underline hover:text-[#161310]">{conciergeEmail}</a> &middot; Protected under our{' '}
+                        <a href="/privacy" className="underline hover:text-[#161310]">Privacy Policy</a>.
                       </p>
                     </form>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </motion.div>
 
-            {/* Sidebar FAQ & Reviews */}
+            {/* Right Rail: Quick Answers + Patron Voices + Instagram Atelier (5 cols) */}
             <motion.div
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              className="lg:col-span-5 space-y-6"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
+              transition={{ delay: 0.08 }}
             >
               {quickAnswers && (
-                <Card variant="elevated" padding="lg">
-                  <CardTitle className="text-[var(--font-display)] text-xl mb-6">
+                <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DDD0] p-6 sm:p-7">
+                  <h2 className="font-display text-2xl font-medium text-[#161310] mb-4">
                     {quickAnswers.title}
-                  </CardTitle>
-                  <div className="space-y-4 mb-8">
-                    {quickAnswers.faqs.slice(0, 3).map((faq, index) => (
-                      <details
-                        key={index}
-                        className="group border border-[var(--color-whisper)] rounded-[var(--radius-lg)] overflow-hidden"
-                      >
-                        <summary className="p-4 cursor-pointer list-none flex items-center justify-between">
-                          <span className="font-medium text-[var(--color-ink)] pr-8">
-                            {faq.q}
-                          </span>
-                          <svg
-                            className="h-5 w-5 text-[var(--color-mist)] group-open:rotate-180 transition-transform flex-shrink-0"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
+                  </h2>
+                  <div className="divide-y divide-[#EFE9DF]">
+                    {quickAnswers.faqs.slice(0, 4).map((faq, index) => (
+                      <details key={index} className="group py-3.5 first:pt-1 last:pb-1">
+                        <summary className="cursor-pointer list-none flex items-center justify-between gap-4 text-sm font-medium text-[#161310] hover:text-[#74590E] transition-colors">
+                          <span>{faq.q}</span>
+                          <span
+                            className="text-base text-[#8C7B65] group-open:rotate-45 transition-transform shrink-0"
                             aria-hidden="true"
                           >
-                            <path d="M6 9l6 6 6-6" />
-                          </svg>
+                            +
+                          </span>
                         </summary>
-                        <div className="px-4 pb-4 text-[var(--color-slate)] text-sm leading-relaxed border-t border-[var(--color-whisper)]">
+                        <p className="mt-2.5 text-xs sm:text-sm text-[#5C5349] leading-relaxed">
                           {faq.a}
-                        </div>
+                        </p>
                       </details>
                     ))}
                   </div>
                   {quickAnswers.viewAllLink && (
-                    <Button variant="outline" className="w-full" asChild>
-                      <a href={quickAnswers.viewAllLink}>
-                        {quickAnswers.viewAllText || 'View All FAQs'}
+                    <div className="mt-5 pt-4 border-t border-[#EFE9DF]">
+                      <a
+                        href={quickAnswers.viewAllLink}
+                        className="w-full min-h-[42px] rounded-full border border-[#C9BBA4] hover:border-[#161310] text-xs font-semibold uppercase tracking-[0.15em] text-[#161310] inline-flex items-center justify-center transition-colors"
+                      >
+                        {quickAnswers.viewAllText || 'Explore Complete FAQ Guide'}
                       </a>
-                    </Button>
+                    </div>
                   )}
-                </Card>
+                </div>
               )}
 
-              {/* Social Proof */}
-              {socialProof && (
-                <Card variant="outlined" padding="lg" className="mt-6">
-                  <CardTitle className="text-[var(--font-display)] text-xl mb-4">
+              {socialProof && socialProof.reviews.length > 0 && (
+                <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DDD0] p-6 sm:p-7">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#74590E] block mb-1">
+                    Verified Patrons
+                  </span>
+                  <h2 className="font-display text-2xl font-medium text-[#161310] mb-4">
                     {socialProof.title}
-                  </CardTitle>
-                  <div className="space-y-4">
+                  </h2>
+                  <div className="space-y-3.5">
                     {socialProof.reviews.map((review, i) => (
-                      <motion.div
+                      <div
                         key={i}
-                        className="p-4 bg-[var(--color-snow)] rounded-[var(--radius-lg)]"
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ delay: 0.2 + i * 0.1 }}
+                        className="p-4 rounded-xl bg-[#FAF8F5] border border-[#EFE9DF]"
                       >
-                        <p className="text-[var(--color-ink)] mb-2 italic">&ldquo;{review.text}&rdquo;</p>
-                        <p className="text-sm text-[var(--color-slate)]">— {review.author}</p>
-                      </motion.div>
+                        <p className="text-sm text-[#2E2924] italic leading-relaxed">
+                          &ldquo;{review.text}&rdquo;
+                        </p>
+                        <p className="mt-2 text-xs font-semibold text-[#74590E]">
+                          — {review.author}
+                        </p>
+                      </div>
                     ))}
                   </div>
-                </Card>
+                </div>
               )}
+
+              {/* Instagram Atelier Card */}
+              <div className="rounded-2xl bg-[#161310] text-[#FAF8F5] p-6 sm:p-7 border border-[#2E2924]">
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#C9A84C] block mb-1.5">
+                  Atelier Stories &amp; Drops
+                </span>
+                <h3 className="font-display text-2xl font-medium text-[#FFFFFF]">
+                  Follow @angelika_fashions
+                </h3>
+                <p className="mt-2 text-xs sm:text-sm text-[#D6CFC5] leading-relaxed">
+                  Preview handloom weaves, behind-the-scenes draping sessions, and direct styling reels from designer Vidhya.
+                </p>
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 min-h-[42px] w-full rounded-full bg-[#FAF8F5] hover:bg-[#E6C770] text-[#161310] text-xs font-bold uppercase tracking-[0.16em] inline-flex items-center justify-center gap-2 transition-colors"
+                >
+                  <SocialIcon platform="instagram" size="sm" />
+                  <span>Open Instagram Profile</span>
+                </a>
+              </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Newsletter Signup */}
+      {/* Inner Circle Newsletter Strip */}
       {newsletter && (
-        <section className="py-16 bg-[var(--color-ink)]">
-          <div className="container-custom px-6">
-            <motion.div
-              className="max-w-3xl mx-auto text-center"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-            >
-              <h2 className="text-[var(--font-display)] text-3xl md:text-4xl font-medium text-[var(--color-white)] mb-4">
-                {newsletter.title}
-              </h2>
-              {newsletter.description && (
-                <p className="text-[var(--color-white)]/70 text-lg mb-8">
-                  {newsletter.description}
-                </p>
-              )}
-              <form
-                className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!newsletterEmail.trim()) {
-                    showError('Email Required', 'Please enter an email address.');
-                    return;
-                  }
-                  setNewsletterLoading(true);
-                  try {
-                    const res = await subscribeNewsletter({
-                      email: newsletterEmail.trim(),
-                      source: 'contact_newsletter',
-                    });
-                    if (!res.success) {
-                      showError('Subscription Error', res.error || 'Could not subscribe right now.');
-                    } else {
-                      setNewsletterEmail('');
-                      success(
-                        'Subscribed!',
-                        'You are added to Vidhya\'s Inner Circle for early collection invites.'
-                      );
-                    }
-                  } catch {
-                    showError('Subscription Error', 'Network error while subscribing.');
-                  } finally {
-                    setNewsletterLoading(false);
-                  }
-                }}
-              >
-                <Input
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  spellCheck={false}
-                  enterKeyHint="send"
-                  value={newsletterEmail}
-                  onChange={(e) => setNewsletterEmail(e.target.value)}
-                  placeholder={newsletter.placeholder || 'Enter your email'}
-                  className="flex-1"
-                  aria-label="Email for newsletter"
-                  disabled={newsletterLoading}
-                />
-                <Button variant="primary" type="submit" className="whitespace-nowrap" disabled={newsletterLoading}>
-                  {newsletterLoading ? 'Subscribing...' : newsletter.buttonText || 'Subscribe'}
-                </Button>
-              </form>
-              <p className="text-xs text-[var(--color-white)]/40 mt-4">
-                By subscribing, you agree to our{' '}
-                <a href="/privacy" className="underline">
-                  Privacy Policy
-                </a>
-                . Unsubscribe anytime.
+        <section className="py-14 sm:py-16 bg-[#161310] border-t border-[#2E2924]">
+          <div className="max-w-3xl mx-auto px-5 sm:px-8 text-center">
+            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#C9A84C] block mb-2">
+              Private Couture Dispatches
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-medium text-[#FFFFFF]">
+              {newsletter.title}
+            </h2>
+            {newsletter.description && (
+              <p className="mt-3 text-sm sm:text-base text-[#CFC7BC] max-w-xl mx-auto">
+                {newsletter.description}
               </p>
-            </motion.div>
+            )}
+            <form
+              className="mt-7 flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newsletterEmail.trim()) {
+                  showError('Email Required', 'Please enter an email address.');
+                  return;
+                }
+                setNewsletterLoading(true);
+                try {
+                  const res = await subscribeNewsletter({
+                    email: newsletterEmail.trim(),
+                    source: 'contact_newsletter',
+                  });
+                  if (!res.success) {
+                    showError('Subscription Error', res.error || 'Could not subscribe right now.');
+                  } else {
+                    setNewsletterEmail('');
+                    success('Subscribed', "Welcome to Vidhya's Inner Circle!");
+                  }
+                } catch {
+                  showError('Error', 'Unable to subscribe right now. Please try again.');
+                } finally {
+                  setNewsletterLoading(false);
+                }
+              }}
+            >
+              <input
+                type="email"
+                required
+                value={newsletterEmail}
+                onChange={(e) => setNewsletterEmail(e.target.value)}
+                placeholder={newsletter.placeholder || 'Enter your email address'}
+                className="flex-1 min-h-[46px] px-5 py-3 rounded-full bg-[#FFFFFF]/10 border border-[#FFFFFF]/20 text-sm text-[#FFFFFF] placeholder:text-[#9E9589] focus:outline-none focus:border-[#C9A84C]"
+              />
+              <button
+                type="submit"
+                disabled={newsletterLoading}
+                className="min-h-[46px] px-7 py-3 rounded-full bg-[#C9A84C] hover:bg-[#DFBD62] text-[#161310] text-xs font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {newsletterLoading ? 'Joining...' : newsletter.buttonText || 'Join Circle'}
+              </button>
+            </form>
           </div>
         </section>
       )}
@@ -642,11 +846,10 @@ function ContactContent({ content }: ContactClientProps) {
   );
 }
 
-export function ContactClient({ content }: ContactClientProps) {
+export function ContactClient({ content, liveConcierge }: ContactClientProps) {
   return (
     <ToastProvider>
-      <ContactContent content={content} />
+      <ContactContent content={content} liveConcierge={liveConcierge} />
     </ToastProvider>
   );
 }
-

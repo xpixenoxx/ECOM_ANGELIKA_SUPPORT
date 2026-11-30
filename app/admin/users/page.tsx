@@ -21,11 +21,9 @@ import {
 
 const ROLE_OPTIONS = [
   { value: 'customer', label: 'Customer' },
-  { value: 'staff', label: 'Staff' },
-  { value: 'ops', label: 'Ops Admin' },
-  { value: 'content', label: 'Content Admin' },
-  { value: 'admin', label: 'Admin' },
-  { value: 'owner', label: 'Owner' },
+  { value: 'designer', label: 'Designer (Content & Looks)' },
+  { value: 'manager', label: 'Manager (Orders, Products & Returns)' },
+  { value: 'admin', label: 'Admin (Full Owner Access)' },
 ];
 
 const TIER_FILTERS = ['All', 'platinum', 'gold', 'silver', 'bronze'];
@@ -43,7 +41,7 @@ export default function AdminUsersPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
-  const [inviteRole, setInviteRole] = useState<'admin' | 'staff' | 'ops' | 'content'>('staff');
+  const [inviteRole, setInviteRole] = useState<'admin' | 'manager' | 'designer'>('manager');
   const [inviting, setInviting] = useState(false);
 
   const loadUsers = useCallback(async () => {
@@ -100,7 +98,7 @@ export default function AdminUsersPage() {
       toast.success(`Invitation / role granted for ${inviteEmail}`);
       setInviteEmail('');
       setInviteName('');
-      setInviteRole('staff');
+      setInviteRole('manager');
       setInviteOpen(false);
       loadUsers();
     } finally {
@@ -124,7 +122,7 @@ export default function AdminUsersPage() {
   const stats = {
     total: users.length,
     staffAndAdmins: users.filter((u) =>
-      ['owner', 'admin', 'staff', 'ops', 'content'].includes(u.role)
+      ['admin', 'manager', 'designer'].includes(u.role)
     ).length,
     customers: users.filter((u) => u.role === 'customer').length,
     platinum: users.filter((u) => (u.loyalty_tier || '').toLowerCase() === 'platinum').length,
@@ -368,16 +366,15 @@ export default function AdminUsersPage() {
                 <label className="input-label">Assigned Admin Role</label>
                 <Select
                   value={inviteRole}
-                  onValueChange={(v) => setInviteRole(v as 'admin' | 'staff' | 'ops' | 'content')}
+                  onValueChange={(v) => setInviteRole(v as 'admin' | 'manager' | 'designer')}
                 >
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="staff">Staff</SelectItem>
-                    <SelectItem value="ops">Ops Admin (Orders, Shipments, Returns)</SelectItem>
-                    <SelectItem value="content">Content Admin (CMS &amp; Looks)</SelectItem>
-                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="manager">Manager (Orders, Products &amp; Returns)</SelectItem>
+                    <SelectItem value="designer">Designer (CMS &amp; Looks)</SelectItem>
+                    <SelectItem value="admin">Admin (Full Owner Access)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

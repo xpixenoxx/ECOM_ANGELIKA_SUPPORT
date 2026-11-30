@@ -59,7 +59,6 @@ export const CONTENT_BLOCK_TYPES = [
   { value: 'image_gallery', label: 'Image Gallery', description: 'Grid/carousel of images' },
   { value: 'testimonial', label: 'Testimonial Slider', description: 'Customer testimonials carousel' },
   { value: 'newsletter', label: 'Newsletter Signup', description: 'Email capture form' },
-  { value: 'instagram_feed', label: 'Instagram Feed', description: 'Instagram posts grid' },
   { value: 'video_banner', label: 'Video Banner', description: 'Video background section' },
   { value: 'split_layout', label: 'Split Layout', description: 'Two-column image + text' },
   { value: 'stats_bar', label: 'Stats Bar', description: 'Key metrics/numbers display' },
@@ -124,11 +123,6 @@ export const CONTENT_BLOCK_DEFAULT_CONTENT: Record<ContentBlockType, any> = {
     button_text: 'Subscribe',
     background_image: '',
   },
-  instagram_feed: {
-    username: 'angelikafashions',
-    post_limit: 6,
-    title: 'Follow Us @angelikafashions',
-  },
   video_banner: {
     video_url: '',
     poster_image: '',
@@ -164,7 +158,6 @@ export const CONTENT_BLOCK_DEFAULT_SETTINGS: Record<ContentBlockType, any> = {
   image_gallery: { lightbox: true, aspect_ratio: '4:5' },
   testimonial: { show_avatars: true, show_roles: true, dots: true },
   newsletter: { inline: false, success_message: 'Thanks for subscribing!' },
-  instagram_feed: { show_captions: false, link_to_instagram: true },
   video_banner: { autoplay: true, controls: false, full_width: true },
   split_layout: { gap: 'lg', vertical_align: 'center' },
   stats_bar: { divider: true, icon_size: 'md' },

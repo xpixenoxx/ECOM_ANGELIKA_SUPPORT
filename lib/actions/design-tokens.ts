@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
+import { DesignTokensSaveSchema } from '@/lib/validators/commerce';
 import { hasValidSupabaseConfig } from '@/lib/env';
 import type { Json } from '@/types/database';
 
@@ -68,8 +69,16 @@ export async function saveDesignTokens(input: {
     };
   }
 
+  const parsed = DesignTokensSaveSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'Invalid design tokens payload.',
+    };
+  }
+
   try {
-    const version = (input.versionLabel || `v${Date.now()}`).slice(0, 40);
+    const version = (parsed.data.versionLabel || `v${Date.now()}`).slice(0, 40);
 
     await supabaseAdmin
       .from('design_tokens')

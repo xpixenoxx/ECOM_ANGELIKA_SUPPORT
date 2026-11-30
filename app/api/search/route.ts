@@ -3,14 +3,15 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { searchProducts, getSearchSuggestions, getPopularSearches } from '@/lib/actions/search';
 import { STORE_CATALOGUE, VIDHYAS_PICKS_LIST } from '@/lib/data/store-catalogue';
-import { checkRateLimitAsync, getClientIp } from '@/lib/utils/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/utils/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
     const ip = getClientIp(request);
-    const rl = await checkRateLimitAsync(`api_search_get:${ip}`, 60, 60_000);
+    // Keep search rate limiting per-isolate so autocomplete keystrokes do not burn Cloudflare Free KV's 1,000 writes/day limit.
+    const rl = checkRateLimit(`api_search_get:${ip}`, 60, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many search requests. Please wait a moment.' },
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
-    const rl = await checkRateLimitAsync(`api_search_post:${ip}`, 30, 60_000);
+    const rl = checkRateLimit(`api_search_post:${ip}`, 30, 60_000);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many search requests. Please wait a moment.' },

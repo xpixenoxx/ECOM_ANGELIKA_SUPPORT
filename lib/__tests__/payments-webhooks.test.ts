@@ -266,8 +266,8 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }));
 
+import { handleRazorpayWebhook } from '@/lib/services/payment-lifecycle';
 import {
-  handleRazorpayWebhook,
   executeGatewayRefund,
   processRefund,
   reconcileRazorpayOrder,
@@ -300,6 +300,7 @@ describe('Razorpay Verification, Webhooks, Refunds, Reconciliation, Cancel & Tra
     process.env['RAZORPAY_WEBHOOK_SECRET'] = WEBHOOK_SECRET;
 
     mockRpc.mockResolvedValue({ data: { confirmed: true, stock_conflict: false }, error: null });
+    mockAuthUser.mockReset();
     mockRequireAdminRole.mockResolvedValue({ authorized: false, userId: null, error: 'Unauthorized' });
 
     ordersMap.set('order-1', {

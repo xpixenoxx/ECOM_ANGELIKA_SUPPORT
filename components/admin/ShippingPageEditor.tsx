@@ -137,7 +137,7 @@ const DEFAULT_SHIPPING_DATA: ShippingPageContent = {
       'If you need your ensemble delivered urgently for a wedding, pooja, or festive gathering, reach out directly and we will coordinate priority flight dispatch.',
     whatsappText: 'WhatsApp Priority Dispatch Desk',
     whatsappLink:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20have%20an%20urgent%20event%20shipping%20query.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20have%20an%20urgent%20event%20shipping%20query.',
     trackOrderText: 'Track Your Live Order',
     trackOrderLink: '/track-order',
   },
@@ -902,7 +902,7 @@ export function ShippingPageEditor({
                     concierge: { ...prev.concierge, whatsappLink: val },
                   }))
                 }
-                placeholder="https://wa.me/919876543210?text=..."
+                placeholder="https://wa.me/919704644780?text=..."
               />
             </div>
 

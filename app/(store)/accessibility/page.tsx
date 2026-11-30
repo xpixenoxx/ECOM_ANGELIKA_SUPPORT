@@ -86,8 +86,8 @@ export default async function AccessibilityPage() {
     showCard: true,
     title: 'Vidhya’s Direct Concierge Desk',
     email: 'concierge@angelikafashions.com',
-    phone: '+91 98765 43210',
-    phoneRaw: '919876543210',
+    phone: '+91 97046 44780',
+    phoneRaw: '919704644780',
     hours: 'Mon – Sat, 10:00 AM – 7:30 PM IST',
   };
 

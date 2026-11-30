@@ -199,26 +199,3 @@ export async function getLooks(limit = 12): Promise<LookData[]> {
     };
   });
 }
-
-// ─── getInstagramPosts ────────────────────────────────────────────────────────
-export async function getInstagramPosts(limit = 8): Promise<Array<{ id: string; image_url: string; handle?: string; caption?: string; productName?: string; productLink?: string }>> {
-  try {
-    const { getSiteContent } = await import('@/lib/actions/site-content');
-    const siteContent = await getSiteContent();
-    if (siteContent['my-angelika-look']?.posts && siteContent['my-angelika-look'].posts.length > 0) {
-      return siteContent['my-angelika-look'].posts.slice(0, limit);
-    }
-  } catch (err) {
-    // Non-blocking fallback
-  }
-  return [
-    { id: 'ig-1', image_url: '/images/insta-1.jpg' },
-    { id: 'ig-2', image_url: '/images/insta-2.jpg' },
-    { id: 'ig-3', image_url: '/images/insta-3.jpg' },
-    { id: 'ig-4', image_url: '/images/insta-4.jpg' },
-    { id: 'ig-5', image_url: '/images/insta-5.jpg' },
-    { id: 'ig-6', image_url: '/images/insta-6.jpg' },
-    { id: 'ig-7', image_url: '/images/insta-7.jpg' },
-    { id: 'ig-8', image_url: '/images/insta-8.jpg' },
-  ].slice(0, limit);
-}

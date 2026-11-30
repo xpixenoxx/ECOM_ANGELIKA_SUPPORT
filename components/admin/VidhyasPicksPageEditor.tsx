@@ -127,9 +127,9 @@ const DEFAULT_PAGE_DATA: VidhyasPicksPageContent = {
     title: 'Need Draping, Blouse Cut, or Sizing Advice?',
     description:
       'Connect directly with Vidhya’s styling desk for drape guidance, custom blouse tailoring, and fabric matching for your upcoming occasion.',
-    whatsappNumber: '+91 72072 56690',
+    whatsappNumber: '+91 97046 44780',
     whatsappUrl:
-      "https://wa.me/917207256690?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya's%20Picks.",
+      "https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya's%20Picks.",
     sizeGuideText: 'Open Size Finder',
     sizeGuideHref: '/size-finder',
   },
@@ -965,7 +965,7 @@ export function VidhyasPicksPageEditor({
                   concierge: { ...prev.concierge, whatsappNumber: val },
                 }))
               }
-              placeholder="+91 72072 56690"
+              placeholder="+91 97046 44780"
             />
             <AdminFormField
               label="WhatsApp Direct Chat URL"
@@ -976,7 +976,7 @@ export function VidhyasPicksPageEditor({
                   concierge: { ...prev.concierge, whatsappUrl: val },
                 }))
               }
-              placeholder="https://wa.me/917207256690?text=..."
+              placeholder="https://wa.me/919704644780?text=..."
             />
             <AdminFormField
               label="Secondary CTA Label"

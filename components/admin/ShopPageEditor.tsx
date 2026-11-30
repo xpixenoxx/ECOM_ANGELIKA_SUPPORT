@@ -448,7 +448,7 @@ const DEFAULT_SHOP_PAGE_DATA: ShopPageContent = {
     enabled: true,
     title: 'Need Bespoke Sizing or Styling?',
     subtitle: 'Connect with Vidhya on WhatsApp for custom measurements, fabric swatches, and heirloom bridal consultations.',
-    link: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20for%20the%20All%20Collections%20catalogue.',
+    link: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20for%20the%20All%20Collections%20catalogue.',
   },
   seo: {
     metaTitle: 'Shop All Collections | Handcrafted Ethnic Luxury | Angelika Fashions',

@@ -139,7 +139,7 @@ const DEFAULT_SIZE_GUIDE_DATA: SizeGuidePageContent = {
       'Share your measurements with Vidhya on WhatsApp for custom tailored fit guidance before your order is cut.',
     buttonText: 'Consult Vidhya on WhatsApp →',
     whatsappLink:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20like%20sizing%20guidance%20for%20my%20order.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20sizing%20guidance%20for%20my%20order.',
   },
   seo: {
     metaTitle: 'Garment Size Guide & Measurement Charts | Angelika Fashions',
@@ -1066,7 +1066,7 @@ export function SizeGuidePageEditor({
                   stylingDesk: { ...prev.stylingDesk, whatsappLink: val },
                 }))
               }
-              placeholder="https://wa.me/919876543210?text=..."
+              placeholder="https://wa.me/919704644780?text=..."
             />
           </div>
         </div>

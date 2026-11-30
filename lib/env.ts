@@ -253,6 +253,8 @@ export function getShiprocketConfig(): ShiprocketConfigValidation {
 export interface ServiceHealthFlags {
   supabaseConfigured: boolean;
   serviceRoleConfigured: boolean;
+  cloudflareEdgeRuntime: boolean;
+  cloudflareRateLimitKvBound: boolean;
   razorpayConfigured: boolean;
   razorpayWebhookConfigured: boolean;
   razorpayTestMode: boolean;
@@ -272,10 +274,23 @@ export interface ServiceHealthFlags {
 export function getServiceHealthFlags(): ServiceHealthFlags {
   const rzp = getRazorpayConfig();
   const sr = getShiprocketConfig();
+  const cfEnv = getCloudflareRequestEnv();
+  const kvCandidate =
+    (cfEnv?.['RATE_LIMIT_KV'] as any) ||
+    (globalThis as any)?.RATE_LIMIT_KV ||
+    (process.env as any)?.RATE_LIMIT_KV;
+  const cloudflareRateLimitKvBound = Boolean(
+    kvCandidate && typeof kvCandidate.get === 'function' && typeof kvCandidate.put === 'function'
+  );
+  const cloudflareEdgeRuntime = Boolean(
+    cfEnv || process.env['CF_PAGES'] === '1' || typeof (globalThis as any)?.WebSocketPair !== 'undefined'
+  );
 
   return {
     supabaseConfigured: hasValidSupabaseConfig(),
     serviceRoleConfigured: hasValidServiceRoleKey(),
+    cloudflareEdgeRuntime,
+    cloudflareRateLimitKvBound,
     razorpayConfigured: rzp.configured,
     razorpayWebhookConfigured: rzp.webhookConfigured,
     razorpayTestMode: rzp.mode === 'test',

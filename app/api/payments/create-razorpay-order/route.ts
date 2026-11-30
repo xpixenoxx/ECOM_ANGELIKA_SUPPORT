@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
       giftMessage: body.giftMessage,
       whatsappOptIn: body.whatsappOptIn,
       idempotencyKey: body.idempotencyKey,
+      checkoutVerificationToken: typeof body.checkoutVerificationToken === 'string' ? body.checkoutVerificationToken : undefined,
     });
 
     if (!result.success) {

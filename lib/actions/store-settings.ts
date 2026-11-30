@@ -4,7 +4,12 @@ import { createPublicClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { hasValidSupabaseConfig, getServiceHealthFlags, type ServiceHealthFlags } from '@/lib/env';
 import { CONTENT_ADMIN_ROLES, OWNER_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
-import { TaxSettingsSchema } from '@/lib/validators/commerce';
+import {
+  ExtendedSettingsSchema,
+  SafeUrlOrPathSchema,
+  StoreSettingsUpdateSchema,
+  TaxSettingsSchema,
+} from '@/lib/validators/commerce';
 import type { Json } from '@/types/database';
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
 import { defaultHeroData, type HomepageHeroData } from './homepage-hero-types';
@@ -196,6 +201,13 @@ export async function updateStoreSettings(
   if (!auth.authorized) {
     return { success: false, error: auth.error || 'Forbidden' };
   }
+  const parsed = StoreSettingsUpdateSchema.safeParse(updates);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'Invalid store settings input.',
+    };
+  }
   const { error } = await supabaseAdmin
     .from('store_settings')
     .update({ ...updates, updated_at: new Date().toISOString() })
@@ -211,6 +223,7 @@ export async function updateStoreSettings(
   invalidateStoreShellCache();
   revalidateTag('store-settings');
   revalidatePath('/admin/settings');
+  revalidatePath('/contact');
   revalidatePath('/');
   return { success: true };
 }
@@ -232,7 +245,15 @@ export async function createNavbarItem(
   if (!auth.authorized) {
     return { success: false, error: auth.error || 'Forbidden' };
   }
-  const { data, error } = await supabaseAdmin.from('navbar_items').insert(item).select().single();
+  const parsedHref = SafeUrlOrPathSchema.safeParse(item.href);
+  if (!parsedHref.success || !parsedHref.data) {
+    return { success: false, error: 'Navigation item link must be a relative path or http(s) URL.' };
+  }
+  const { data, error } = await supabaseAdmin
+    .from('navbar_items')
+    .insert({ ...item, href: parsedHref.data })
+    .select()
+    .single();
   if (error) return { success: false, error: error.message };
   await logAdminAction({
     actorId: auth.userId,
@@ -244,6 +265,7 @@ export async function createNavbarItem(
   invalidateStoreShellCache();
   revalidateTag('navbar-items');
   revalidatePath('/admin/settings');
+  revalidatePath('/contact');
   revalidatePath('/');
   return { success: true, data };
 }
@@ -255,6 +277,13 @@ export async function updateNavbarItem(
   const auth = await requireAdminRole(CONTENT_ADMIN_ROLES);
   if (!auth.authorized) {
     return { success: false, error: auth.error || 'Forbidden' };
+  }
+  if (updates.href !== undefined) {
+    const parsedHref = SafeUrlOrPathSchema.safeParse(updates.href);
+    if (!parsedHref.success || !parsedHref.data) {
+      return { success: false, error: 'Navigation item link must be a relative path or http(s) URL.' };
+    }
+    updates = { ...updates, href: parsedHref.data };
   }
   const { error } = await supabaseAdmin
     .from('navbar_items')
@@ -271,6 +300,7 @@ export async function updateNavbarItem(
   invalidateStoreShellCache();
   revalidateTag('navbar-items');
   revalidatePath('/admin/settings');
+  revalidatePath('/contact');
   revalidatePath('/');
   return { success: true };
 }
@@ -291,6 +321,7 @@ export async function deleteNavbarItem(id: string): Promise<{ success: boolean; 
   invalidateStoreShellCache();
   revalidateTag('navbar-items');
   revalidatePath('/admin/settings');
+  revalidatePath('/contact');
   revalidatePath('/');
   return { success: true };
 }
@@ -315,6 +346,7 @@ export async function reorderNavbarItems(
   invalidateStoreShellCache();
   revalidateTag('navbar-items');
   revalidatePath('/admin/settings');
+  revalidatePath('/contact');
   revalidatePath('/');
   return { success: true };
 }
@@ -473,12 +505,26 @@ export async function saveExtendedStoreSettings(
     return { success: false, error: auth.error || 'Only store owners can modify configuration.' };
   }
 
+  const ALLOWED_SECTIONS = ['shipping', 'payments', 'taxes', 'emails', 'notifications'] as const;
+  if (!ALLOWED_SECTIONS.includes(section as any)) {
+    return { success: false, error: 'Invalid settings section.' };
+  }
+
   if (section === 'taxes') {
     const parsedTax = TaxSettingsSchema.safeParse(payload);
     if (!parsedTax.success) {
       return {
         success: false,
         error: parsedTax.error.issues[0]?.message || 'Invalid GST / tax settings.',
+      };
+    }
+  } else {
+    const { freeShippingThreshold: _f, codMaxAmount: _c, ...restSection } = payload;
+    const parsedExt = ExtendedSettingsSchema.safeParse({ [section]: restSection });
+    if (!parsedExt.success) {
+      return {
+        success: false,
+        error: parsedExt.error.issues[0]?.message || 'Invalid extended store settings.',
       };
     }
   }

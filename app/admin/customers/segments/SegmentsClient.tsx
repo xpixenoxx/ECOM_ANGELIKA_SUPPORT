@@ -28,6 +28,7 @@ import {
   Repeat,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
+import { downloadCsv } from '@/lib/utils/csv-export';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { getCustomers, CustomerProfile } from '@/lib/actions/admin-customers';
 
@@ -396,27 +397,20 @@ export default function SegmentsClient({ initialCustomers }: Props) {
     ];
 
     const rows = filteredCustomers.map((c) => [
-      `"${(c.full_name || '').replace(/"/g, '""')}"`,
-      `"${c.email || ''}"`,
-      `"${c.phone || ''}"`,
+      c.full_name || '',
+      c.email || '',
+      c.phone || '',
       c.role,
       c.loyalty_tier || 'Bronze',
       c.loyalty_points ?? 0,
       c.order_count ?? 0,
       c.total_spent ?? 0,
-      c.last_order_at ? `"${new Date(c.last_order_at).toISOString().slice(0, 10)}"` : '"Never"',
-      `"${new Date(c.created_at).toISOString().slice(0, 10)}"`,
-      `"${activeSegment.toUpperCase()}"`,
+      c.last_order_at ? new Date(c.last_order_at).toISOString().slice(0, 10) : 'Never',
+      new Date(c.created_at).toISOString().slice(0, 10),
+      activeSegment.toUpperCase(),
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `customer-segment-${activeSegment}-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`customer-segment-${activeSegment}-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast(`Exported ${filteredCustomers.length} segment records`, 'success');
   }, [filteredCustomers, activeSegment, showToast]);
 

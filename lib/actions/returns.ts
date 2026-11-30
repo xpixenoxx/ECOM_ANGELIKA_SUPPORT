@@ -566,6 +566,19 @@ export async function processExchange(input: ProcessExchangeInput): Promise<Retu
     }
     const supabase = supabaseAdmin;
 
+    const { data: existingReturn } = await supabase
+      .from('returns')
+      .select('id, status')
+      .eq('id', input.returnId)
+      .maybeSingle();
+
+    if (!existingReturn) {
+      return { success: false, error: 'Return request not found' };
+    }
+    if (['exchanged', 'refunded', 'rejected'].includes(existingReturn.status)) {
+      return { success: false, error: `Return request is already ${existingReturn.status}` };
+    }
+
     const { data: variant } = await supabase
       .from('product_variants')
       .select('id, size, inventory_quantity, color:colors (id, name, hex), product:products!product_variants_product_id_fkey (id, name, slug)')

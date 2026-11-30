@@ -44,7 +44,6 @@ import { BrandStoryEditor } from '@/components/admin/BrandStoryEditor';
 import { KurtisPageEditor } from '@/components/admin/KurtisPageEditor';
 import { FooterEditor } from '@/components/admin/FooterEditor';
 import { SalePageEditor } from '@/components/admin/SalePageEditor';
-import { MyAngelikaLookEditor } from '@/components/admin/MyAngelikaLookEditor';
 import { PrivacyPolicyPageEditor } from '@/components/admin/PrivacyPolicyPageEditor';
 import { TermsPageEditor } from '@/components/admin/TermsPageEditor';
 import { CookiesPageEditor } from '@/components/admin/CookiesPageEditor';
@@ -117,12 +116,6 @@ const homepageSections: ContentSectionMeta[] = [
     label: 'Brand Story ("Crafted with Love")',
     type: 'story',
     description: 'Heritage textile narrative, atelier craftsmanship, and founder quote',
-  },
-  {
-    id: 'my-angelika-look',
-    label: '#MyAngelikaLook UGC Gallery',
-    type: 'social',
-    description: 'Customer community Instagram styling gallery and photo submissions',
   },
   {
     id: 'size-finder-page',
@@ -752,17 +745,6 @@ export default function AdminContentPage() {
           <BrandStoryEditor
             onCancel={() => setEditingSection(null)}
             onSaved={() => toast.success('Brand Story saved successfully!')}
-          />
-        </Card>
-      );
-    }
-
-    if (editingSection === 'my-angelika-look') {
-      return (
-        <Card variant="elevated" padding="lg">
-          <MyAngelikaLookEditor
-            onCancel={() => setEditingSection(null)}
-            onSaved={() => toast.success('#MyAngelikaLook saved successfully!')}
           />
         </Card>
       );

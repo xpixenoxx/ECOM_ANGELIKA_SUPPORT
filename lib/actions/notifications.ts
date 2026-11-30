@@ -1,8 +1,7 @@
-'use server';
-
 /**
  * Idempotent Order, Payment, Refund & Shipment Notification Service
  *
+ * - Internal server-only module (NO `'use server';` directive — cannot be invoked as a public Server Action).
  * - Deduplicates via `public.notifications.dedup_key` so concurrent frontend
  *   verification and webhook deliveries NEVER trigger duplicate emails.
  * - Always emails the actual customer (`order.email`) — never a hardcoded admin address.
@@ -75,7 +74,7 @@ function wrapBrandedEmail(params: {
     </div>
     <div style="background:#F9F7F4;padding:18px 24px;border-top:1px solid #EAE3D9;text-align:center;font-size:11px;color:#78716C;">
       <p style="margin:0 0 4px 0;">Angelika Fashions · <a href="${escapeHtml(siteUrl)}" style="color:#8C6D23;text-decoration:none;">angelikafashions.com</a></p>
-      <p style="margin:0;">Need assistance? Reply or message our concierge on +91 72072 56690.</p>
+      <p style="margin:0;">Need assistance? Reply or message our concierge on +91 97046 44780.</p>
     </div>
   </div>
 </body>
@@ -496,7 +495,9 @@ export async function sendShipmentLifecycleNotification(params: {
   const siteUrl = getSiteUrl();
   const receiptToken = createOrderReceiptToken(order.id, order.email);
   const signedTrackUrl = `${siteUrl}/track-order?order=${encodeURIComponent(order.order_number)}&token=${encodeURIComponent(receiptToken)}`;
-  const ctaUrl = params.trackingUrl || signedTrackUrl;
+  const rawTrackingUrl = typeof params.trackingUrl === 'string' ? params.trackingUrl.trim() : '';
+  const safeExternalTrackUrl = /^https:\/\/[^\s"'<>]+$/i.test(rawTrackingUrl) ? rawTrackingUrl : '';
+  const ctaUrl = safeExternalTrackUrl || signedTrackUrl;
 
   const stageMeta: Record<typeof params.stage, { subject: string; heading: string; message: string }> = {
     created: {

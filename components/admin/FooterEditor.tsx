@@ -83,10 +83,10 @@ const DEFAULT_FOOTER_V2: FooterContent = {
   atelierDescription:
     'Complimentary bespoke drape guidance, custom blouse measurements & festive trousseau curation directly with designer Vidhya.',
   atelierWhatsappCta: 'Connect with Vidhya on WhatsApp',
-  atelierWhatsappNumber: '+91 72072 56690',
+  atelierWhatsappNumber: '+91 97046 44780',
   atelierWhatsappMessage:
     'Hi Vidhya, I would love personal styling guidance and drape consultation for my order.',
-  atelierPhone: '+91 72072 56690',
+  atelierPhone: '+91 97046 44780',
   atelierEmail: 'hello@angelikafashions.com',
   atelierSchedule: 'Mon – Sat · 10:00 AM – 7:00 PM IST',
   socialTitle: 'Connect With Us',
@@ -104,16 +104,16 @@ const DEFAULT_FOOTER_V2: FooterContent = {
       id: 'social-ig',
       platform: 'instagram',
       icon: 'instagram',
-      href: 'https://instagram.com/angelikafashions',
+      href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5',
       label: 'Instagram',
-      handle: '@angelikafashions',
+      handle: '@angelika_fashions',
       enabled: true,
     },
     {
       id: 'social-wa',
       platform: 'whatsapp',
       icon: 'whatsapp',
-      href: 'https://wa.me/917207256690',
+      href: 'https://wa.me/919704644780',
       label: 'WhatsApp Concierge',
       handle: 'Chat with Vidhya',
       enabled: true,
@@ -176,7 +176,7 @@ function hydrateFooterForEditor(raw?: Partial<FooterContent>): { data: FooterCon
           ...s,
           id: s.id || `social-${idx}-${s.platform}`,
           icon: s.icon || s.platform,
-          href: s.href?.includes('919876543210') ? 'https://wa.me/917207256690' : s.href,
+          href: s.href?.includes('919876543210') ? 'https://wa.me/919704644780' : s.href,
         }))
       : DEFAULT_FOOTER_V2.socialLinks;
 
@@ -430,9 +430,9 @@ export function FooterEditor({ initialContent, onSaved, onCancel }: FooterEditor
           id: `social-${Date.now()}`,
           platform: 'instagram',
           icon: 'instagram',
-          href: 'https://instagram.com/angelikafashions',
+          href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5',
           label: 'Instagram',
-          handle: '@angelikafashions',
+          handle: '@angelika_fashions',
           enabled: true,
         },
       ],

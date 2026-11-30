@@ -54,6 +54,9 @@ export async function POST(request: NextRequest) {
   let eventId = '';
   try {
     const rawBody = await request.text();
+    if (!rawBody.trim()) {
+      return NextResponse.json({ received: true, ping: true });
+    }
     const payload = JSON.parse(rawBody);
 
     const awb = String(payload?.awb || '').trim();
@@ -77,11 +80,9 @@ export async function POST(request: NextRequest) {
     const etd = payload?.etd ? String(payload.etd).trim() : null;
     const scans = Array.isArray(payload?.scans) ? payload.scans : [];
 
+    // Shiprocket's dashboard "Test Webhook" button sends {} or a dummy ping without shipment identifiers
     if (!awb && !srShipmentId && !srOrderId && !orderNumber) {
-      return NextResponse.json(
-        { error: 'Webhook payload missing awb, shipment_id, sr_order_id, and order_id' },
-        { status: 400 }
-      );
+      return NextResponse.json({ received: true, ping: true });
     }
 
     const statusKey = String(shipmentStatusId ?? currentStatusId ?? (shipmentStatusLabel || currentStatusLabel || 'scan'));

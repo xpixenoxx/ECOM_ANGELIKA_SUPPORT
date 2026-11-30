@@ -618,4 +618,35 @@ describe('Shiprocket API v2 Logistics & /api/webhooks/logistics', () => {
     expect(ordersMap.get('ord-ext-cancel').tracking_number).toBeNull();
     expect(ordersMap.get('ord-ext-cancel').tracking_url).toBeNull();
   });
+
+  it('POST /api/webhooks/logistics acknowledges authenticated Shiprocket Test Webhook pings while rejecting unauthenticated pings', async () => {
+    const unauthPing = await logisticsWebhookPOST(
+      new NextRequest('https://angelikafashions.com/api/webhooks/logistics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+    );
+    expect(unauthPing.status).toBe(401);
+
+    const emptyBodyPing = await logisticsWebhookPOST(
+      new NextRequest('https://angelikafashions.com/api/webhooks/logistics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': 'sr_webhook_secret_token_999' },
+        body: '',
+      })
+    );
+    expect(emptyBodyPing.status).toBe(200);
+    expect(await emptyBodyPing.json()).toEqual({ received: true, ping: true });
+
+    const emptyJsonPing = await logisticsWebhookPOST(
+      new NextRequest('https://angelikafashions.com/api/webhooks/logistics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': 'sr_webhook_secret_token_999' },
+        body: '{}',
+      })
+    );
+    expect(emptyJsonPing.status).toBe(200);
+    expect(await emptyJsonPing.json()).toEqual({ received: true, ping: true });
+  });
 });

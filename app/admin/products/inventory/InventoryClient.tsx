@@ -24,6 +24,7 @@ import {
 import { updateVariantInventory, getInventoryAlerts, AdminInventoryVariant } from '@/lib/actions/admin-products';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
+import { downloadCsv } from '@/lib/utils/csv-export';
 
 interface Props {
   initialVariants: AdminInventoryVariant[];
@@ -292,26 +293,19 @@ export default function InventoryClient({ initialVariants }: Props) {
       else if (v.inventory_quantity <= 10) status = 'Low';
 
       return [
-        `"${(v.products?.name || 'Unknown').replace(/"/g, '""')}"`,
-        `"${v.sku || ''}"`,
-        `"${v.barcode || ''}"`,
-        `"${v.size || ''}"`,
-        `"${v.color || ''}"`,
+        v.products?.name || 'Unknown',
+        v.sku || '',
+        v.barcode || '',
+        v.size || '',
+        v.color || '',
         v.inventory_quantity,
         v.low_stock_threshold,
-        `"${v.products?.category_name || ''}"`,
+        v.products?.category_name || '',
         status,
-      ].join(',');
+      ];
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `inventory-report-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`inventory-report-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast('Inventory report downloaded', 'success');
   }, [filteredVariants, showToast]);
 

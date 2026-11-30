@@ -712,7 +712,7 @@ function OrderSuccessContent() {
               <Link href="/shop">Continue Shopping</Link>
             </Button>
             <a
-              href={`https://wa.me/917207256690?text=${whatsappMessage}`}
+              href={`https://wa.me/919704644780?text=${whatsappMessage}`}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-[var(--radius-md)] bg-[#25D366] text-white font-semibold text-xs hover:bg-[#1ebe5b] transition-colors shadow-sm"

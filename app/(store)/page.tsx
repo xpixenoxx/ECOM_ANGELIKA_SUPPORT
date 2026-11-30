@@ -1,4 +1,4 @@
-import { getNewArrivals, getVidhyasPicks, getLooks, getInstagramPosts } from '@/lib/actions/homepage';
+import { getNewArrivals, getVidhyasPicks, getLooks } from '@/lib/actions/homepage';
 import { getHomepageHeroData } from '@/lib/actions/homepage-hero';
 import { getSiteContent } from '@/lib/actions/site-content';
 import { getStorefrontCategoryStatuses } from '@/lib/actions/shop';
@@ -24,7 +24,7 @@ const homeJsonLd = {
       },
       description: 'Angelika Fashions is an Indian luxury couture atelier curating handcrafted ethnic wear, kurtis, salwars, lehengas, and sarees.',
       sameAs: [
-        'https://instagram.com/angelikafashions',
+        'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5',
         'https://facebook.com/angelikafashions',
       ],
       contactPoint: {
@@ -107,11 +107,10 @@ const homeJsonLd = {
 };
 
 export default async function HomePage() {
-  const [vidhyasPicks, newArrivals, looks, instagramPosts, heroData, siteContent, storeCategories] = await Promise.all([
+  const [vidhyasPicks, newArrivals, looks, heroData, siteContent, storeCategories] = await Promise.all([
     getVidhyasPicks(4),
     getNewArrivals(8),
     getLooks(12),
-    getInstagramPosts(8),
     getHomepageHeroData(),
     getSiteContent(),
     getStorefrontCategoryStatuses(),
@@ -121,13 +120,12 @@ export default async function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd).replace(/</g, '\\u003c') }}
       />
       <HomePageClient
         vidhyasPicks={vidhyasPicks}
         newArrivals={newArrivals}
         looks={looks}
-        instagramPosts={instagramPosts}
         heroData={heroData}
         siteContent={siteContent}
         storeCategories={storeCategories}

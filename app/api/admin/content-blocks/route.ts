@@ -3,6 +3,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { isReservedSystemBlockKey } from '@/lib/utils/content-block-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,11 @@ export async function GET(request: NextRequest) {
       .select('*')
       .not('key', 'like', 'otp_%')
       .not('key', 'like', 'inquiry_%')
-      .not('key', 'like', 'product_return_policy_%');
+      .not('key', 'like', 'circle_sub_%')
+      .not('key', 'like', 'newsletter_sub_%')
+      .not('key', 'like', 'circle_update_%')
+      .not('key', 'like', 'product_return_policy_%')
+      .neq('key', 'whatsapp_flows_config');
 
     if (!includeDrafts) {
       query = query
@@ -39,7 +44,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ blocks: blocks || [] });
+    const visibleBlocks = (blocks || []).filter((b: any) => !isReservedSystemBlockKey(b.key));
+    return NextResponse.json({ blocks: visibleBlocks });
   } catch (error: any) {
     console.error('Get content blocks error:', error);
     return NextResponse.json({ error: error?.message || 'Failed to fetch content blocks' }, { status: 500 });
@@ -60,8 +66,10 @@ export async function POST(request: NextRequest) {
     if (!key || !type) {
       return NextResponse.json({ error: 'Key and type are required' }, { status: 400 });
     }
+    if (isReservedSystemBlockKey(key)) {
+      return NextResponse.json({ error: 'Forbidden: reserved internal system key prefix' }, { status: 403 });
+    }
 
-    // Check if key already exists
     const { data: existing } = await supabase
       .from('content_blocks')
       .select('id')

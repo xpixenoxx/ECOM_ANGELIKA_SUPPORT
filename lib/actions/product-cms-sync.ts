@@ -1,7 +1,6 @@
-'use server';
-
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { CONTENT_ADMIN_ROLES, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { hasValidSupabaseConfig, isCloudServerlessEnv } from '@/lib/env';
 import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
 import type { Json } from '@/types/database';
@@ -358,6 +357,12 @@ export async function syncCmsCategoryToDb(
     return cmsProducts;
   }
 
+  const auth = await requireAdminRole(CONTENT_ADMIN_ROLES);
+  if (!auth.authorized) {
+    throw new Error('Unauthorized CMS catalog sync');
+  }
+  const canModifyCommerce = auth.role === 'admin' || auth.role === 'manager';
+
   try {
     const { data: catRow } = await supabaseAdmin
       .from('categories')
@@ -432,42 +437,44 @@ export async function syncCmsCategoryToDb(
           })
           .eq('id', matched.id);
 
-        // Sync variants pricing & stock
-        const { data: existingVars } = await supabaseAdmin
-          .from('product_variants')
-          .select('id, size, inventory_quantity')
-          .eq('product_id', matched.id);
+        // Sync variants pricing & stock ONLY for owner/operations roles (never designer)
+        if (canModifyCommerce) {
+          const { data: existingVars } = await supabaseAdmin
+            .from('product_variants')
+            .select('id, size, inventory_quantity')
+            .eq('product_id', matched.id);
 
-        if (existingVars && existingVars.length > 0) {
-          for (const v of existingVars) {
-            const nextQty = !inStock
-              ? 0
-              : (Number(v.inventory_quantity) || 0) > 0
-                ? Number(v.inventory_quantity)
-                : 10;
-            await supabaseAdmin
-              .from('product_variants')
-              .update({
+          if (existingVars && existingVars.length > 0) {
+            for (const v of existingVars) {
+              const nextQty = !inStock
+                ? 0
+                : (Number(v.inventory_quantity) || 0) > 0
+                  ? Number(v.inventory_quantity)
+                  : 10;
+              await supabaseAdmin
+                .from('product_variants')
+                .update({
+                  price,
+                  compare_at_price: compareAt,
+                  inventory_quantity: nextQty,
+                  is_active: true,
+                  updated_at: now,
+                })
+                .eq('id', v.id);
+            }
+          } else {
+            await supabaseAdmin.from('product_variants').insert(
+              sizes.map((sz, sIdx) => ({
+                product_id: matched.id,
+                size: sz,
                 price,
                 compare_at_price: compareAt,
-                inventory_quantity: nextQty,
+                inventory_quantity: inStock ? 15 : 0,
                 is_active: true,
-                updated_at: now,
-              })
-              .eq('id', v.id);
+                sort_order: sIdx + 1,
+              }))
+            );
           }
-        } else {
-          await supabaseAdmin.from('product_variants').insert(
-            sizes.map((sz, sIdx) => ({
-              product_id: matched.id,
-              size: sz,
-              price,
-              compare_at_price: compareAt,
-              inventory_quantity: inStock ? 15 : 0,
-              is_active: true,
-              sort_order: sIdx + 1,
-            }))
-          );
         }
 
         // Sync primary image reliably: set uploaded imageUrl as sole primary (sort_order: 1), preserving secondary gallery images
@@ -594,10 +601,12 @@ export async function syncCmsCategoryToDb(
       }
     }
 
-    // Handle removals: any active DB product in this category omitted from cmsProducts is deleted (or deactivated if FK-linked)
-    const toRemoveIds = (existingDbProducts || [])
-      .filter((row: any) => row.is_active && !syncedIds.has(row.id))
-      .map((row: any) => row.id);
+    // Handle removals: only admin/manager can delete/deactivate DB products
+    const toRemoveIds = canModifyCommerce
+      ? (existingDbProducts || [])
+          .filter((row: any) => row.is_active && !syncedIds.has(row.id))
+          .map((row: any) => row.id)
+      : [];
 
     for (const delId of toRemoveIds) {
       await supabaseAdmin.from('product_variants').delete().eq('product_id', delId);

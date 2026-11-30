@@ -42,6 +42,7 @@ import {
   Square,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
+import { downloadCsv } from '@/lib/utils/csv-export';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -332,28 +333,20 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
       'URL Slug',
     ];
     const rows = filtered.map((p) => [
-      `"${p.id}"`,
-      `"${p.name.replace(/"/g, '""')}"`,
-      `"${p.sku || ''}"`,
-      `"${p.category_name || ''}"`,
+      p.id,
+      p.name,
+      p.sku || '',
+      p.category_name || '',
       p.price,
       p.compare_at_price || '',
       p.total_inventory,
       p.is_active ? 'Active' : 'Inactive',
       p.is_featured ? 'Yes' : 'No',
       p.is_vidyas_pick ? 'Yes' : 'No',
-      `"${p.slug}"`,
+      p.slug,
     ]);
 
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `angelika_products_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`angelika_products_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast('Catalog exported to CSV');
   }
 

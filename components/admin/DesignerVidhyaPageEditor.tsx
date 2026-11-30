@@ -121,7 +121,7 @@ const DEFAULT_VIDHYA_PAGE_DATA: DesignerVidhyaPageContent = {
       'Need advice on which silhouette suits your body type or which color palette matches your bridal celebration? Designer Vidhya is available for complimentary styling consultations.',
     buttonText: 'Chat with Designer Vidhya on WhatsApp →',
     whatsappUrl:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20love%20a%20personal%20styling%20session%20with%20you.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20a%20personal%20styling%20session%20with%20you.',
   },
   seo: {
     metaTitle: 'Meet Designer Vidhya | Angelika Fashions Atelier',
@@ -1072,7 +1072,7 @@ export function DesignerVidhyaPageEditor({
               <AdminFormField
                 label="WhatsApp Direct Link / Action"
                 value={formData.consultation.whatsappUrl}
-                placeholder="https://wa.me/919876543210?text=Hi%20Vidhya..."
+                placeholder="https://wa.me/919704644780?text=Hi%20Vidhya..."
                 onChange={(val) =>
                   setFormData((prev) => ({
                     ...prev,

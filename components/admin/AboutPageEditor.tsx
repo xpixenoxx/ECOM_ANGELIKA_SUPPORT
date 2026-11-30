@@ -231,7 +231,7 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
       "This isn't just a brand. It's a promise: authentic craftsmanship, honest pricing, and a personal relationship with every woman who chooses us. Welcome to the family.",
     ],
     ctaText: 'Chat with Vidhya',
-    ctaLink: 'https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya',
+    ctaLink: 'https://wa.me/919704644780?text=Hi%20Vidhya',
   },
   values: {
     badge: 'OUR VALUES',
@@ -303,7 +303,7 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
     secondaryCtaText: 'Find My Size',
     secondaryCtaLink: '/size-finder',
     whatsappText: 'Chat with Vidhya',
-    whatsappLink: 'https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya,%20I%20need%20styling%20help',
+    whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20help',
   },
   seo: {
     metaTitle: 'Our Story | Angelika Fashions',

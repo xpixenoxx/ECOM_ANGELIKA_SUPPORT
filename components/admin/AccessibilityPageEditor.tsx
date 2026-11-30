@@ -599,7 +599,7 @@ export function AccessibilityPageEditor({
                   ...prev,
                   conciergeDesk: { ...prev.conciergeDesk, phone: val }
                 } : prev)}
-                placeholder="+91 98765 43210"
+                placeholder="+91 98201 44510"
                 helperText="Formatted phone number shown on the card."
               />
 

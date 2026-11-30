@@ -33,7 +33,6 @@ export type BlockType =
   | 'collection_banner'
   | 'featured_product'
   | 'cart_drawer_trigger'
-  | 'instagram_feed'
   | 'whatsapp_button'
   | 'reviews'
   | 'user_generated'

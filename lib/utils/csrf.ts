@@ -25,8 +25,8 @@ export function verifySameOrigin(request: Request): { ok: boolean; reason?: stri
     return { ok: false, reason: 'Cross-site request rejected' };
   }
 
+  // Prefer the canonical HTTP Host header / request URL over client-spoofable x-forwarded-host.
   const requestHost =
-    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase() ||
     request.headers.get('host')?.toLowerCase() ||
     extractHost(request.url);
 
@@ -57,10 +57,6 @@ export function verifySameOrigin(request: Request): { ok: boolean; reason?: stri
     return { ok: true };
   }
 
-  // Browser fetches send Origin or Referer on POST/PUT/PATCH/DELETE; allow explicit same-origin or Vitest/node unit calls without Origin only if not cross-site
-  if (process.env.NODE_ENV === 'production' && secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
-    return { ok: false, reason: 'Untrusted fetch site' };
-  }
-
-  return { ok: true };
+  // Fail closed on state-changing requests missing both Origin and Referer.
+  return { ok: false, reason: 'Missing Origin or Referer header on state-changing request' };
 }

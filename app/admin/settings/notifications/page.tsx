@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -80,14 +81,22 @@ export default function NotificationsSettingsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving || loading}
-          className="flex items-center gap-2 bg-[var(--color-gold,#C9A84C)] text-white rounded-xl px-5 py-2.5 font-medium text-sm hover:opacity-90 shadow-sm transition-opacity self-start sm:self-auto disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Save Notification Settings'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <Link
+            href="/admin/actions"
+            className="inline-flex items-center gap-2 border border-[var(--color-whisper,#E5E5E5)] bg-white hover:border-[var(--color-gold,#C9A84C)] text-[var(--color-ink,#111111)] rounded-xl px-4 py-2.5 font-medium text-sm transition-colors"
+          >
+            Open Action Center →
+          </Link>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || loading}
+            className="flex items-center gap-2 bg-[var(--color-gold,#C9A84C)] text-white rounded-xl px-5 py-2.5 font-medium text-sm hover:opacity-90 shadow-sm transition-opacity disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save Notification Settings'}
+          </button>
+        </div>
       </div>
 
       {errorMsg && (

@@ -797,7 +797,7 @@ export default function TemplatesClient({ initialData }: Props) {
                     value={recipientPhone}
                     onChange={(e) => setRecipientPhone(e.target.value)}
                     className="w-full px-3 py-1.5 rounded-lg border border-[var(--color-whisper,#E5E5E5)] text-xs font-mono focus:outline-none focus:border-[var(--color-gold,#C9A84C)]"
-                    placeholder="+919876543210"
+                    placeholder="+919820144510"
                   />
                 </div>
 

@@ -11,12 +11,12 @@ const EDGE_SECURITY_HEADERS: Record<string, string> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
   'Content-Security-Policy': [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://js.stripe.com",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://*.supabase.co https://images.unsplash.com https://lh3.googleusercontent.com https://*.googleusercontent.com https://graph.facebook.com https://*.cloudinary.com https://*.razorpay.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://api.stripe.com https://fonts.googleapis.com https://fonts.gstatic.com",
-    "frame-src https://api.razorpay.com https://checkout.razorpay.com https://js.stripe.com",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://fonts.googleapis.com https://fonts.gstatic.com",
+    "frame-src https://api.razorpay.com https://checkout.razorpay.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://api.razorpay.com",
@@ -77,6 +77,10 @@ export async function createMiddlewareClient(request: NextRequest) {
         response = NextResponse.next({
           request,
         });
+        const isAdminContext =
+          request.nextUrl.pathname.startsWith('/admin') ||
+          request.nextUrl.pathname.startsWith('/api/admin');
+        const sessionMaxAgeSeconds = isAdminContext ? 60 * 60 * 12 : 60 * 60 * 24 * 30;
         cookiesToSet.forEach(({ name, value, options }) => {
           const isDelete = options?.maxAge === 0 || value === '';
           response.cookies.set(name, value, {
@@ -84,7 +88,7 @@ export async function createMiddlewareClient(request: NextRequest) {
             path: options?.path || '/',
             sameSite: (options?.sameSite as 'lax' | 'strict' | 'none' | undefined) || 'lax',
             secure: options?.secure ?? isHttps,
-            maxAge: isDelete ? 0 : Math.max(options?.maxAge || 0, 60 * 60 * 24 * 400),
+            maxAge: isDelete ? 0 : Math.min(options?.maxAge || sessionMaxAgeSeconds, sessionMaxAgeSeconds),
           });
         });
       },
@@ -102,14 +106,14 @@ export async function updateSession(request: NextRequest) {
     if (pathname.startsWith('/admin') && !isAdminLoginRoute && !isLocalDevBypassAllowed()) {
       const redirectUrl = new URL('/admin/login', request.url);
       redirectUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(redirectUrl);
+      return applySecurityHeaders(NextResponse.redirect(redirectUrl));
     }
     if (pathname.startsWith('/account')) {
       const redirectUrl = new URL('/login', request.url);
       redirectUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(redirectUrl);
+      return applySecurityHeaders(NextResponse.redirect(redirectUrl));
     }
-    return NextResponse.next();
+    return applySecurityHeaders(NextResponse.next());
   }
 
   try {
@@ -169,10 +173,10 @@ export async function updateSession(request: NextRequest) {
             !requestedRedirect.startsWith('//')
               ? requestedRedirect
               : '/admin';
-          return NextResponse.redirect(new URL(safeTarget, request.url));
+          return applySecurityHeaders(NextResponse.redirect(new URL(safeTarget, request.url)));
         }
       }
-      return response;
+      return applySecurityHeaders(response);
     }
 
     // Admin RBAC protection (fail-closed -> redirects to dedicated /admin/login)
@@ -181,7 +185,7 @@ export async function updateSession(request: NextRequest) {
         if (!isLocalDevBypassAllowed()) {
           const redirectUrl = new URL('/admin/login', request.url);
           redirectUrl.searchParams.set('redirect', pathname);
-          return NextResponse.redirect(redirectUrl);
+          return applySecurityHeaders(NextResponse.redirect(redirectUrl));
         }
       } else {
         const { data: profile, error: profileError } = await supabase
@@ -194,10 +198,10 @@ export async function updateSession(request: NextRequest) {
         if (profileError || !isAdminRole(role)) {
           const unauthorizedUrl = new URL('/admin/login', request.url);
           unauthorizedUrl.searchParams.set('error', 'unauthorized');
-          return NextResponse.redirect(unauthorizedUrl);
+          return applySecurityHeaders(NextResponse.redirect(unauthorizedUrl));
         }
         if (!canAccessAdminPath(role, pathname)) {
-          return NextResponse.redirect(new URL('/admin', request.url));
+          return applySecurityHeaders(NextResponse.redirect(new URL('/admin', request.url)));
         }
       }
     }
@@ -206,7 +210,7 @@ export async function updateSession(request: NextRequest) {
     if (pathname.startsWith('/account') && !user) {
       const redirectUrl = new URL('/login', request.url);
       redirectUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(redirectUrl);
+      return applySecurityHeaders(NextResponse.redirect(redirectUrl));
     }
 
     // Checkout protection - require email/phone

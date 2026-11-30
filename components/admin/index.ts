@@ -11,7 +11,6 @@ export * from './SalwarsPageEditor';
 export * from './DupattasPageEditor';
 export * from './NewArrivalsPageEditor';
 export * from './VidhyasPicksPageEditor';
-export * from './MyAngelikaLookEditor';
 export * from './ShopPageEditor';
 export * from './AboutPageEditor';
 export * from './DesignerVidhyaPageEditor';

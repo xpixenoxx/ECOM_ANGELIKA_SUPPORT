@@ -169,6 +169,7 @@ export default function CheckoutPage() {
   const [otpVerifying, setOtpVerifying] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpFeedback, setOtpFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [checkoutVerificationToken, setCheckoutVerificationToken] = useState<string | undefined>(undefined);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Pincode & Coupon State
@@ -416,6 +417,9 @@ export default function CheckoutPage() {
         fullName,
       });
       if (res.success) {
+        if (res.checkoutVerificationToken) {
+          setCheckoutVerificationToken(res.checkoutVerificationToken);
+        }
         await refreshSession();
         setOtpCode('');
         setOtpSentTo(null);
@@ -468,7 +472,7 @@ export default function CheckoutPage() {
     if (phoneErr) nextFieldErrors['phone'] = phoneErr;
 
     // When live OTP delivery is active and user hasn't verified/signed in yet, prompt OTP verification in Section 1
-    if (!user && otpStatus.anyOtpReady) {
+    if (!user && !checkoutVerificationToken && otpStatus.anyOtpReady) {
       setFieldErrors((prev) => ({ ...prev, ...nextFieldErrors }));
       setError('Please verify your 6-digit OTP in Step 1 so your account & order history are saved automatically.');
       contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -559,6 +563,7 @@ export default function CheckoutPage() {
           : undefined,
         whatsappOptIn,
         idempotencyKey: checkoutIdempotencyKey,
+        checkoutVerificationToken,
       });
 
       if (!result.success) {
@@ -824,7 +829,7 @@ export default function CheckoutPage() {
                           maxLength={10}
                           value={phone}
                           onChange={(e) => handlePhoneChange(e.target.value)}
-                          placeholder="9876543210"
+                          placeholder="9820144510"
                           className={fieldErrors['phone'] ? INPUT_ERR_CLASS : INPUT_CLASS}
                         />
                       </div>
@@ -870,7 +875,7 @@ export default function CheckoutPage() {
                             maxLength={10}
                             value={phone}
                             onChange={(e) => handlePhoneChange(e.target.value)}
-                            placeholder="9876543210"
+                            placeholder="9820144510"
                             className={fieldErrors['phone'] ? INPUT_ERR_CLASS : INPUT_CLASS}
                           />
                         </div>

@@ -1,10 +1,12 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { hmacSha256Hex, randomInt, timingSafeEqualStrings } from '@/lib/utils/edge-crypto';
 import { supabaseAdmin, adminCreateUser } from '@/lib/supabase/admin';
 import { sendEmailViaResend, isResendConfigured } from '@/lib/email/resend';
-import { getOptionalEnv } from '@/lib/env';
-import { checkRateLimit } from '@/lib/utils/rate-limit';
+import { getOptionalEnv, isCloudServerlessEnv } from '@/lib/env';
+import { isAdminRole } from '@/lib/supabase/rbac';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
 import { escapeHtml } from '@/lib/validators/commerce';
 import type { Json } from '@/types/database';
 
@@ -14,19 +16,45 @@ const RATE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_SEND_REQUESTS_PER_WINDOW = 5;
 const MAX_VERIFY_ATTEMPTS_PER_WINDOW = 10;
 
+function getSafeRequestIp(): string {
+  try {
+    return getClientIpFromHeaders(headers());
+  } catch {
+    return 'unknown';
+  }
+}
+
 function isProductionEnv(): boolean {
   return (
     process.env.NODE_ENV === 'production' ||
     process.env['VERCEL_ENV'] === 'production' ||
-    process.env['CF_PAGES'] === '1'
+    process.env['CF_PAGES'] === '1' ||
+    isCloudServerlessEnv()
+  );
+}
+
+function isDevCodeExposeAllowed(): boolean {
+  return (
+    (process.env.NODE_ENV === 'development' ||
+      process.env.NODE_ENV === 'test' ||
+      Boolean(process.env['VITEST'])) &&
+    !isProductionEnv() &&
+    !isCloudServerlessEnv()
   );
 }
 
 function hashOtp(email: string, otp: string): string {
-  const pepper =
+  const configured =
     getOptionalEnv('OTP_SECRET') ||
-    getOptionalEnv('SUPABASE_SERVICE_ROLE_KEY') ||
-    'angelika-dev-otp-pepper';
+    getOptionalEnv('SUPABASE_SERVICE_ROLE_KEY');
+  const pepper =
+    configured ||
+    (process.env.NODE_ENV !== 'production' && !isCloudServerlessEnv()
+      ? 'angelika-dev-otp-pepper'
+      : '');
+  if (!pepper) {
+    throw new Error('OTP_SECRET must be configured in production.');
+  }
   return hmacSha256Hex(pepper, `${email.toLowerCase()}:${otp}`);
 }
 
@@ -129,7 +157,7 @@ export async function sendSignupOtp(
       return { success: false, message: 'Please provide a valid email address.', emailConfigured: false };
     }
 
-    const rate = checkRateLimit(
+    const rate = await checkRateLimitAsync(
       `otp_send_signup:${cleanEmail}`,
       MAX_SEND_REQUESTS_PER_WINDOW,
       RATE_WINDOW_MS
@@ -142,11 +170,11 @@ export async function sendSignupOtp(
       };
     }
 
-    // Check if user already exists in profiles
+    // Check if user already exists in profiles (case-insensitive)
     const { data: existingProfile } = await supabaseAdmin
       .from('profiles')
       .select('id')
-      .eq('email', cleanEmail)
+      .ilike('email', cleanEmail)
       .maybeSingle();
 
     if (existingProfile) {
@@ -213,7 +241,7 @@ export async function sendSignupOtp(
 
     console.warn(`[sendSignupOtp] Resend delivery unfulfilled for ${cleanEmail}:`, resendResult.error);
 
-    if (isProductionEnv()) {
+    if (isProductionEnv() || !isDevCodeExposeAllowed()) {
       await supabaseAdmin.from('content_blocks').delete().eq('key', key);
       return {
         success: false,
@@ -255,15 +283,15 @@ export async function verifySignupOtp(data: {
     const cleanPassword = data.password || '';
     const cleanName = (data.fullName || '').trim();
 
-    if (!cleanEmail || !cleanOtp || !cleanPassword) {
-      return { success: false, message: 'All fields are required.' };
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !/^\d{6}$/.test(cleanOtp) || !cleanPassword) {
+      return { success: false, message: 'Please provide a valid email, 6-digit code, and password.' };
     }
 
     if (cleanPassword.length < 8) {
       return { success: false, message: 'Password must be at least 8 characters long.' };
     }
 
-    const rate = checkRateLimit(
+    const rate = await checkRateLimitAsync(
       `otp_verify_signup:${cleanEmail}`,
       MAX_VERIFY_ATTEMPTS_PER_WINDOW,
       RATE_WINDOW_MS
@@ -350,7 +378,7 @@ export async function sendPasswordResetOtp(
       return { success: false, message: 'Please provide a valid email address.', emailConfigured: false };
     }
 
-    const rate = checkRateLimit(
+    const rate = await checkRateLimitAsync(
       `otp_send_reset:${cleanEmail}`,
       MAX_SEND_REQUESTS_PER_WINDOW,
       RATE_WINDOW_MS
@@ -367,7 +395,7 @@ export async function sendPasswordResetOtp(
     const { data: profile } = await supabaseAdmin
       .from('profiles')
       .select('id, full_name, email')
-      .eq('email', cleanEmail)
+      .ilike('email', cleanEmail)
       .maybeSingle();
 
     if (!profile) {
@@ -442,7 +470,7 @@ export async function sendPasswordResetOtp(
 
     console.warn(`[sendPasswordResetOtp] Resend delivery unfulfilled for ${cleanEmail}:`, resendResult.error);
 
-    if (isProductionEnv()) {
+    if (isProductionEnv() || !isDevCodeExposeAllowed()) {
       await supabaseAdmin.from('content_blocks').delete().eq('key', key);
       return {
         success: false,
@@ -479,18 +507,18 @@ export async function verifyPasswordResetOtp(data: {
 }): Promise<{ success: boolean; message: string }> {
   try {
     const cleanEmail = (data.email || '').trim().toLowerCase();
-    const cleanOtp = (data.otp || '').trim();
+    const cleanOtp = (data.otp || '').replace(/\D/g, '').trim();
     const newPassword = data.newPassword || '';
 
-    if (!cleanEmail || !cleanOtp || !newPassword) {
-      return { success: false, message: 'All fields are required.' };
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !/^\d{6}$/.test(cleanOtp) || !newPassword) {
+      return { success: false, message: 'Please provide a valid email, 6-digit reset code, and new password.' };
     }
 
     if (newPassword.length < 8) {
       return { success: false, message: 'Password must be at least 8 characters long.' };
     }
 
-    const rate = checkRateLimit(
+    const rate = await checkRateLimitAsync(
       `otp_verify_reset:${cleanEmail}`,
       MAX_VERIFY_ATTEMPTS_PER_WINDOW,
       RATE_WINDOW_MS
@@ -548,7 +576,7 @@ export async function verifyPasswordResetOtp(data: {
       const { data: profile } = await supabaseAdmin
         .from('profiles')
         .select('id')
-        .eq('email', cleanEmail)
+        .ilike('email', cleanEmail)
         .maybeSingle();
       if (!profile) {
         return { success: false, message: 'User account not found.' };
@@ -591,8 +619,20 @@ export async function serverLoginAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@') || !password) {
-      return { success: false, error: 'Email and password are required.' };
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password) {
+      return { success: false, error: 'Valid email and password are required.' };
+    }
+
+    const rate = await checkRateLimitAsync(
+      `login_password:${cleanEmail}`,
+      MAX_VERIFY_ATTEMPTS_PER_WINDOW,
+      RATE_WINDOW_MS
+    );
+    if (!rate.allowed) {
+      return {
+        success: false,
+        error: `Too many sign-in attempts. Please try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`,
+      };
     }
 
     const { createClient } = await import('@/lib/supabase/server');
@@ -627,7 +667,19 @@ export async function sendLoginOtp(
       return { success: false, message: 'Please enter a valid email address.', emailConfigured: false };
     }
 
-    const rate = checkRateLimit(
+    const ip = getSafeRequestIp();
+    if (ip !== 'unknown') {
+      const ipRate = await checkRateLimitAsync(`otp_send_login_ip:${ip}`, 15, RATE_WINDOW_MS);
+      if (!ipRate.allowed) {
+        return {
+          success: false,
+          message: 'Too many sign-in code requests from this network. Please wait a few minutes.',
+          emailConfigured: isResendConfigured(),
+        };
+      }
+    }
+
+    const rate = await checkRateLimitAsync(
       `otp_send_login:${cleanEmail}`,
       MAX_SEND_REQUESTS_PER_WINDOW,
       RATE_WINDOW_MS
@@ -642,9 +694,17 @@ export async function sendLoginOtp(
 
     const { data: profile } = await supabaseAdmin
       .from('profiles')
-      .select('id, full_name')
+      .select('id, full_name, role')
       .ilike('email', cleanEmail)
       .maybeSingle();
+
+    if (profile && isAdminRole(profile.role)) {
+      return {
+        success: false,
+        message: 'Staff accounts must sign in with password via the Admin Portal.',
+        emailConfigured: isResendConfigured(),
+      };
+    }
 
     const greetingName = profile?.full_name || 'Valued Patron';
     const otp = randomInt(100000, 1000000).toString();
@@ -700,7 +760,7 @@ export async function sendLoginOtp(
 
     console.warn(`[sendLoginOtp] Resend delivery unfulfilled for ${cleanEmail}:`, resendResult.error);
 
-    if (isProductionEnv()) {
+    if (isProductionEnv() || !isDevCodeExposeAllowed()) {
       await supabaseAdmin.from('content_blocks').delete().eq('key', key);
       return {
         success: false,
@@ -743,7 +803,15 @@ export async function verifyLoginOtpAndSignIn(data: {
       return { success: false, message: 'Please enter your email and the 6-digit verification code.' };
     }
 
-    const rate = checkRateLimit(
+    const ip = getSafeRequestIp();
+    if (ip !== 'unknown') {
+      const ipRate = await checkRateLimitAsync(`otp_verify_login_ip:${ip}`, 20, RATE_WINDOW_MS);
+      if (!ipRate.allowed) {
+        return { success: false, message: 'Too many verification attempts from this network.' };
+      }
+    }
+
+    const rate = await checkRateLimitAsync(
       `otp_verify_login:${cleanEmail}`,
       MAX_VERIFY_ATTEMPTS_PER_WINDOW,
       RATE_WINDOW_MS
@@ -803,9 +871,16 @@ export async function verifyLoginOtpAndSignIn(data: {
 
     const { data: existingProfile } = await supabaseAdmin
       .from('profiles')
-      .select('id')
+      .select('id, role')
       .ilike('email', cleanEmail)
       .maybeSingle();
+
+    if (existingProfile?.id && isAdminRole(existingProfile.role)) {
+      return {
+        success: false,
+        message: 'Staff accounts must sign in with password via the Admin Portal.',
+      };
+    }
 
     if (existingProfile?.id) {
       userId = existingProfile.id;
@@ -865,11 +940,13 @@ export async function verifyLoginOtpAndSignIn(data: {
 
     const finalUserId = verifiedSession.user.id || userId;
     if (finalUserId) {
-      await supabaseAdmin.from('profiles').upsert({
-        id: finalUserId,
-        email: cleanEmail,
-        role: 'customer',
-      });
+      if (!existingProfile?.id) {
+        await supabaseAdmin.from('profiles').upsert({
+          id: finalUserId,
+          email: cleanEmail,
+          role: 'customer',
+        });
+      }
 
       await supabaseAdmin
         .from('orders')

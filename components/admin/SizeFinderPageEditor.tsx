@@ -159,7 +159,7 @@ const DEFAULT_SIZE_FINDER_DATA: SizeFinderPageContent = {
       'Bridal or festive celebration coming up? Connect directly over a WhatsApp video call to see real drape movement and live fabric falls before confirming.',
     ctaText: 'Book 1-on-1 Consultation Call',
     whatsappLink:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20love%20to%20book%20a%20virtual%20drape%20consultation.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20to%20book%20a%20virtual%20drape%20consultation.',
   },
   guide: {
     title: "Designer Vidhya's Guide to Taking Flawless Body Measurements",
@@ -190,7 +190,7 @@ const DEFAULT_SIZE_FINDER_DATA: SizeFinderPageContent = {
       'Send your measurements or a photo over WhatsApp. Designer Vidhya and our master tailors will confirm your exact size within 15 minutes.',
     whatsappButtonText: 'Verify Sizing on WhatsApp With Vidhya',
     whatsappLink:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20can%20you%20review%20my%20measurements%20for%20an%20Angelika%20order?',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20can%20you%20review%20my%20measurements%20for%20an%20Angelika%20order?',
   },
   seo: {
     metaTitle: 'Size Finder & Couture Fit Studio | Angelika Fashions',
@@ -802,7 +802,7 @@ export function SizeFinderPageEditor({
                   virtualCall: { ...prev.virtualCall, whatsappLink: val },
                 }))
               }
-              placeholder="https://wa.me/919876543210?text=..."
+              placeholder="https://wa.me/919704644780?text=..."
             />
           </div>
 
@@ -936,7 +936,7 @@ export function SizeFinderPageEditor({
                   guide: { ...prev.guide, whatsappLink: val },
                 }))
               }
-              placeholder="https://wa.me/919876543210?text=..."
+              placeholder="https://wa.me/919704644780?text=..."
             />
           </div>
         </div>

@@ -324,13 +324,6 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
           ? parsed['sale-page'].products
           : DEFAULT_SITE_CONTENT['sale-page']!.products,
       },
-      'my-angelika-look': {
-        ...DEFAULT_SITE_CONTENT['my-angelika-look'],
-        ...(parsed['my-angelika-look'] || {}),
-        posts: (parsed['my-angelika-look']?.posts && parsed['my-angelika-look'].posts.length > 0)
-          ? parsed['my-angelika-look'].posts
-          : DEFAULT_SITE_CONTENT['my-angelika-look']!.posts,
-      },
       'privacy-policy-page': {
         ...DEFAULT_SITE_CONTENT['privacy-policy-page'],
         ...(parsed['privacy-policy-page'] || {}),
@@ -830,6 +823,10 @@ export async function updateSectionContent(
       return { success: false, error: auth.error || 'Unauthorized' };
     }
 
+    if (!sectionId || !Object.prototype.hasOwnProperty.call(DEFAULT_SITE_CONTENT, sectionId)) {
+      return { success: false, error: 'Invalid CMS section identifier' };
+    }
+
     const currentContent = await loadMergedSiteContent();
 
     let normalizedData = sectionData;
@@ -948,7 +945,7 @@ export async function updateSectionContent(
         primaryCtaText: sectionData?.primaryCtaText || defaultBS?.primaryCtaText || 'Read Our Story',
         primaryCtaLink: sectionData?.primaryCtaLink || defaultBS?.primaryCtaLink || '/about',
         whatsappCtaText: sectionData?.whatsappCtaText || defaultBS?.whatsappCtaText || 'Chat with Vidhya',
-        whatsappLink: sectionData?.whatsappLink || defaultBS?.whatsappLink || "https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya,%20I'd%20like%20to%20know%20more%20about%20your%20journey",
+        whatsappLink: sectionData?.whatsappLink || defaultBS?.whatsappLink || "https://wa.me/919704644780?text=Hi%20Vidhya,%20I'd%20like%20to%20know%20more%20about%20your%20journey",
       };
     }
 
@@ -1127,7 +1124,6 @@ export async function updateSectionContent(
       'brand-story': 'split_layout',
       'founder-note': 'text_block',
       newsletter: 'newsletter',
-      'my-angelika-look': 'instagram_feed',
       'couture-fit-studio': 'split_layout',
       footer: 'text_block',
       'shop-the-look': 'image_gallery',
@@ -1141,7 +1137,6 @@ export async function updateSectionContent(
       'brand-story': 'Brand Story ("Crafted with Love")',
       'founder-note': 'Founder Note',
       newsletter: 'Newsletter Subscription Banner',
-      'my-angelika-look': '#MyAngelikaLook UGC Gallery',
       'couture-fit-studio': 'Couture Fit Studio',
       footer: 'Global Site Footer & Atelier Desk',
       'shop-the-look': 'Shop The Look (Interactive Pins)',

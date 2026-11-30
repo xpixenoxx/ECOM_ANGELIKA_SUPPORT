@@ -3,6 +3,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { isReservedSystemBlockKey } from '@/lib/utils/content-block-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,6 @@ export async function GET(
 
   try {
     const supabase = supabaseAdmin;
-
     const { id } = await Promise.resolve(params);
 
     const { data: block, error } = await supabase
@@ -26,6 +26,9 @@ export async function GET(
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 404 });
+    }
+    if (isReservedSystemBlockKey(block?.key)) {
+      return NextResponse.json({ error: 'Forbidden: reserved internal system block' }, { status: 403 });
     }
 
     return NextResponse.json({ block });
@@ -50,7 +53,16 @@ export async function PATCH(
     const body = await request.json();
     const { key, type, title, content, settings, is_active, published_at, sort_order } = body;
 
-    // If key is being changed, check for conflicts
+    const { data: currentRow } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!currentRow || isReservedSystemBlockKey(currentRow.key) || (key && isReservedSystemBlockKey(key))) {
+      return NextResponse.json({ error: 'Forbidden: reserved internal system block' }, { status: 403 });
+    }
+
     if (key) {
       const { data: existing } = await supabase
         .from('content_blocks')
@@ -115,8 +127,17 @@ export async function DELETE(
 
   try {
     const supabase = supabaseAdmin;
-
     const { id } = await Promise.resolve(params);
+
+    const { data: targetRow } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!targetRow || isReservedSystemBlockKey(targetRow.key)) {
+      return NextResponse.json({ error: 'Forbidden: reserved internal system block' }, { status: 403 });
+    }
 
     const { error } = await supabase
       .from('content_blocks')

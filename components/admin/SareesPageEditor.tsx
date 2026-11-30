@@ -286,7 +286,7 @@ export function SareesPageEditor({ onCancel, onSaved }: SareesPageEditorProps) {
       enabled: true,
       title: "VIDHYA'S CONCIERGE",
       subtitle: 'Bespoke Styling Chat',
-      link: 'https://wa.me/919999999999?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Sarees%20at%20Angelika',
+      link: 'https://wa.me/919704644780?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Sarees%20at%20Angelika',
     },
     seo: {
       metaTitle: 'Designer Bridal & Festive Sarees | Handcrafted Couture - Angelika Fashions',
@@ -1508,7 +1508,7 @@ export function SareesPageEditor({ onCancel, onSaved }: SareesPageEditorProps) {
                   <AdminFormField
                     label="WhatsApp Chat Destination Link"
                     value={formData.concierge.link}
-                    placeholder="https://wa.me/919999999999?text=..."
+                    placeholder="https://wa.me/919704644780?text=..."
                     onChange={(val) =>
                       setFormData((prev) => ({
                         ...prev,

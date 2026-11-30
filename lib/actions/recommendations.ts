@@ -1,5 +1,6 @@
 'use server';
 
+import { UUID_REGEX } from '@/lib/validators/commerce';
 import type { Database } from '@/types/database';
 
 type ProductImageRow = Database['public']['Tables']['product_images']['Row'];
@@ -37,6 +38,7 @@ export async function getRelatedProducts(
   tags: string[] = [],
   fabric: any = null
 ): Promise<ProductCardData[]> {
+  const safeLimit = Math.min(50, Math.max(1, Math.floor(Number(limit) || 4)));
   const supabase = await getSupabaseClient();
 
   // 1. Fetch active products in the same category (excluding current product)
@@ -63,17 +65,17 @@ export async function getRelatedProducts(
     .eq('is_active', true)
     .neq('id', productId);
 
-  if (categoryId) {
+  if (categoryId && UUID_REGEX.test(categoryId)) {
     query = query.eq('category_id', categoryId);
   }
 
-  const { data: primaryData } = await query.order('created_at', { ascending: false }).limit(limit * 2);
+  const { data: primaryData } = await query.order('created_at', { ascending: false }).limit(safeLimit * 2);
 
   let candidates: any[] = primaryData || [];
 
   // 2. If fewer than limit, fetch complementary active products
-  if (candidates.length < limit) {
-    const existingIds = [productId, ...candidates.map((p) => p.id)];
+  if (candidates.length < safeLimit) {
+    const existingIds = [productId, ...candidates.map((p) => p.id)].filter((id) => UUID_REGEX.test(String(id || '')));
     let fallbackQuery = supabase
       .from('products')
       .select(
@@ -182,6 +184,8 @@ export async function getRelatedProducts(
  * Excludes products currently in the bag and prioritizes Vidhya's Picks and featured items.
  */
 export async function getCartRecommendations(excludeIds: string[] = [], limit = 4): Promise<ProductCardData[]> {
+  const safeLimit = Math.min(50, Math.max(1, Math.floor(Number(limit) || 4)));
+  const safeExcludeIds = (excludeIds || []).filter((id) => UUID_REGEX.test(String(id || '')));
   const supabase = await getSupabaseClient();
 
   let query = supabase
@@ -206,15 +210,15 @@ export async function getCartRecommendations(excludeIds: string[] = [], limit = 
     )
     .eq('is_active', true);
 
-  if (excludeIds.length > 0) {
-    query = query.not('id', 'in', `(${excludeIds.join(',')})`);
+  if (safeExcludeIds.length > 0) {
+    query = query.not('id', 'in', `(${safeExcludeIds.join(',')})`);
   }
 
   const { data, error } = await query
     .order('is_vidyas_pick', { ascending: false })
     .order('is_featured', { ascending: false })
     .order('created_at', { ascending: false })
-    .limit(limit);
+    .limit(safeLimit);
 
   if (error || !data) return [];
 

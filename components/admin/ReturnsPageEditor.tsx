@@ -129,7 +129,7 @@ const DEFAULT_RETURNS_DATA: ReturnsPageContent = {
       "You don't need to fill out complex forms. Just drop a message with your Order ID and preferred size.",
     whatsappText: 'Start Size Exchange on WhatsApp',
     whatsappLink:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20like%20to%20request%20a%20size%20exchange%20for%20my%20order.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20request%20a%20size%20exchange%20for%20my%20order.',
     secondaryCtaText: 'Use Interactive Size Finder',
     secondaryCtaLink: '/size-finder',
   },
@@ -894,7 +894,7 @@ export function ReturnsPageEditor({
                     concierge: { ...prev.concierge, whatsappLink: val },
                   }))
                 }
-                placeholder="https://wa.me/919876543210?text=..."
+                placeholder="https://wa.me/919704644780?text=..."
               />
             </div>
 

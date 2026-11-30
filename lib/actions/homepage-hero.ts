@@ -4,6 +4,7 @@ import { createPublicClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { hasValidSupabaseConfig, hasValidServiceRoleKey, isCloudServerlessEnv } from '@/lib/env';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
+import { SafeUrlOrPathSchema } from '@/lib/validators/commerce';
 import type { Json } from '@/types/database';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import {
@@ -166,6 +167,26 @@ export async function saveHomepageHeroData(
       return { success: false, error: auth.error || 'Unauthorized' };
     }
 
+    const urlFields: Array<[string, string | undefined]> = [
+      ['logoUrl', data.logoUrl],
+      ['logoHref', data.logoHref],
+      ['primaryCtaLink', data.primaryCtaLink],
+      ['secondaryCtaLink', data.secondaryCtaLink],
+      ['backgroundImage', data.backgroundImage],
+    ];
+    for (const [field, value] of urlFields) {
+      if (value && !SafeUrlOrPathSchema.safeParse(value).success) {
+        return { success: false, error: `Invalid or unsafe URL in ${field}` };
+      }
+    }
+    if (Array.isArray(data.navigation)) {
+      for (const navItem of data.navigation) {
+        if (!SafeUrlOrPathSchema.safeParse(navItem.href).success) {
+          return { success: false, error: `Invalid or unsafe URL in navigation item "${navItem.label}"` };
+        }
+      }
+    }
+
     // Cleanse any test "sss" suffixes
     if (data.conciergeTitle) {
       data.conciergeTitle =
@@ -238,26 +259,28 @@ export async function saveHomepageHeroData(
       }
     }
 
-    // 3. Sync to store_settings table
-    const { data: storeSetting, error: settingLookupErr } = await supabaseAdmin
-      .from('store_settings')
-      .select('id')
-      .limit(1)
-      .maybeSingle();
-
-    if (!settingLookupErr && storeSetting?.id) {
-      const { error: settingUpdateErr } = await supabaseAdmin
+    // 3. Sync to store_settings table (owner admin only)
+    if (auth.role === 'admin') {
+      const { data: storeSetting, error: settingLookupErr } = await supabaseAdmin
         .from('store_settings')
-        .update({
-          site_name: data.brandName,
-          site_tagline: data.brandTagline,
-          logo_url: data.logoUrl || null,
-          contact_whatsapp: data.conciergeWhatsApp || '+917207256690',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', storeSetting.id);
-      if (settingUpdateErr) {
-        console.warn('Failed to sync store_settings:', settingUpdateErr.message);
+        .select('id')
+        .limit(1)
+        .maybeSingle();
+
+      if (!settingLookupErr && storeSetting?.id) {
+        const { error: settingUpdateErr } = await supabaseAdmin
+          .from('store_settings')
+          .update({
+            site_name: data.brandName,
+            site_tagline: data.brandTagline,
+            logo_url: data.logoUrl || null,
+            contact_whatsapp: data.conciergeWhatsApp || '+919704644780',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', storeSetting.id);
+        if (settingUpdateErr) {
+          console.warn('Failed to sync store_settings:', settingUpdateErr.message);
+        }
       }
     }
 

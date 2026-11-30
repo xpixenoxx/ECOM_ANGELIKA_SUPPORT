@@ -1,7 +1,7 @@
 export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { handleRazorpayWebhook } from '@/lib/actions/payments';
+import { handleRazorpayWebhook } from '@/lib/services/payment-lifecycle';
 import { checkRateLimitAsync, getClientIp } from '@/lib/utils/rate-limit';
 
 export const dynamic = 'force-dynamic';

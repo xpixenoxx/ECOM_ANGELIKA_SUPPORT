@@ -26,6 +26,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
+import { downloadCsv } from '@/lib/utils/csv-export';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import {
   CircleSubscriber,
@@ -295,17 +296,7 @@ export default function CircleClient({ initialData }: Props) {
       s.source,
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.map((val) => `"${val}"`).join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `angelika_circle_subscribers_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`angelika_circle_subscribers_${Date.now()}.csv`, headers, rows);
     showToast('Subscribers CSV exported', 'success');
   }
 

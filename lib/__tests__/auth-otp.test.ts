@@ -7,6 +7,7 @@ const {
   mockAuthAdminCreateUser,
   mockGenerateLink,
   mockVerifyOtp,
+  mockSignInWithPassword,
   mockUpdateUserById,
   mockListUsers,
   mockSendEmail,
@@ -17,6 +18,7 @@ const {
   mockAuthAdminCreateUser: vi.fn(),
   mockGenerateLink: vi.fn(),
   mockVerifyOtp: vi.fn(),
+  mockSignInWithPassword: vi.fn(),
   mockUpdateUserById: vi.fn(),
   mockListUsers: vi.fn(),
   mockSendEmail: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: () => ({
     auth: {
       verifyOtp: (...args: any[]) => mockVerifyOtp(...args),
+      signInWithPassword: (...args: any[]) => mockSignInWithPassword(...args),
     },
   }),
 }));
@@ -123,6 +126,7 @@ import {
   verifyLoginOtpAndSignIn,
   sendPasswordResetOtp,
   verifyPasswordResetOtp,
+  serverLoginAction,
 } from '@/lib/actions/auth-otp';
 import { resetRateLimit } from '@/lib/utils/rate-limit';
 
@@ -270,5 +274,46 @@ describe('OTP Authentication Hardening', () => {
       type: 'magiclink',
     });
     expect(contentBlocksStore.get('otp_login_patron_example_com')).toBeUndefined();
+  });
+
+  it('blocks staff/admin accounts from 6-digit passwordless OTP login and preserves admin role', async () => {
+    profilesStore.set('vipadmin@example.com', {
+      id: 'user-admin-1',
+      email: 'vipadmin@example.com',
+      full_name: 'Vidhya',
+      role: 'admin',
+    });
+
+    const sent = await sendLoginOtp('vipadmin@example.com');
+    expect(sent.success).toBe(false);
+    expect(sent.message).toMatch(/Staff accounts must sign in with password/i);
+    expect(profilesStore.get('vipadmin@example.com')?.role).toBe('admin');
+  });
+
+  it('rate limits repeated serverLoginAction password attempts', async () => {
+    mockSignInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { message: 'Invalid login credentials' },
+    });
+
+    for (let i = 0; i < 10; i++) {
+      const res = await serverLoginAction('brutelogin@example.com', 'WrongPass123');
+      expect(res.success).toBe(false);
+    }
+
+    const blocked = await serverLoginAction('brutelogin@example.com', 'WrongPass123');
+    expect(blocked.success).toBe(false);
+    expect(blocked.error).toMatch(/Too many sign-in attempts/i);
+  });
+
+  it('rejects malformed OTP formats before querying database', async () => {
+    const res = await verifySignupOtp({
+      email: 'user@example.com',
+      otp: 'abc',
+      password: 'StrongPassword1!',
+      fullName: 'Priya',
+    });
+    expect(res.success).toBe(false);
+    expect(res.message).toMatch(/6-digit/i);
   });
 });

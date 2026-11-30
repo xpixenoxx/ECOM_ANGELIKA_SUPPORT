@@ -1,11 +1,16 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { randomInt } from '@/lib/utils/edge-crypto';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, requireAdminRole } from '@/lib/supabase/admin-auth';
-import { createOrderReceiptToken, verifyOrderReceiptToken } from '@/lib/utils/order-access-token';
-import { checkRateLimitAsync } from '@/lib/utils/rate-limit';
+import {
+  createOrderReceiptToken,
+  verifyCheckoutVerificationToken,
+  verifyOrderReceiptToken,
+} from '@/lib/utils/order-access-token';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
 import { getRazorpayConfig, type RazorpayMode } from '@/lib/env';
 import { revalidatePath } from 'next/cache';
 import { calculateOrderTotals, PRICING_CONSTANTS, toPaise, type CouponSpec } from '@/lib/pricing';
@@ -24,10 +29,19 @@ import {
   fetchRazorpayPayment,
   verifyRazorpayCheckoutSignature,
 } from '@/lib/services/razorpay';
-import { confirmAndMarkOrderPaid } from '@/lib/actions/payments';
+import { confirmAndMarkOrderPaid } from '@/lib/services/payment-lifecycle';
 import { sendOrderConfirmedNotification } from '@/lib/actions/notifications';
+import { getCheckoutOtpStatus } from '@/lib/actions/checkout-otp';
 import type { CartItem, Address, AppliedCoupon } from '@/types/commerce';
 import type { Json } from '@/types/database';
+
+function getSafeCheckoutIp(): string {
+  try {
+    return getClientIpFromHeaders(headers());
+  } catch {
+    return 'unknown';
+  }
+}
 
 async function getSupabaseClient() {
   return createServerClient();
@@ -47,6 +61,7 @@ export interface OrderData {
   giftMessage?: string;
   whatsappOptIn?: boolean;
   idempotencyKey?: string;
+  checkoutVerificationToken?: string;
 }
 
 export interface CreateOrderResult {
@@ -130,7 +145,7 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
       }
     }
 
-    // 3. Validate contact details, addresses & quantities
+    // 3. Validate contact details, addresses, rate limits & quantities
     const cleanEmail = (orderData.email || '').trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { success: false, error: 'Please enter a valid email address.' };
@@ -139,6 +154,42 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     const cleanPhone = normalizeIndianPhone(orderData.phone || orderData.shippingAddress?.phone || '');
     if (!INDIAN_PHONE_REGEX.test(cleanPhone)) {
       return { success: false, error: 'Please enter a valid 10-digit Indian mobile number.' };
+    }
+
+    const ip = getSafeCheckoutIp();
+    if (ip !== 'unknown') {
+      const ipRl = await checkRateLimitAsync(`create_order_ip:${ip}`, 15, 10 * 60 * 1000);
+      if (!ipRl.allowed) {
+        return {
+          success: false,
+          error: 'Too many order attempts from this network. Please wait a few minutes and try again.',
+        };
+      }
+    }
+    const emailRl = await checkRateLimitAsync(`create_order_email:${cleanEmail}`, 10, 10 * 60 * 1000);
+    if (!emailRl.allowed) {
+      return {
+        success: false,
+        error: 'Too many order attempts for this email. Please wait a few minutes and try again.',
+      };
+    }
+
+    // Server-side Checkout OTP verification gate for unauthenticated COD orders when OTP delivery is configured
+    if (orderData.paymentMethod === 'cod' && !userId) {
+      const otpStatus = await getCheckoutOtpStatus();
+      if (otpStatus.anyOtpReady) {
+        const otpVerified = verifyCheckoutVerificationToken(
+          cleanEmail,
+          cleanPhone,
+          orderData.checkoutVerificationToken
+        );
+        if (!otpVerified) {
+          return {
+            success: false,
+            error: 'Please complete the 6-digit OTP verification in Step 1 before placing a Cash on Delivery order.',
+          };
+        }
+      }
     }
 
     const cleanShipping = normalizeAddress({
@@ -160,8 +211,11 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     if (!Array.isArray(orderData.items) || orderData.items.length === 0) {
       return { success: false, error: 'Your shopping bag is empty.' };
     }
+    if (orderData.items.length > 30) {
+      return { success: false, error: 'Maximum 30 items allowed per order.' };
+    }
 
-    const normalizedItems: CartItem[] = [];
+    const mergedItemsMap = new Map<string, CartItem>();
     for (const rawItem of orderData.items) {
       let resolvedVariantId = rawItem.variant_id;
 
@@ -219,8 +273,18 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
         return { success: false, error: 'Item quantity must be between 1 and 10.' };
       }
 
-      normalizedItems.push({ ...rawItem, variant_id: resolvedVariantId });
+      const existing = mergedItemsMap.get(resolvedVariantId);
+      const nextQuantity = (existing?.quantity ?? 0) + rawItem.quantity;
+      if (nextQuantity > 10) {
+        return { success: false, error: 'Item quantity must be between 1 and 10.' };
+      }
+      mergedItemsMap.set(resolvedVariantId, {
+        ...rawItem,
+        variant_id: resolvedVariantId,
+        quantity: nextQuantity,
+      });
     }
+    const normalizedItems: CartItem[] = Array.from(mergedItemsMap.values());
 
     // Deterministic fingerprint of the requested checkout configuration so switching payment
     // method (Razorpay <-> COD), changing cart items, or toggling coupons/gift-wrap NEVER reuses

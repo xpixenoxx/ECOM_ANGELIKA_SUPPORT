@@ -114,7 +114,6 @@ interface HomePageClientProps {
   vidhyasPicks: HomepageProductCard[];
   newArrivals: HomepageProductCard[];
   looks: LookData[];
-  instagramPosts: Array<{ id: string; image_url: string; handle?: string; caption?: string; productName?: string; productLink?: string }>;
   heroData?: HomepageHeroData;
   siteContent?: SiteContent;
   storeCategories?: StorefrontCategoryRow[];
@@ -124,7 +123,6 @@ export default function HomePageClient({
   vidhyasPicks,
   newArrivals,
   looks,
-  instagramPosts,
   heroData,
   siteContent,
   storeCategories,
@@ -200,14 +198,6 @@ export default function HomePageClient({
     : (vidhyasPicks && vidhyasPicks.length > 0 ? vidhyasPicks : mappedCmsVidhyasPicks);
 
   const brandStorySection = siteContent?.['brand-story'];
-  const myAngelikaLookContent = siteContent?.['my-angelika-look'];
-  const lookTag = myAngelikaLookContent?.tag || '#MyAngelikaLook';
-  const lookSubtitle = myAngelikaLookContent?.subtitle || 'See how our community styles their Angelika favorites. Tag @angelikafashions for a chance to be featured.';
-  const lookInstagramUrl = myAngelikaLookContent?.instagramUrl || 'https://instagram.com/angelikafashions';
-  const lookButtonText = myAngelikaLookContent?.buttonText || 'Follow us on Instagram';
-  const displayPosts = (myAngelikaLookContent?.posts && myAngelikaLookContent.posts.length > 0)
-    ? myAngelikaLookContent.posts
-    : instagramPosts;
 
   const activeFeatureItems =
     siteContent?.features?.items && siteContent.features.items.length > 0
@@ -728,80 +718,6 @@ export default function HomePageClient({
           </section>
         );
       })()}
-
-      {/* Instagram Feed / Social Proof */}
-      <section className="bg-[#F3EEE8] border-t border-[#DDD0B8]" id="MyAngelikaLook">
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16">
-          <motion.div
-            className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-9"
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-          >
-            <div className="text-left">
-              <div className="inline-flex items-center gap-2.5 mb-2">
-                <span className="h-[1.5px] w-7 bg-[#9E7820]" aria-hidden="true" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#5C4308]">
-                  Worn by Our Community
-                </span>
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl lg:text-[44px] font-bold text-[#11100E] leading-tight">
-                {lookTag}
-              </h2>
-              <p className="text-[#3D362E] text-sm sm:text-base font-medium mt-1.5 max-w-xl">
-                {lookSubtitle}
-              </p>
-            </div>
-
-            <Link
-              href={lookInstagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg border-[1.5px] border-[#BDA478] bg-[#FFFDF9] hover:border-[#161310] hover:bg-[#161310] text-[#161310] hover:text-[#FAF6F0] text-xs font-bold uppercase tracking-[0.16em] transition-colors self-start md:self-auto"
-            >
-              <SocialIcon platform="instagram" size="sm" />
-              <span>{lookButtonText}</span>
-            </Link>
-          </motion.div>
-
-          <StaggerContainer variant="fast" className="grid grid-cols-2 md:grid-cols-4 gap-4 lg:gap-5 items-start">
-            {displayPosts.length > 0 ? (
-              displayPosts.map((post: any, i: number) => (
-                <StaggerItem
-                  key={post.id || i}
-                  delay={i * 0.05}
-                  variant="scale"
-                  className={`aspect-[4/5] relative overflow-hidden border-[1.5px] border-[#CEBA96] bg-[#EFE6D6] group shadow-[0_12px_30px_rgba(24,18,10,0.08)] ${
-                    i % 2 === 1 ? 'md:mt-6' : ''
-                  }`}
-                >
-                  <Image
-                    src={post.image_url || post.image || '/images/placeholder.jpg'}
-                    alt={post.caption || post.productName || 'Instagram post'}
-                    fill
-                    className="object-cover object-top transition-transform duration-700 group-hover:scale-105"
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 25vw"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#171310]/85 via-[#171310]/35 to-transparent pt-12 pb-3.5 px-3.5 transition-opacity duration-300">
-                    <Link
-                      href={post.productLink || post.link || '/shop'}
-                      className="block w-full py-2.5 px-3 bg-[#FFFDF9]/95 hover:bg-[#D8B454] text-[#14110E] text-[10.5px] font-bold uppercase tracking-[0.16em] text-center shadow-sm transition-colors"
-                    >
-                      {post.productName ? `Shop · ${post.productName}` : 'Shop This Look →'}
-                    </Link>
-                  </div>
-                </StaggerItem>
-              ))
-            ) : (
-              <div className="col-span-full py-10 px-6 rounded-2xl border-[1.5px] border-dashed border-[#C9B38C] bg-[#FFFDF9] text-center space-y-2">
-                <p className="text-sm font-medium text-[#3D362E]">
-                  Share your Angelika look with <span className="font-bold text-[#11100E]">{lookTag}</span> to be featured in our gallery.
-                </p>
-              </div>
-            )}
-          </StaggerContainer>
-        </div>
-      </section>
     </div>
   );
 }

@@ -277,27 +277,6 @@ export interface SalePageContent {
   products: SaleProductItemPage[];
 }
 
-export interface MyAngelikaLookPost {
-  id: string;
-  image_url: string;
-  handle?: string;
-  caption?: string;
-  productName?: string;
-  productLink?: string;
-  likes?: number;
-  isFeatured?: boolean;
-}
-
-export interface MyAngelikaLookContent {
-  tag: string;
-  title?: string;
-  subtitle: string;
-  instagramUrl: string;
-  instagramHandle: string;
-  buttonText: string;
-  posts: MyAngelikaLookPost[];
-}
-
 export interface PrivacyPolicySectionItem {
   id?: string;
   title: string;
@@ -1191,7 +1170,6 @@ export interface SiteContent {
   'dupattas-page'?: SalwarsPageContent;
   'new-arrivals-page'?: NewArrivalsPageContent;
   'sale-page'?: SalePageContent;
-  'my-angelika-look'?: MyAngelikaLookContent;
   'privacy-policy-page'?: PrivacyPolicyPageContent;
   'terms-page'?: TermsOfServicePageContent;
   'cookies-page'?: CookiePolicyPageContent;

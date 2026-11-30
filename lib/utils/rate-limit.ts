@@ -178,16 +178,22 @@ export function resetRateLimit(key?: string): void {
   else store.clear();
 }
 
-export function getClientIp(request: Request): string {
-  // Cloudflare sets CF-Connecting-IP; Vercel sets x-forwarded-for
-  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+export function getClientIpFromHeaders(
+  hdrs: Pick<Headers, 'get'> | null | undefined
+): string {
+  if (!hdrs) return 'unknown';
+  const cfIp = hdrs.get('cf-connecting-ip')?.trim();
   if (cfIp) return cfIp;
-  const forwarded = request.headers.get('x-forwarded-for');
+  const realIp = hdrs.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const forwarded = hdrs.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();
     if (first) return first;
   }
-  const realIp = request.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
   return 'unknown';
+}
+
+export function getClientIp(request: Request): string {
+  return getClientIpFromHeaders(request.headers);
 }

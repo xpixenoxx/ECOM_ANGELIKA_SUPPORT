@@ -3,6 +3,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { isReservedSystemBlockKey } from '@/lib/utils/content-block-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,16 @@ export async function POST(request: NextRequest) {
 
     if (!id || is_active === undefined) {
       return NextResponse.json({ error: 'id and is_active required' }, { status: 400 });
+    }
+
+    const { data: targetRow } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!targetRow || isReservedSystemBlockKey(targetRow.key)) {
+      return NextResponse.json({ error: 'Forbidden: reserved internal system block' }, { status: 403 });
     }
 
     const updateData: any = {

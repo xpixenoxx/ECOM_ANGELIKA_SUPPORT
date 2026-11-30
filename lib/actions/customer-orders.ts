@@ -136,24 +136,37 @@ export async function getCustomerOrders(_options?: {
     const resolvedUserId = user.id;
     const resolvedEmail = user.email ? user.email.trim().toLowerCase() : null;
 
-    let query = supabaseAdmin
-      .from('orders')
-      .select('*, order_items(*)')
-      .order('created_at', { ascending: false })
-      .limit(100);
+    const [byUserRes, byEmailRes] = await Promise.all([
+      supabaseAdmin
+        .from('orders')
+        .select('*, order_items(*)')
+        .eq('user_id', resolvedUserId)
+        .order('created_at', { ascending: false })
+        .limit(100),
+      resolvedEmail
+        ? supabaseAdmin
+            .from('orders')
+            .select('*, order_items(*)')
+            .ilike('email', resolvedEmail)
+            .order('created_at', { ascending: false })
+            .limit(100)
+        : Promise.resolve({ data: [] as any[], error: null }),
+    ]);
 
-    if (resolvedEmail) {
-      query = query.or(`user_id.eq.${resolvedUserId},email.ilike.${sanitizePostgrestSearchTerm(resolvedEmail)}`);
-    } else {
-      query = query.eq('user_id', resolvedUserId);
+    if (byUserRes.error) {
+      console.error('getCustomerOrders database error:', byUserRes.error);
+      return { success: false, isAuthenticated: true, orders: [], error: byUserRes.error.message };
     }
 
-    const { data: rawOrders, error } = await query;
-
-    if (error) {
-      console.error('getCustomerOrders database error:', error);
-      return { success: false, isAuthenticated: true, orders: [], error: error.message };
-    }
+    const seenOrderIds = new Set<string>();
+    const rawOrders = [...(byUserRes.data || []), ...(byEmailRes.data || [])]
+      .filter((ord: any) => {
+        if (!ord?.id || seenOrderIds.has(ord.id)) return false;
+        seenOrderIds.add(ord.id);
+        return true;
+      })
+      .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 100);
 
     const ordersList = rawOrders || [];
     const orderIds = ordersList.map((o: any) => o.id).filter(Boolean);
@@ -1014,9 +1027,11 @@ export async function cancelCustomerOrder(
     // If order was paid online, trigger automatic gateway refund WITHOUT double-restoring inventory
     if (order.payment_status === 'paid' && order.payment_method !== 'cod') {
       try {
-        const { executeGatewayRefund } = await import('@/lib/actions/payments');
-        const refundRes = await executeGatewayRefund(order.id, undefined, cleanReason, {
+        const { executeGatewayRefundInternal } = await import('@/lib/services/payment-lifecycle');
+        const refundRes = await executeGatewayRefundInternal(order.id, undefined, cleanReason, {
           restoreInventory: false,
+          speed: 'normal',
+          actorId: user.id,
           idempotencyKey: `cust_cancel_${order.id.replace(/-/g, '')}`,
         });
         if (!refundRes.success) {

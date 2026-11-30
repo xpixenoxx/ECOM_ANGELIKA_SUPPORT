@@ -1,11 +1,12 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { revalidatePath } from 'next/cache';
 import { sendEmailViaResend, isResendConfigured } from '@/lib/email/resend';
-import { checkRateLimit } from '@/lib/utils/rate-limit';
-import { stripHtmlTags } from '@/lib/validators/commerce';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
+import { SafeUrlOrPathSchema, stripHtmlTags } from '@/lib/validators/commerce';
 import {
   CircleSubscriber,
   CircleUpdate,
@@ -69,8 +70,10 @@ export async function sendCircleEmailBroadcast(params: {
     };
   }
 
-  const siteUrl = process.env['NEXT_PUBLIC_SITE_URL'] || 'http://localhost:3000';
-  const fullCtaUrl = cta_link?.startsWith('http') ? cta_link : `${siteUrl}${cta_link || '/shop'}`;
+  const siteUrl = process.env['NEXT_PUBLIC_SITE_URL'] || 'https://angelikafashions.com';
+  const safeCtaParsed = cta_link ? SafeUrlOrPathSchema.safeParse(cta_link.trim()) : null;
+  const safeCtaPath = safeCtaParsed?.success && safeCtaParsed.data ? safeCtaParsed.data : '/shop';
+  const fullCtaUrl = safeCtaPath.startsWith('http') ? safeCtaPath : `${siteUrl}${safeCtaPath}`;
 
   const htmlBody = `<!DOCTYPE html>
 <html lang="en">
@@ -104,7 +107,7 @@ export async function sendCircleEmailBroadcast(params: {
       ${
         cta_link
           ? `<div style="text-align: center; margin: 35px 0 25px 0;">
-        <a href="${fullCtaUrl}" style="display: inline-block; background: linear-gradient(135deg, #C9A84C 0%, #B39139 100%); color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none; padding: 14px 36px; border-radius: 12px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(201,168,76,0.35);">
+        <a href="${escapeHtml(fullCtaUrl)}" style="display: inline-block; background: linear-gradient(135deg, #C9A84C 0%, #B39139 100%); color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none; padding: 14px 36px; border-radius: 12px; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(201,168,76,0.35);">
           ${escapeHtml(cta_text || 'Explore Collection')} &rarr;
         </a>
       </div>`
@@ -196,7 +199,23 @@ export async function subscribeToAngelikaCircle(
       return { success: false, message: 'Please enter a valid email address.' };
     }
 
-    const rl = checkRateLimit(`circle_sub:${cleanEmail}`, 5, 15 * 60 * 1000);
+    let clientIp = 'unknown';
+    try {
+      clientIp = getClientIpFromHeaders(headers());
+    } catch {
+      clientIp = 'unknown';
+    }
+    if (clientIp !== 'unknown') {
+      const ipRl = await checkRateLimitAsync(`circle_sub_ip:${clientIp}`, 12, 15 * 60 * 1000);
+      if (!ipRl.allowed) {
+        return {
+          success: false,
+          message: 'Too many subscription attempts from this network. Please wait a few minutes.',
+        };
+      }
+    }
+
+    const rl = await checkRateLimitAsync(`circle_sub:${cleanEmail}`, 5, 15 * 60 * 1000);
     if (!rl.allowed) {
       return {
         success: false,
@@ -520,13 +539,23 @@ export async function publishCircleUpdate(data: {
     const recipientEmails = activeSubs.map((s) => s.email).filter(Boolean);
     const recipientsCount = recipientEmails.length || 1;
 
-    // 2. Transmit real email broadcast via Nodemailer
+    const rawCtaLink = data.cta_link?.trim() || null;
+    let validatedCtaLink: string | null = null;
+    if (rawCtaLink) {
+      const parsedUrl = SafeUrlOrPathSchema.safeParse(rawCtaLink);
+      if (!parsedUrl.success) {
+        return { success: false, error: 'CTA destination link must be a valid relative path or http(s) URL.' };
+      }
+      validatedCtaLink = parsedUrl.data || null;
+    }
+
+    // 2. Transmit real email broadcast via Resend
     const dispatchReport = await sendCircleEmailBroadcast({
       title,
       subject,
       content: bodyContent,
       cta_text: data.cta_text?.trim() || null,
-      cta_link: data.cta_link?.trim() || null,
+      cta_link: validatedCtaLink,
       recipients: recipientEmails,
     });
 
@@ -538,7 +567,7 @@ export async function publishCircleUpdate(data: {
       subject,
       content: bodyContent,
       cta_text: data.cta_text?.trim() || null,
-      cta_link: data.cta_link?.trim() || null,
+      cta_link: validatedCtaLink,
       banner_image: data.banner_image?.trim() || null,
       status: 'published',
       published_at: publishedAt,

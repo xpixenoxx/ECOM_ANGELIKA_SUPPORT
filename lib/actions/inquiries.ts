@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { hasValidSupabaseConfig } from '@/lib/env';
 import { isResendConfigured, sendEmailViaResend } from '@/lib/email/resend';
-import { checkRateLimit } from '@/lib/utils/rate-limit';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
 import {
   ContactInquirySchema,
   WholesaleInquirySchema,
@@ -19,12 +19,7 @@ const MAX_INQUIRIES_PER_WINDOW = 5;
 
 function getClientIp(): string {
   try {
-    const hdrs = headers();
-    const xff = hdrs.get('x-forwarded-for');
-    if (xff) {
-      return xff.split(',')[0]?.trim() || 'unknown';
-    }
-    return hdrs.get('x-real-ip')?.trim() || 'unknown';
+    return getClientIpFromHeaders(headers());
   } catch {
     return 'unknown';
   }
@@ -78,7 +73,7 @@ export async function submitContactInquiry(
   }
 
   const clientIp = getClientIp();
-  const rl = checkRateLimit(
+  const rl = await checkRateLimitAsync(
     `inquiry:contact:${clientIp}:${parsed.data.email.toLowerCase()}`,
     MAX_INQUIRIES_PER_WINDOW,
     RATE_WINDOW_MS
@@ -194,7 +189,7 @@ export async function submitWholesaleInquiry(
   }
 
   const clientIp = getClientIp();
-  const rl = checkRateLimit(
+  const rl = await checkRateLimitAsync(
     `inquiry:wholesale:${clientIp}:${parsed.data.email.toLowerCase()}`,
     MAX_INQUIRIES_PER_WINDOW,
     RATE_WINDOW_MS
@@ -316,7 +311,7 @@ export async function subscribeNewsletter(input: {
   }
 
   const clientIp = getClientIp();
-  const rl = checkRateLimit(
+  const rl = await checkRateLimitAsync(
     `newsletter:${clientIp}:${parsed.data.email}`,
     MAX_INQUIRIES_PER_WINDOW,
     RATE_WINDOW_MS

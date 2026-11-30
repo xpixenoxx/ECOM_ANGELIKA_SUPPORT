@@ -29,6 +29,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
+import { downloadCsv } from '@/lib/utils/csv-export';
 
 const ROLE_COLORS: Record<string, string> = {
   admin: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -292,25 +293,18 @@ export default function CustomersClient({ initialCustomers }: Props) {
   const exportToCSV = useCallback(() => {
     const headers = ['Full Name', 'Email', 'Phone', 'Role', 'Tier', 'Loyalty Points', 'Order Count', 'Total Spent (INR)', 'Joined Date'];
     const rows = filtered.map((c) => [
-      `"${(c.full_name || '').replace(/"/g, '""')}"`,
-      `"${c.email || ''}"`,
-      `"${c.phone || ''}"`,
+      c.full_name || '',
+      c.email || '',
+      c.phone || '',
       c.role,
       c.loyalty_tier || 'Bronze',
       c.loyalty_points ?? 0,
       c.order_count ?? 0,
       c.total_spent ?? 0,
-      `"${new Date(c.created_at).toISOString().slice(0, 10)}"`,
+      new Date(c.created_at).toISOString().slice(0, 10),
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.join('\n')].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `customers-export-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`customers-export-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     showToast('Customer roster downloaded', 'success');
   }, [filtered, showToast]);
 

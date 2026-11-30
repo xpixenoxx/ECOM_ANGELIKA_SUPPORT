@@ -3,6 +3,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { isReservedSystemBlockKey } from '@/lib/utils/content-block-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'id required' }, { status: 400 });
     }
 
-    // Get original block
     const { data: original, error: fetchError } = await supabase
       .from('content_blocks')
       .select('*')
@@ -31,8 +31,10 @@ export async function POST(request: NextRequest) {
     if (fetchError || !original) {
       return NextResponse.json({ error: 'Content block not found' }, { status: 404 });
     }
+    if (isReservedSystemBlockKey(original.key)) {
+      return NextResponse.json({ error: 'Forbidden: reserved internal system block' }, { status: 403 });
+    }
 
-    // Generate new key
     const baseKey = original.key;
     let newKey = `${baseKey}-copy`;
     let counter = 1;
@@ -49,7 +51,6 @@ export async function POST(request: NextRequest) {
       newKey = `${baseKey}-copy-${counter}`;
     }
 
-    // Create duplicate
     const { data: block, error } = await supabase
       .from('content_blocks')
       .insert({
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
         title: original.title ? `${original.title} (Copy)` : null,
         content: original.content,
         settings: original.settings,
-        is_active: false, // Duplicate starts as draft
+        is_active: false,
         published_at: null,
         created_by: userId,
         updated_by: userId,

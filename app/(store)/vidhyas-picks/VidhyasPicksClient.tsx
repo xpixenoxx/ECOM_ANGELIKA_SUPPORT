@@ -109,7 +109,7 @@ function ProductCardGrid({
   onToggleWishlist: (product: PickProduct) => void;
 }) {
   const href = `/product/${product.slug || product.id}`;
-  const whatsappUrl = `https://wa.me/917207256690?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/919704644780?text=${encodeURIComponent(
     `Hi Vidhya, I saw your curated pick "${product.name}" in ${product.color} (₹${product.price.toLocaleString('en-IN')}) and would love personal drape advice on sizing and fabric.`
   )}`;
 
@@ -246,7 +246,7 @@ function ProductCardList({
   onToggleWishlist: (product: PickProduct) => void;
 }) {
   const href = `/product/${product.slug || product.id}`;
-  const whatsappUrl = `https://wa.me/917207256690?text=${encodeURIComponent(
+  const whatsappUrl = `https://wa.me/919704644780?text=${encodeURIComponent(
     `Hi Vidhya, I saw your curated pick "${product.name}" in ${product.color} (₹${product.price.toLocaleString('en-IN')}) and would love styling advice on sizing and fabric.`
   )}`;
 
@@ -495,9 +495,9 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
     title: 'Need Draping, Blouse Cut, or Sizing Advice?',
     description:
       'Connect directly with Vidhya’s styling desk for drape guidance, custom blouse tailoring, and fabric matching.',
-    whatsappNumber: '+91 72072 56690',
+    whatsappNumber: '+91 97046 44780',
     whatsappUrl:
-      'https://wa.me/917207256690?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya%27s%20Picks.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya%27s%20Picks.',
     sizeGuideText: 'Open Size Finder',
     sizeGuideHref: '/size-finder',
   };
@@ -506,11 +506,11 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
   const resolvedWhatsappNumber =
     concierge.whatsappNumber && !concierge.whatsappNumber.includes('98765 43210')
       ? concierge.whatsappNumber
-      : '+91 72072 56690';
+      : '+91 97046 44780';
   const resolvedWhatsappUrl =
     concierge.whatsappUrl && !concierge.whatsappUrl.includes('919876543210')
       ? concierge.whatsappUrl
-      : 'https://wa.me/917207256690?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya%27s%20Picks.';
+      : 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya%27s%20Picks.';
 
   const renderTitle = () => {
     const fullTitle = header.title || "Vidhya's Personal Picks";

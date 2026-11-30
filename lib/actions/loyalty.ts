@@ -305,26 +305,30 @@ export async function addLoyaltyPoints(
       return { success: false, error: txError.message };
     }
 
-    // Update user's total points
+    // Update user's total points atomically with optimistic concurrency & non-negative clamp
     const { data: currentProfile } = await supabase
       .from('profiles')
       .select('loyalty_points')
       .eq('id', userId)
       .single();
 
-    const newPoints = (currentProfile?.loyalty_points || 0) + points;
+    const currentPoints = currentProfile?.loyalty_points || 0;
+    const newPoints = Math.max(0, currentPoints + points);
 
-    const { error: updateError } = await supabase
+    const { data: updatedProfile, error: updateError } = await supabase
       .from('profiles')
       .update({
         loyalty_points: newPoints,
         loyalty_tier: calculateTier(newPoints),
         updated_at: new Date().toISOString(),
       })
-      .eq('id', userId);
+      .eq('id', userId)
+      .eq('loyalty_points', currentPoints)
+      .select('id')
+      .maybeSingle();
 
-    if (updateError) {
-      return { success: false, error: updateError.message };
+    if (updateError || !updatedProfile) {
+      return { success: false, error: updateError?.message || 'Concurrent points update detected. Please retry.' };
     }
 
     await logAdminAction({
@@ -554,10 +558,10 @@ export async function redeemLoyaltyPoints(
       return { success: false, error: 'Invalid redemption rule' };
     }
 
-    // Check user has enough points
-    const { data: targetProfile } = await supabase
+    // Use supabaseAdmin with optimistic concurrency so direct customer RLS updates can never alter loyalty_points
+    const { data: targetProfile } = await supabaseAdmin
       .from('profiles')
-      .select('loyalty_points')
+      .select('loyalty_points, loyalty_tier')
       .eq('id', targetUserId)
       .single();
 
@@ -569,19 +573,33 @@ export async function redeemLoyaltyPoints(
 
     // Check tier eligibility
     if (rule.applicableTiers && rule.applicableTiers.length > 0) {
-      const { data: tierProfile } = await supabase
-        .from('profiles')
-        .select('loyalty_tier')
-        .eq('id', targetUserId)
-        .single();
-
-      if (!tierProfile || !rule.applicableTiers.includes(tierProfile.loyalty_tier || 'bronze')) {
+      if (!targetProfile || !rule.applicableTiers.includes(targetProfile.loyalty_tier || 'bronze')) {
         return { success: false, error: 'Your tier is not eligible for this reward' };
       }
     }
 
+    // Atomically deduct points using optimistic concurrency (.eq('loyalty_points', currentPoints))
+    const newPoints = Math.max(0, currentPoints - rule.pointsRequired);
+    const newTier = calculateTier(newPoints);
+
+    const { data: updatedProfile, error: updateError } = await supabaseAdmin
+      .from('profiles')
+      .update({
+        loyalty_points: newPoints,
+        loyalty_tier: newTier,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', targetUserId)
+      .eq('loyalty_points', currentPoints)
+      .select('id')
+      .maybeSingle();
+
+    if (updateError || !updatedProfile) {
+      return { success: false, error: updateError?.message || 'Points balance changed. Please try again.' };
+    }
+
     // Create redemption transaction
-    const { error: txError } = await supabase
+    const { error: txError } = await supabaseAdmin
       .from('loyalty_transactions')
       .insert({
         user_id: targetUserId,
@@ -593,24 +611,12 @@ export async function redeemLoyaltyPoints(
       });
 
     if (txError) {
+      // Compensating rollback if transaction insert failed
+      await supabaseAdmin
+        .from('profiles')
+        .update({ loyalty_points: currentPoints, loyalty_tier: targetProfile?.loyalty_tier || 'bronze' })
+        .eq('id', targetUserId);
       return { success: false, error: txError.message };
-    }
-
-    // Update user points
-    const newPoints = currentPoints - rule.pointsRequired;
-    const newTier = calculateTier(newPoints);
-
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({
-        loyalty_points: newPoints,
-        loyalty_tier: newTier,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', targetUserId);
-
-    if (updateError) {
-      return { success: false, error: updateError.message };
     }
 
     revalidatePath('/account/loyalty');

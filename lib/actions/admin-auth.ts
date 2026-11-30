@@ -1,9 +1,22 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { hasValidServiceRoleKey } from '@/lib/env';
 import { isAdminRole, type AdminRole } from '@/lib/supabase/rbac';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
+
+function getSafeRequestIp(): string {
+  try {
+    return getClientIpFromHeaders(headers());
+  } catch {
+    return 'unknown';
+  }
+}
+
+const ADMIN_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_ADMIN_LOGIN_ATTEMPTS = 8;
 
 export interface AdminLoginResult {
   success: boolean;
@@ -24,8 +37,35 @@ export async function adminLoginAction(
 ): Promise<AdminLoginResult> {
   try {
     const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@') || !password) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password) {
       return { success: false, error: 'Please enter a valid admin email and password.' };
+    }
+
+    const ip = getSafeRequestIp();
+    if (ip !== 'unknown') {
+      const ipRate = await checkRateLimitAsync(
+        `admin_login_ip:${ip}`,
+        MAX_ADMIN_LOGIN_ATTEMPTS * 2,
+        ADMIN_LOGIN_WINDOW_MS
+      );
+      if (!ipRate.allowed) {
+        return {
+          success: false,
+          error: `Too many admin sign-in attempts from this network. Please try again in ${Math.ceil(ipRate.retryAfterSeconds / 60)} minutes.`,
+        };
+      }
+    }
+
+    const rate = await checkRateLimitAsync(
+      `admin_login:${cleanEmail}`,
+      MAX_ADMIN_LOGIN_ATTEMPTS,
+      ADMIN_LOGIN_WINDOW_MS
+    );
+    if (!rate.allowed) {
+      return {
+        success: false,
+        error: `Too many admin sign-in attempts. Please try again in ${Math.ceil(rate.retryAfterSeconds / 60)} minutes.`,
+      };
     }
 
     const supabase = createClient();

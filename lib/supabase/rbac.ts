@@ -37,7 +37,7 @@ export function canAccessAdminPath(role: string | null | undefined, pathname: st
   }
 
   // role === 'designer'
-  if (cleanPath === '/admin' || cleanPath === '/admin/products') {
+  if (cleanPath === '/admin' || cleanPath === '/admin/actions' || cleanPath === '/admin/products') {
     return true;
   }
   return DESIGNER_ALLOWED_PREFIXES.some(

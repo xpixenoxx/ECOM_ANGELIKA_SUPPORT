@@ -381,7 +381,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     "enabled": true,
     "title": "VIDHYA'S CONCIERGE",
     "subtitle": "Bespoke Styling Chat",
-    "link": "https://wa.me/919999999999?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Lehengas%20at%20Angelika"
+    "link": "https://wa.me/919704644780?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Lehengas%20at%20Angelika"
   },
   "seo": {
     "metaTitle": "Designer Bridal & Festive Lehengas | Handcrafted Couture - Angelika Fashions",
@@ -588,7 +588,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     "enabled": true,
     "title": "VIDHYA'S CONCIERGE",
     "subtitle": "Bespoke Styling Chat",
-    "link": "https://wa.me/919999999999?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Salwars%20at%20Angelika"
+    "link": "https://wa.me/919704644780?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Salwars%20at%20Angelika"
   },
   "seo": {
     "metaTitle": "Salwar Suits & Sets | Handcrafted Designer Ethnic Wear - Angelika Fashions",
@@ -941,7 +941,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     "enabled": true,
     "title": "VIDHYA'S CONCIERGE",
     "subtitle": "Bespoke Styling Chat",
-    "link": "https://wa.me/919999999999?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Sarees%20at%20Angelika"
+    "link": "https://wa.me/919704644780?text=Hi%20Vidhya%2C%20I%20am%20exploring%20Sarees%20at%20Angelika"
   },
   "seo": {
     "metaTitle": "Designer Silk, Chanderi & Banarasi Sarees | Handcrafted Couture - Angelika Fashions",
@@ -1163,7 +1163,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       enabled: true,
       title: "VIDHYA'S CONCIERGE",
       subtitle: "Bespoke Styling Chat",
-      link: "https://wa.me/919876543210"
+      link: "https://wa.me/919704644780"
     },
     seo: {
       metaTitle: "Handcrafted Luxury Dupattas | Angelika Fashions by Vidhya",
@@ -2099,96 +2099,6 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       }
     ]
   },
-  'my-angelika-look': {
-    tag: '#MyAngelikaLook',
-    title: '#MyAngelikaLook',
-    subtitle: 'See how our community styles their Angelika favorites. Tag @angelikafashions for a chance to be featured.',
-    instagramUrl: 'https://instagram.com/angelikafashions',
-    instagramHandle: '@angelikafashions',
-    buttonText: 'Follow us on Instagram',
-    posts: [
-      {
-        id: 'ig-1',
-        image_url: '/images/insta-1.jpg',
-        handle: '@ananya_couture',
-        caption: 'Hand-block printed Chanderi kurtis stacked and ready for festive season.',
-        productName: 'Hand-Block Printed Kurti',
-        productLink: '/shop/kurtis',
-        likes: 1240,
-        isFeatured: true
-      },
-      {
-        id: 'ig-2',
-        image_url: '/images/insta-2.jpg',
-        handle: '@meera_styling',
-        caption: 'Twin regal ensembles: Emerald Chanderi Anarkali & Teal Sharara Set.',
-        productName: 'Emerald Velvet & Silk Sharara',
-        productLink: '/shop/salwars',
-        likes: 2180,
-        isFeatured: true
-      },
-      {
-        id: 'ig-3',
-        image_url: '/images/insta-3.jpg',
-        handle: '@divya_weddings',
-        caption: 'Royal Crimson Bridal Zardozi Lehenga in palace courtyard glow.',
-        productName: 'Royal Crimson Bridal Lehenga',
-        productLink: '/shop/lehengas',
-        likes: 3450,
-        isFeatured: true
-      },
-      {
-        id: 'ig-4',
-        image_url: '/images/insta-4.jpg',
-        handle: '@kavita_drapes',
-        caption: 'Timeless temple heritage in peacock blue Banarasi tissue saree.',
-        productName: 'Peacock Blue Banarasi Saree',
-        productLink: '/shop/sarees',
-        likes: 1890,
-        isFeatured: true
-      },
-      {
-        id: 'ig-5',
-        image_url: '/images/insta-5.jpg',
-        handle: '@shreya_accents',
-        caption: 'A kaleidoscope of hand-embroidered phulkari & gota patti dupattas.',
-        productName: 'Royal Gold Banarasi Dupatta',
-        productLink: '/shop/dupattas',
-        likes: 980,
-        isFeatured: false
-      },
-      {
-        id: 'ig-6',
-        image_url: '/images/insta-6.jpg',
-        handle: '@vidhya_atelier',
-        caption: 'From sketch to drape: handloom silk saree styled at the Angelika studio.',
-        productName: 'Heritage Kanjivaram Silk Saree',
-        productLink: '/shop/sarees',
-        likes: 2840,
-        isFeatured: true
-      },
-      {
-        id: 'ig-7',
-        image_url: '/images/insta-7.jpg',
-        handle: '@artisan_stories',
-        caption: 'Generations of mastery: master weaver on the pit loom weaving pure zari silk.',
-        productName: 'Handloom Zari Silk Edit',
-        productLink: '/shop',
-        likes: 4120,
-        isFeatured: true
-      },
-      {
-        id: 'ig-8',
-        image_url: '/images/insta-8.jpg',
-        handle: '@priya_lifestyle',
-        caption: 'Subtle textures and earthy palettes. Handcrafted luxury made for everyday grace.',
-        productName: 'Chanderi Cotton Kurti Set',
-        productLink: '/shop/kurtis',
-        likes: 1560,
-        isFeatured: false
-      }
-    ]
-  },
   'privacy-policy-page': {
     badge: 'Legal & Policy',
     title: 'Privacy Policy',
@@ -2313,8 +2223,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       showCard: true,
       title: 'Vidhya’s Direct Concierge Desk',
       email: 'concierge@angelikafashions.com',
-      phone: '+91 98765 43210',
-      phoneRaw: '919876543210',
+      phone: '+91 97046 44780',
+      phoneRaw: '919704644780',
       hours: 'Mon – Sat, 10:00 AM – 7:30 PM IST'
     },
     seo: {
@@ -2397,7 +2307,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       enabled: true,
       title: 'Need Bespoke Sizing or Styling?',
       subtitle: 'Connect with Vidhya on WhatsApp for custom measurements, fabric swatches, and heirloom bridal consultations.',
-      link: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20for%20the%20All%20Collections%20catalogue.'
+      link: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20for%20the%20All%20Collections%20catalogue.'
     },
     seo: {
       metaTitle: 'Shop All Collections | Handcrafted Ethnic Luxury | Angelika Fashions',
@@ -2435,7 +2345,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         "This isn't just a brand. It's a promise: authentic craftsmanship, honest pricing, and a personal relationship with every woman who chooses us. Welcome to the family."
       ],
       ctaText: 'Chat with Vidhya',
-      ctaLink: 'https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya'
+      ctaLink: 'https://wa.me/919704644780?text=Hi%20Vidhya'
     },
     values: {
       badge: 'OUR VALUES',
@@ -2507,7 +2417,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       secondaryCtaText: 'Find My Size',
       secondaryCtaLink: '/size-finder',
       whatsappText: 'Chat with Vidhya',
-      whatsappLink: 'https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya,%20I%20need%20styling%20help'
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20help'
     },
     seo: {
       metaTitle: 'Our Story | Angelika Fashions',
@@ -2579,7 +2489,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       title: "Speak with Vidhya's Concierge for Same-Day / Express Priority",
       description: 'If you need your ensemble delivered urgently for a wedding, pooja, or festive gathering, reach out directly and we will coordinate priority flight dispatch.',
       whatsappText: 'WhatsApp Priority Dispatch Desk',
-      whatsappLink: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20have%20an%20urgent%20event%20shipping%20query.',
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20have%20an%20urgent%20event%20shipping%20query.',
       trackOrderText: 'Track Your Live Order',
       trackOrderLink: '/track-order'
     },
@@ -2645,7 +2555,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       title: 'Our Concierge Team Handles the Whole Process For You',
       description: "You don't need to fill out complex forms. Just drop a message with your Order ID and preferred size.",
       whatsappText: 'Start Size Exchange on WhatsApp',
-      whatsappLink: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20like%20to%20request%20a%20size%20exchange%20for%20my%20order.',
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20request%20a%20size%20exchange%20for%20my%20order.',
       secondaryCtaText: 'Use Interactive Size Finder',
       secondaryCtaLink: '/size-finder'
     },
@@ -2746,7 +2656,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       badge: 'Complimentary Virtual Drape Call',
       description: 'Bridal or festive celebration coming up? Connect directly over a WhatsApp video call to see real drape movement and live fabric falls before confirming.',
       ctaText: 'Book 1-on-1 Consultation Call',
-      whatsappLink: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20love%20to%20book%20a%20virtual%20drape%20consultation.'
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20to%20book%20a%20virtual%20drape%20consultation.'
     },
     guide: {
       title: "Designer Vidhya's Guide to Taking Flawless Body Measurements",
@@ -2775,7 +2685,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       whatsappTitle: 'Want Our Master Drapers to Review Your Fit?',
       whatsappDescription: 'Send your measurements or a photo over WhatsApp. Designer Vidhya and our master tailors will confirm your exact size within 15 minutes.',
       whatsappButtonText: 'Verify Sizing on WhatsApp With Vidhya',
-      whatsappLink: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20can%20you%20review%20my%20measurements%20for%20an%20Angelika%20order?'
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20can%20you%20review%20my%20measurements%20for%20an%20Angelika%20order?'
     },
     seo: {
       metaTitle: 'Size Finder & Couture Fit Studio | Angelika Fashions',
@@ -2848,7 +2758,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       title: "Designer Vidhya's Personal Styling Desk",
       description: 'Share your measurements with Vidhya on WhatsApp for custom tailored fit guidance before your order is cut.',
       buttonText: 'Consult Vidhya on WhatsApp →',
-      whatsappLink: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20like%20sizing%20guidance%20for%20my%20order.'
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20sizing%20guidance%20for%20my%20order.'
     },
     seo: {
       metaTitle: 'Garment Size Guide & Measurement Charts | Angelika Fashions',
@@ -3082,7 +2992,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       title: 'Still Need Help?',
       description: "Couldn't find your answer? Our team is here for you. No bots, no tickets - just real people who care.",
       whatsappButtonText: 'WhatsApp Us',
-      whatsappLink: 'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20have%20a%20question',
+      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20have%20a%20question',
       emailButtonText: 'Email Us',
       emailLink: 'mailto:hello@angelikafashions.com',
       contactButtonText: 'Contact Form',
@@ -3095,109 +3005,109 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   'contact-page': {
     header: {
-      badge: 'GET IN TOUCH',
-      title: "We'd Love to Hear from You",
+      badge: 'ANGELIKA ATELIER · CLIENT CONCIERGE',
+      title: 'Private Styling & Atelier Concierge',
       description:
-        'Whether you need styling advice, have a question about an order, or just want to say hello - Vidhya, Meera, and the team are here for you. No bots, no ticket numbers, just real people.',
+        'Whether you are curating a bridal trousseau, seeking bespoke blouse measurements, or tracking an heirloom dispatch—designer Vidhya and our stylists assist you directly.',
     },
     contactOptions: [
       {
         id: 'studio',
         icon: 'studio',
-        title: 'Visit Our Studio',
-        description: 'By appointment only',
-        detail: 'Indiranagar, Bangalore\nMon-Sat: 11 AM - 7 PM',
-        cta: 'Book Appointment',
-        href: '/book-appointment',
+        title: 'Private Bridal & Couture Appointments',
+        description: 'By scheduled atelier or video session',
+        detail: '1-on-1 drape, fabric & measurement consultation\nMon – Sat · 10:30 AM – 7:30 PM IST',
+        cta: 'Request Private Consultation',
+        href: '#contact-form',
         isWhatsApp: false,
       },
       {
         id: 'email',
         icon: 'email',
-        title: 'Email Us',
-        description: 'Response within 24 hours',
-        detail: 'hello@angelikafashions.com\nstyling@angelikafashions.com',
-        cta: 'Write Email',
+        title: 'Atelier Client Desk',
+        description: 'Response within 2–4 business hours',
+        detail: 'hello@angelikafashions.com\nCustom sizing, order care & trunk show inquiries',
+        cta: 'Write to Concierge',
         href: 'mailto:hello@angelikafashions.com',
         isWhatsApp: false,
       },
       {
         id: 'whatsapp',
         icon: 'whatsapp',
-        title: 'Call / WhatsApp',
-        description: 'Mon-Sat: 10 AM - 8 PM',
-        detail: '+91 98765 43210\n+91 87654 32109',
+        title: 'WhatsApp Styling Desk',
+        description: 'Instant styling & order care',
+        detail: 'Concierge Line: +91 97046 44780\nMon – Sat · 10:30 AM – 7:30 PM IST',
         cta: 'Chat on WhatsApp',
-        href: 'https://wa.me/919876543210',
+        href: 'https://wa.me/919704644780?text=Namaste%20Angelika%20Concierge%2C%20I%20would%20like%20personal%20styling%20assistance.',
         isWhatsApp: true,
       },
     ],
     form: {
-      title: 'Send Us a Message',
-      description: 'We typically respond within 4 hours during business hours.',
+      title: 'Request Personal Assistance',
+      description: 'Dedicated responses from our styling desk within 2–4 business hours.',
       subjects: [
-        { value: 'styling', label: 'Styling Advice' },
-        { value: 'sizing', label: 'Size & Fit Guidance' },
-        { value: 'order', label: 'Order Inquiry' },
-        { value: 'return', label: 'Returns & Exchange' },
-        { value: 'wholesale', label: 'Wholesale / Bulk Orders' },
+        { value: 'styling', label: 'Bridal & Trousseau Consultation' },
+        { value: 'sizing', label: 'Bespoke Sizing & Fit Guidance' },
+        { value: 'order', label: 'Order Status & Dispatch Support' },
+        { value: 'return', label: 'Exchanges & Atelier Care' },
+        { value: 'wholesale', label: 'Wholesale & Trunk Shows' },
         { value: 'artisan', label: 'Artisan Collaboration' },
-        { value: 'media', label: 'Press & Media' },
-        { value: 'career', label: 'Careers' },
-        { value: 'other', label: 'Other' },
+        { value: 'media', label: 'Press & Editorial' },
+        { value: 'other', label: 'General Concierge' },
       ],
-      newsletterLabel: "Subscribe to Vidhya's monthly style notes & early access invites",
-      submitButtonText: 'Send Message',
-      successTitle: 'Message Sent!',
-      successDescription: "Thank you for reaching out. We'll get back to you within 24 hours.",
+      newsletterLabel: "Receive Vidhya's seasonal lookbooks & private trunk show invitations",
+      submitButtonText: 'Submit Concierge Request',
+      successTitle: 'Concierge Request Logged',
+      successDescription:
+        'Thank you for writing to Angelika Atelier. A senior stylist will respond personally within 2–4 business hours.',
     },
     quickAnswers: {
-      title: 'Quick Answers',
+      title: 'Atelier Quick Answers',
       faqs: [
         {
-          q: 'How can I get styling advice for an upcoming event?',
-          a: "You can book a free virtual styling session with Vidhya or Meera via WhatsApp. Share your event details, photos of the venue/outfit inspiration, and we'll curate 3-5 complete looks for you within 24 hours.",
+          q: 'How can I book a private styling or trousseau consultation?',
+          a: "Connect directly with our WhatsApp Styling Desk or submit a consultation request here. Share your occasion, venue, and preferred silhouettes, and we'll curate bespoke look recommendations within 24 hours.",
         },
         {
           q: 'Do you ship internationally?',
-          a: 'Yes, we ship to 25+ countries via DHL Express. International orders typically arrive in 5-7 business days. Duties and taxes are calculated at checkout. Free shipping on orders above $300 USD.',
+          a: 'Yes, we offer insured express worldwide shipping across 25+ countries, delivering typically within 5–7 business days alongside complimentary pan-India express dispatch on qualifying orders.',
         },
         {
-          q: 'What is your return policy?',
-          a: '15-day hassle-free returns for unworn items with original tags. Free pickup in India. For international returns, we provide a prepaid label and refund minus a $15 restocking fee. Custom/stitch-to-order items are non-returnable.',
+          q: 'What is your exchange and atelier care policy?',
+          a: 'Unworn, unwashed ready-to-wear ensembles with original tags qualify for seamless size exchanges or returns within the policy window. Custom-stitched couture pieces include complimentary atelier fit adjustments.',
         },
       ],
-      viewAllText: 'View All FAQs (6 questions)',
+      viewAllText: 'Explore Complete FAQ Guide',
       viewAllLink: '/faq',
     },
     socialProof: {
-      title: 'Why Customers Love Us',
+      title: 'Patron Experiences',
       reviews: [
         {
-          text: "Meera helped me find the perfect lehenga for my sister's wedding over WhatsApp. Felt like shopping with a friend.",
-          author: 'Priya K., Delhi',
+          text: "Vidhya's team helped me select and customize my sister's wedding saree ensemble over WhatsApp—every measurement and drape detail arrived spotless.",
+          author: 'Priya Kulkarni, Delhi',
         },
         {
-          text: 'The styling session was a game-changer. Vidhya curated 3 looks for my engagement - I wore one, gifted the others!',
-          author: 'Ananya S., Mumbai',
+          text: 'The private styling session made choosing three festive outfits effortless. Truly personal atelier care.',
+          author: 'Ananya Deshmukh, Mumbai',
         },
         {
-          text: 'Return process was seamless. Pickup arranged next day, refund in 48 hours. No questions asked.',
-          author: 'Rashmi T., Bangalore',
+          text: 'Prompt dispatch updates and seamless size exchange pickup arranged the very next day.',
+          author: 'Rashmi T., Bengaluru',
         },
       ],
     },
     newsletter: {
       title: "Join Vidhya's Inner Circle",
       description:
-        'Monthly style edits, early access to new collections, artisan stories, and exclusive offers. No spam, just love. 15,000+ women already subscribed.',
-      buttonText: 'Subscribe',
-      placeholder: 'Enter your email',
+        'Private previews of handloom saree editions, bridal trunk shows, and seasonal styling notes.',
+      buttonText: 'Join Circle',
+      placeholder: 'Enter your email address',
     },
     seo: {
-      metaTitle: 'Contact Us | Concierge & Styling Studio | Angelika Fashions',
+      metaTitle: 'Client Concierge & Private Styling | Angelika Fashions',
       metaDescription:
-        'Get in touch with Angelika Fashions - styling advice, order support, wholesale inquiries, or just say hello. Real people, real responses.',
+        'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and atelier appointments.',
     },
   },
   'wholesale-page': {
@@ -3239,13 +3149,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       successDescription:
         "Our wholesale director and designer Vidhya's team will review your boutique requirements and reach out with our seasonal lookbook and B2B line sheets within 24 hours.",
       whatsappDeskButtonText: 'Expedite Inquiry via WhatsApp B2B Desk →',
-      whatsappDeskLink: 'https://wa.me/919876543210',
+      whatsappDeskLink: 'https://wa.me/919704644780',
     },
     footerSupport: {
       prefixText: 'Prefer direct communication?',
       linkText: 'Connect directly with our B2B Director on WhatsApp →',
       whatsappLink:
-        'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20like%20to%20discuss%20a%20wholesale%20partnership.',
+        'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20discuss%20a%20wholesale%20partnership.',
     },
     seo: {
       metaTitle: 'Wholesale & B2B Inquiries | Boutique Partnerships | Angelika Fashions',
@@ -3310,7 +3220,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         'Need advice on which silhouette suits your body type or which color palette matches your bridal celebration? Designer Vidhya is available for complimentary styling consultations.',
       buttonText: 'Chat with Designer Vidhya on WhatsApp →',
       whatsappUrl:
-        'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20love%20a%20personal%20styling%20session%20with%20you.',
+        'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20a%20personal%20styling%20session%20with%20you.',
     },
     seo: {
       metaTitle: 'Meet Designer Vidhya | Angelika Fashions Atelier',
@@ -3340,9 +3250,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       title: 'Need Draping, Blouse Cut, or Sizing Advice?',
       description:
         'Connect directly with Vidhya’s styling desk for drape guidance, custom blouse tailoring, and fabric matching for your upcoming occasion.',
-      whatsappNumber: '+91 72072 56690',
+      whatsappNumber: '+91 97046 44780',
       whatsappUrl:
-        "https://wa.me/917207256690?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya's%20Picks.",
+        "https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya's%20Picks.",
       sizeGuideText: 'Open Size Finder',
       sizeGuideHref: '/size-finder',
     },
@@ -3714,8 +3624,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     primaryCtaLink: '/about',
     whatsappCtaText: 'Chat with Vidhya',
     readStoryLink: '/about',
-    chatWhatsappLink: 'https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya,%20I%20would%20like%20to%20know%20more',
-    whatsappLink: "https://wa.me/91XXXXXXXXXX?text=Hi%20Vidhya,%20I'd%20like%20to%20know%20more%20about%20your%20journey",
+    chatWhatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20know%20more',
+    whatsappLink: "https://wa.me/919704644780?text=Hi%20Vidhya,%20I'd%20like%20to%20know%20more%20about%20your%20journey",
   },
   'kurtis-page': {
     badge: 'Handcrafted Luxury Edit',
@@ -3879,10 +3789,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     atelierDescription:
       'Complimentary bespoke drape guidance, custom blouse measurements & festive trousseau curation directly with designer Vidhya.',
     atelierWhatsappCta: 'Connect with Vidhya on WhatsApp',
-    atelierWhatsappNumber: '+91 72072 56690',
+    atelierWhatsappNumber: '+91 97046 44780',
     atelierWhatsappMessage:
       'Hi Vidhya, I would love personal styling guidance and drape consultation for my order.',
-    atelierPhone: '+91 72072 56690',
+    atelierPhone: '+91 97046 44780',
     atelierEmail: 'hello@angelikafashions.com',
     atelierSchedule: 'Mon - Sat: 10:00 AM - 7:00 PM IST · Direct atelier response',
     socialTitle: 'Connect With Us',
@@ -3900,16 +3810,16 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         id: 'social-ig',
         platform: 'instagram',
         icon: 'instagram',
-        href: 'https://instagram.com/angelikafashions',
+        href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5',
         label: 'Instagram',
-        handle: '@angelikafashions',
+        handle: '@angelika_fashions',
         enabled: true,
       },
       {
         id: 'social-wa',
         platform: 'whatsapp',
         icon: 'whatsapp',
-        href: 'https://wa.me/917207256690',
+        href: 'https://wa.me/919704644780',
         label: 'WhatsApp Concierge',
         handle: 'Chat with Vidhya',
         enabled: true,
@@ -3942,7 +3852,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         links: [
           { label: 'Our Story', href: '/about' },
           { label: 'Meet Designer Vidhya', href: '/about/vidhya' },
-          { label: 'Angelika on Instagram', href: 'https://instagram.com/angelikafashions', external: true },
+          { label: 'Angelika on Instagram', href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5', external: true },
           { label: 'The Edit', href: '/vidhyas-picks' },
           { label: 'New Arrivals', href: '/new-arrivals' },
         ],

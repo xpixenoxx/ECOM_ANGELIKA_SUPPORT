@@ -142,15 +142,34 @@ export async function getCustomerById(id: string): Promise<{
     return { customer: null, orders: [], error: error?.message ?? 'Customer not found' };
   }
 
-  // Get orders by user_id or sanitized email
-  const safeEmail = sanitizePostgrestSearchTerm(profile.email || '');
-  const orClause = safeEmail ? `user_id.eq.${id},email.eq.${safeEmail}` : `user_id.eq.${id}`;
-  const { data: orders } = await supabase
-    .from('orders')
-    .select('id, order_number, status, payment_status, total_amount, created_at, currency')
-    .or(orClause)
-    .order('created_at', { ascending: false })
-    .limit(30);
+  // Get orders by user_id and normalized email using parameterized filters (never strip email dots via sanitizePostgrestSearchTerm)
+  const cleanEmail = (profile.email || '').trim().toLowerCase();
+  const [byUserRes, byEmailRes] = await Promise.all([
+    supabase
+      .from('orders')
+      .select('id, order_number, status, payment_status, total_amount, created_at, currency')
+      .eq('user_id', id)
+      .order('created_at', { ascending: false })
+      .limit(30),
+    cleanEmail
+      ? supabase
+          .from('orders')
+          .select('id, order_number, status, payment_status, total_amount, created_at, currency')
+          .ilike('email', cleanEmail)
+          .order('created_at', { ascending: false })
+          .limit(30)
+      : Promise.resolve({ data: [] as any[] }),
+  ]);
+
+  const seenOrderIds = new Set<string>();
+  const orders = [...(byUserRes.data || []), ...(byEmailRes.data || [])]
+    .filter((ord: any) => {
+      if (!ord?.id || seenOrderIds.has(ord.id)) return false;
+      seenOrderIds.add(ord.id);
+      return true;
+    })
+    .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 30);
 
   const rawTier = profile.loyalty_tier || 'Bronze';
   const normalizedTier =
@@ -300,7 +319,7 @@ export async function updateCustomerTier(id: string, tier: string): Promise<{
 export async function inviteAdminUser(input: {
   email: string;
   fullName: string;
-  role: 'admin' | 'staff' | 'ops' | 'content';
+  role: 'admin' | 'manager' | 'designer';
 }): Promise<{ success: boolean; error: string | null }> {
   const auth = await requireAdminRole(OWNER_ADMIN_ROLES);
   if (!auth.authorized) {
@@ -313,7 +332,7 @@ export async function inviteAdminUser(input: {
     return { success: false, error: 'Valid email address is required.' };
   }
 
-  const validTeamRoles = ['admin', 'staff', 'ops', 'content'];
+  const validTeamRoles = ['admin', 'manager', 'designer'];
   if (!validTeamRoles.includes(input.role)) {
     return { success: false, error: 'Invalid staff role specified.' };
   }

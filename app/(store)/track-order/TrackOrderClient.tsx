@@ -269,7 +269,7 @@ export function TrackOrderClient({
                   inputMode="text"
                   spellCheck={false}
                   enterKeyHint="search"
-                  placeholder="e.g. 9876543210 or you@example.com"
+                  placeholder="e.g. 9820144510 or you@example.com"
                   value={phoneOrEmail}
                   onChange={(e) => setPhoneOrEmail(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-lg border border-[#E5DFD5] text-sm text-[var(--color-ink)] placeholder-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)] transition-all bg-[#FCFAF7]"

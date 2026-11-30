@@ -87,8 +87,8 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   const rawWhatsapp =
     heroData?.conciergeWhatsApp?.replace(/[^0-9]/g, '') ||
     settings?.contact_whatsapp?.replace(/[^0-9]/g, '') ||
-    '917207256690';
-  const whatsappNumber = rawWhatsapp && rawWhatsapp !== '919876543210' ? rawWhatsapp : (rawWhatsapp || '917207256690');
+    '919704644780';
+  const whatsappNumber = rawWhatsapp && rawWhatsapp !== '919876543210' ? rawWhatsapp : (rawWhatsapp || '919704644780');
 
   return (
     <StoreChrome

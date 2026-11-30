@@ -1,8 +1,28 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { createClient, createPublicClient } from '@/lib/supabase/server';
-import { checkRateLimit } from '@/lib/utils/rate-limit';
-import { stripHtmlTags, UUID_REGEX } from '@/lib/validators/commerce';
+import { OPS_ADMIN_ROLES, requireAdminRole } from '@/lib/supabase/admin-auth';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
+import { SafeUrlOrPathSchema, stripHtmlTags, UUID_REGEX } from '@/lib/validators/commerce';
+
+function sanitizeReviewPhotos(photos: string[] | undefined): string[] | null {
+  if (!Array.isArray(photos) || photos.length === 0) return null;
+  const clean: string[] = [];
+  for (const p of photos.slice(0, 5)) {
+    const parsed = SafeUrlOrPathSchema.safeParse(p);
+    if (parsed.success && parsed.data) clean.push(parsed.data);
+  }
+  return clean.length > 0 ? clean : null;
+}
+
+function getSafeRequestIp(): string {
+  try {
+    return getClientIpFromHeaders(headers());
+  } catch {
+    return 'unknown';
+  }
+}
 
 async function getSupabaseClient() {
   return createClient();
@@ -71,7 +91,13 @@ export async function getProductReviews(
     sortBy = 'newest',
   } = options;
 
-  const supabase = includeUnpublished ? await getSupabaseClient() : getPublicSupabaseClient();
+  let allowUnpublished = false;
+  if (includeUnpublished) {
+    const adminAuth = await requireAdminRole(OPS_ADMIN_ROLES);
+    allowUnpublished = adminAuth.authorized;
+  }
+
+  const supabase = allowUnpublished ? await getSupabaseClient() : getPublicSupabaseClient();
 
   let query = supabase
     .from('reviews')
@@ -84,7 +110,7 @@ export async function getProductReviews(
     )
     .eq('product_id', productId);
 
-  if (!includeUnpublished) {
+  if (!allowUnpublished) {
     query = query.eq('is_published', true);
   }
 
@@ -180,7 +206,15 @@ export async function createReview(
       return { success: false, error: 'Invalid product identifier' };
     }
 
-    const rl = checkRateLimit(`review_create:${verifiedUserId}`, 5, 15 * 60 * 1000);
+    const ip = getSafeRequestIp();
+    if (ip !== 'unknown') {
+      const ipRl = await checkRateLimitAsync(`review_create_ip:${ip}`, 10, 15 * 60 * 1000);
+      if (!ipRl.allowed) {
+        return { success: false, error: 'Too many review submissions from this network.' };
+      }
+    }
+
+    const rl = await checkRateLimitAsync(`review_create:${verifiedUserId}`, 5, 15 * 60 * 1000);
     if (!rl.allowed) {
       return { success: false, error: 'Too many review submissions. Please wait a few minutes.' };
     }
@@ -262,7 +296,7 @@ export async function createReview(
         body_hi: cleanBodyHi,
         quality_rating: data.qualityRating || null,
         fit_rating: data.fitRating || null,
-        photos: data.photos || null,
+        photos: sanitizeReviewPhotos(data.photos),
         is_verified_purchase: isVerifiedPurchase,
         order_item_id: data.orderItemId || null,
         is_published: true, // Auto-publish for now, can add moderation later
@@ -314,8 +348,19 @@ export async function getUserReviews(
   options: { limit?: number; offset?: number } = {}
 ): Promise<{ reviews: Review[]; totalCount: number }> {
   const supabase = await getSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { reviews: [], totalCount: 0 };
+  }
+  if (user.id !== userId) {
+    const adminAuth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!adminAuth.authorized) {
+      return { reviews: [], totalCount: 0 };
+    }
+  }
 
-  const { limit = 10, offset = 0 } = options;
+  const limit = Math.min(50, Math.max(1, Number(options.limit) || 10));
+  const offset = Math.max(0, Number(options.offset) || 0);
 
   const { data: reviews, error, count } = await supabase
     .from('reviews')
@@ -373,7 +418,7 @@ export async function updateReview(
         body_hi: data.bodyHi !== undefined ? (data.bodyHi ? stripHtmlTags(data.bodyHi).slice(0, 2000) : null) : undefined,
         quality_rating: data.qualityRating,
         fit_rating: data.fitRating,
-        photos: data.photos,
+        photos: data.photos !== undefined ? sanitizeReviewPhotos(data.photos) : undefined,
         updated_at: new Date().toISOString(),
       })
       .eq('id', reviewId);

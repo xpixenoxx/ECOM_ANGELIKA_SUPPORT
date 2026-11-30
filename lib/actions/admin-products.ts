@@ -252,7 +252,7 @@ export async function createProduct(payload: {
     is_active?: boolean;
   }>;
 }) {
-  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(CONTENT_ADMIN_ROLES);
+  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(OPS_ADMIN_ROLES);
   if (!isAdmin) {
     return { success: false, error: authError || 'Unauthorized' };
   }
@@ -396,7 +396,7 @@ export async function updateProduct(
     }>;
   }
 ) {
-  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(CONTENT_ADMIN_ROLES);
+  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(OPS_ADMIN_ROLES);
   if (!isAdmin) return { success: false, error: authError || 'Unauthorized' };
 
   const { data: prevProd } = await supabase
@@ -596,7 +596,7 @@ export async function updateProduct(
 }
 
 export async function toggleProductActive(id: string, is_active: boolean) {
-  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(CONTENT_ADMIN_ROLES);
+  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(OPS_ADMIN_ROLES);
   if (!isAdmin) return { error: authError || 'Unauthorized' };
   const { data: updatedRow, error } = await supabase
     .from('products')
@@ -761,7 +761,7 @@ export async function bulkUpdateProducts(
 }
 
 export async function duplicateProduct(id: string) {
-  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(CONTENT_ADMIN_ROLES);
+  const { supabase, isAdmin, userId, error: authError } = await getAdminClient(OPS_ADMIN_ROLES);
   if (!isAdmin) return { success: false, error: authError || 'Unauthorized' };
   try {
     const { product } = await getProductById(id);

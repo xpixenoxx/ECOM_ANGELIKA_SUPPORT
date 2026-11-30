@@ -243,8 +243,16 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
       return { success: false, error: auth.error || 'Unauthorized' };
     }
     const code = (data.code || '').trim().toUpperCase();
-    if (!code) {
-      return { success: false, error: 'Coupon code is required' };
+    if (!code || !/^[A-Z0-9_-]{3,40}$/.test(code)) {
+      return { success: false, error: 'Valid coupon code (3-40 chars, A-Z/0-9/_/-) is required' };
+    }
+    const allowedTypes = new Set(['percentage', 'fixed', 'free_shipping']);
+    if (!allowedTypes.has(data.type)) {
+      return { success: false, error: 'Invalid coupon type' };
+    }
+    const numericVal = Number(data.value);
+    if (!Number.isFinite(numericVal) || numericVal < 0 || (data.type === 'percentage' && numericVal > 100)) {
+      return { success: false, error: 'Coupon value must be non-negative (and <= 100 for percentage discounts)' };
     }
 
     // Check if code already exists
@@ -265,12 +273,19 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
     const { data: created, error } = await supabaseAdmin
       .from('coupons')
       .insert({
-        ...data,
         code,
+        name: String(data.name || code).trim().slice(0, 120),
+        type: data.type,
+        value: numericVal,
+        min_order_amount: Math.max(0, Number(data.min_order_amount ?? 0)),
+        max_discount_amount: data.max_discount_amount != null ? Math.max(0, Number(data.max_discount_amount)) : null,
+        usage_limit: data.usage_limit != null ? Math.max(1, Math.floor(Number(data.usage_limit))) : null,
+        user_limit: data.user_limit != null ? Math.max(1, Math.floor(Number(data.user_limit))) : 1,
+        first_order_only: Boolean(data.first_order_only),
+        is_active: data.is_active !== false,
         usage_count: 0,
-        min_order_amount: data.min_order_amount ?? 0,
-        user_limit: data.user_limit ?? 1,
         valid_from: data.valid_from ?? new Date().toISOString(),
+        valid_until: data.valid_until ?? null,
       })
       .select()
       .single();
@@ -319,11 +334,21 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       }
     }
 
-    const { min_order_amount, user_limit, valid_from, ...restUpdates } = updates;
+    const { min_order_amount, user_limit, valid_from, id: _ignoredId, usage_count: _ignoredUsage, created_at: _ignoredCreated, ...restUpdates } = updates as any;
+    if (restUpdates.type && !['percentage', 'fixed', 'free_shipping'].includes(restUpdates.type)) {
+      return { success: false, error: 'Invalid coupon type' };
+    }
+    if (restUpdates.value !== undefined) {
+      const nv = Number(restUpdates.value);
+      if (!Number.isFinite(nv) || nv < 0 || (restUpdates.type === 'percentage' && nv > 100)) {
+        return { success: false, error: 'Invalid coupon value' };
+      }
+      restUpdates.value = nv;
+    }
     const sanitizedUpdates = {
       ...restUpdates,
-      ...(min_order_amount !== undefined ? { min_order_amount: min_order_amount ?? 0 } : {}),
-      ...(user_limit !== undefined ? { user_limit: user_limit ?? 1 } : {}),
+      ...(min_order_amount !== undefined ? { min_order_amount: Math.max(0, Number(min_order_amount ?? 0)) } : {}),
+      ...(user_limit !== undefined ? { user_limit: Math.max(1, Math.floor(Number(user_limit ?? 1))) } : {}),
       ...(valid_from !== undefined ? { valid_from: valid_from ?? new Date().toISOString() } : {}),
     };
 

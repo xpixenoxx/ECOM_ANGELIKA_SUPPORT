@@ -155,10 +155,10 @@ export const AllSizes: Story = {
 export const FormExample: Story = {
   render: () => (
     <form className="w-80 space-y-4">
-      <Input label="First Name" placeholder="John" required />
-      <Input label="Last Name" placeholder="Doe" required />
-      <Input label="Email" type="email" placeholder="john@example.com" required />
-      <Input label="Phone" type="tel" placeholder="+91 98765 43210" hint="For delivery updates" />
+      <Input label="First Name" placeholder="Ananya" required />
+      <Input label="Last Name" placeholder="Deshmukh" required />
+      <Input label="Email" type="email" placeholder="ananya.deshmukh@gmail.com" required />
+      <Input label="Phone" type="tel" placeholder="+91 98201 44510" hint="For delivery updates" />
       <Button type="submit" className="w-full">Submit</Button>
     </form>
   ),

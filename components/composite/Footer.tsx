@@ -45,7 +45,7 @@ export const BOUTIQUE_DEFAULT_COLUMNS: FooterColumnItem[] = [
     links: [
       { label: 'Our Story', href: '/about' },
       { label: 'Meet Designer Vidhya', href: '/about/vidhya' },
-      { label: 'Angelika on Instagram', href: 'https://instagram.com/angelikafashions', external: true },
+      { label: 'Angelika on Instagram', href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5', external: true },
       { label: 'The Edit', href: '/vidhyas-picks' },
       { label: 'New Arrivals', href: '/new-arrivals' },
     ],
@@ -85,16 +85,16 @@ const DEFAULT_SOCIAL_LINKS: FooterSocialItem[] = [
     id: 'social-ig',
     platform: 'instagram',
     icon: 'instagram',
-    href: 'https://instagram.com/angelikafashions',
+    href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5',
     label: 'Instagram',
-    handle: '@angelikafashions',
+    handle: '@angelika_fashions',
     enabled: true,
   },
   {
     id: 'social-wa',
     platform: 'whatsapp',
     icon: 'whatsapp',
-    href: 'https://wa.me/917207256690',
+    href: 'https://wa.me/919704644780',
     label: 'WhatsApp Concierge',
     handle: 'Chat with Vidhya',
     enabled: true,
@@ -192,7 +192,7 @@ export function Footer({
   const fallbackWaHref =
     cleanLiveWa && cleanLiveWa !== '919876543210'
       ? `https://wa.me/${cleanLiveWa}`
-      : 'https://wa.me/917207256690';
+      : 'https://wa.me/919704644780';
 
   const socialOverrideByPlatform: Record<string, string | undefined> = {
     instagram: socialInstagram,

@@ -2,26 +2,20 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { CONTENT_ADMIN_ROLES, getAdminClient, logAdminAction } from '@/lib/supabase/admin-auth';
+import { isReservedSystemBlockKey } from '@/lib/utils/content-block-guard';
 import { revalidatePath } from 'next/cache';
 import {
-  ContentBlock,
   ContentBlockInput,
   ContentBlockListResult,
   ContentBlockSingleResult,
   ContentBlockMutationResult,
   ContentBlockType,
-  CONTENT_BLOCK_TYPES,
   CONTENT_BLOCK_DEFAULT_CONTENT,
   CONTENT_BLOCK_DEFAULT_SETTINGS,
 } from './content-blocks-types';
 
-
-// ============================================
-// SERVER ACTIONS
-// ============================================
-
 /**
- * Get all content blocks for admin (including drafts)
+ * Get all content blocks for admin (including drafts), excluding reserved internal records
  */
 export async function getContentBlocksAdmin(): Promise<ContentBlockListResult> {
   try {
@@ -36,7 +30,11 @@ export async function getContentBlocksAdmin(): Promise<ContentBlockListResult> {
       .select('*')
       .not('key', 'like', 'otp_%')
       .not('key', 'like', 'inquiry_%')
+      .not('key', 'like', 'circle_sub_%')
+      .not('key', 'like', 'newsletter_sub_%')
+      .not('key', 'like', 'circle_update_%')
       .not('key', 'like', 'product_return_policy_%')
+      .neq('key', 'whatsapp_flows_config')
       .order('sort_order', { ascending: true, nullsFirst: true })
       .order('created_at', { ascending: false });
 
@@ -45,7 +43,8 @@ export async function getContentBlocksAdmin(): Promise<ContentBlockListResult> {
       return { success: false, error: error.message };
     }
 
-    return { success: true, blocks: blocks || [] };
+    const visibleBlocks = (blocks || []).filter((b: any) => !isReservedSystemBlockKey(b.key));
+    return { success: true, blocks: visibleBlocks };
   } catch (error: any) {
     console.error('Get content blocks error:', error);
     return { success: false, error: error?.message || 'Failed to fetch content blocks' };
@@ -53,7 +52,7 @@ export async function getContentBlocksAdmin(): Promise<ContentBlockListResult> {
 }
 
 /**
- * Get published content blocks for frontend rendering
+ * Get published content blocks for frontend rendering (never exposes reserved internal blocks)
  */
 export async function getPublishedContentBlocks(): Promise<ContentBlockListResult> {
   try {
@@ -65,6 +64,13 @@ export async function getPublishedContentBlocks(): Promise<ContentBlockListResul
       .eq('is_active', true)
       .not('published_at', 'is', null)
       .lte('published_at', new Date().toISOString())
+      .not('key', 'like', 'otp_%')
+      .not('key', 'like', 'inquiry_%')
+      .not('key', 'like', 'circle_sub_%')
+      .not('key', 'like', 'newsletter_sub_%')
+      .not('key', 'like', 'circle_update_%')
+      .not('key', 'like', 'product_return_policy_%')
+      .neq('key', 'whatsapp_flows_config')
       .order('sort_order', { ascending: true, nullsFirst: true })
       .order('created_at', { ascending: false });
 
@@ -73,7 +79,8 @@ export async function getPublishedContentBlocks(): Promise<ContentBlockListResul
       return { success: false, error: error.message };
     }
 
-    return { success: true, blocks: blocks || [] };
+    const safeBlocks = (blocks || []).filter((b: any) => !isReservedSystemBlockKey(b.key));
+    return { success: true, blocks: safeBlocks };
   } catch (error: any) {
     console.error('Get published content blocks error:', error);
     return { success: false, error: error?.message || 'Failed to fetch content blocks' };
@@ -81,7 +88,7 @@ export async function getPublishedContentBlocks(): Promise<ContentBlockListResul
 }
 
 /**
- * Get a single content block by ID
+ * Get a single content block by ID (blocks reserved system keys)
  */
 export async function getContentBlock(id: string): Promise<ContentBlockSingleResult> {
   try {
@@ -100,6 +107,9 @@ export async function getContentBlock(id: string): Promise<ContentBlockSingleRes
     if (error) {
       return { success: false, error: error.message };
     }
+    if (isReservedSystemBlockKey(block?.key)) {
+      return { success: false, error: 'Forbidden: reserved internal system block' };
+    }
 
     return { success: true, block };
   } catch (error: any) {
@@ -113,13 +123,15 @@ export async function getContentBlock(id: string): Promise<ContentBlockSingleRes
  */
 export async function createContentBlock(input: ContentBlockInput): Promise<ContentBlockMutationResult> {
   try {
-    const { supabase, isAdmin, userId } = await getAdminClient();
+    const { supabase, isAdmin, userId } = await getAdminClient(CONTENT_ADMIN_ROLES);
 
     if (!isAdmin) {
       return { success: false, error: 'Unauthorized' };
     }
+    if (isReservedSystemBlockKey(input.key)) {
+      return { success: false, error: 'Forbidden: cannot use a reserved system key prefix' };
+    }
 
-    // Check if key already exists
     const { data: existing } = await supabase
       .from('content_blocks')
       .select('id')
@@ -170,13 +182,22 @@ export async function createContentBlock(input: ContentBlockInput): Promise<Cont
  */
 export async function updateContentBlock(id: string, input: Partial<ContentBlockInput>): Promise<ContentBlockMutationResult> {
   try {
-    const { supabase, isAdmin, userId } = await getAdminClient();
+    const { supabase, isAdmin, userId } = await getAdminClient(CONTENT_ADMIN_ROLES);
 
     if (!isAdmin) {
       return { success: false, error: 'Unauthorized' };
     }
 
-    // If key is being changed, check for conflicts
+    const { data: currentRow } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!currentRow || isReservedSystemBlockKey(currentRow.key) || (input.key && isReservedSystemBlockKey(input.key))) {
+      return { success: false, error: 'Forbidden: reserved internal system block cannot be modified' };
+    }
+
     if (input.key) {
       const { data: existing } = await supabase
         .from('content_blocks')
@@ -212,17 +233,10 @@ export async function updateContentBlock(id: string, input: Partial<ContentBlock
 
     await logAdminAction({
       actorId: userId,
-      action: 'create_content_block',
-      entityType: 'content_block',
-      entityId: block.id,
-      afterState: { key: block.key, type: block.type },
-    });
-
-    await logAdminAction({
-      actorId: userId,
       action: 'update_content_block',
       entityType: 'content_block',
       entityId: id,
+      afterState: { key: block.key, type: block.type },
     });
 
     revalidatePath('/admin/content/blocks');
@@ -244,6 +258,16 @@ export async function deleteContentBlock(id: string): Promise<{ success: boolean
 
     if (!isAdmin) {
       return { success: false, error: 'Unauthorized' };
+    }
+
+    const { data: existingBlock } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existingBlock || isReservedSystemBlockKey(existingBlock.key)) {
+      return { success: false, error: 'Forbidden: reserved internal system block cannot be deleted' };
     }
 
     const { error } = await supabase
@@ -282,6 +306,15 @@ export async function reorderContentBlocks(blockIds: string[]): Promise<{ succes
 
     if (!isAdmin) {
       return { success: false, error: 'Unauthorized' };
+    }
+
+    const { data: targetBlocks } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .in('id', blockIds);
+
+    if ((targetBlocks || []).some((b: any) => isReservedSystemBlockKey(b.key))) {
+      return { success: false, error: 'Forbidden: reserved internal system blocks cannot be reordered' };
     }
 
     const updates = blockIds.map((id, index) => {
@@ -328,6 +361,16 @@ export async function toggleContentBlockStatus(id: string, isActive: boolean, pu
       return { success: false, error: 'Unauthorized' };
     }
 
+    const { data: existingBlock } = await supabase
+      .from('content_blocks')
+      .select('id, key')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!existingBlock || isReservedSystemBlockKey(existingBlock.key)) {
+      return { success: false, error: 'Forbidden: reserved internal system block cannot be published or toggled' };
+    }
+
     const updateData: any = {
       is_active: isActive,
       updated_at: new Date().toISOString(),
@@ -356,18 +399,10 @@ export async function toggleContentBlockStatus(id: string, isActive: boolean, pu
 
     await logAdminAction({
       actorId: userId,
-      action: 'create_content_block',
-      entityType: 'content_block',
-      entityId: block.id,
-      afterState: { key: block.key, type: block.type },
-    });
-
-    await logAdminAction({
-      actorId: userId,
       action: 'toggle_content_block',
       entityType: 'content_block',
       entityId: id,
-      afterState: { isActive, publish },
+      afterState: { key: block.key, isActive, publish },
     });
 
     revalidatePath('/admin/content/blocks');
@@ -391,7 +426,6 @@ export async function duplicateContentBlock(id: string): Promise<ContentBlockMut
       return { success: false, error: 'Unauthorized' };
     }
 
-    // Get original block
     const { data: original, error: fetchError } = await supabase
       .from('content_blocks')
       .select('*')
@@ -401,8 +435,10 @@ export async function duplicateContentBlock(id: string): Promise<ContentBlockMut
     if (fetchError || !original) {
       return { success: false, error: 'Content block not found' };
     }
+    if (isReservedSystemBlockKey(original.key)) {
+      return { success: false, error: 'Forbidden: reserved internal system block cannot be duplicated' };
+    }
 
-    // Generate new key
     const baseKey = original.key;
     let newKey = `${baseKey}-copy`;
     let counter = 1;
@@ -419,7 +455,6 @@ export async function duplicateContentBlock(id: string): Promise<ContentBlockMut
       newKey = `${baseKey}-copy-${counter}`;
     }
 
-    // Create duplicate
     const { data: block, error } = await supabase
       .from('content_blocks')
       .insert({
@@ -428,7 +463,7 @@ export async function duplicateContentBlock(id: string): Promise<ContentBlockMut
         title: original.title ? `${original.title} (Copy)` : null,
         content: original.content,
         settings: original.settings,
-        is_active: false, // Duplicate starts as draft
+        is_active: false,
         published_at: null,
         created_by: userId,
         updated_by: userId,

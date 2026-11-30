@@ -67,109 +67,109 @@ function AdminFormField({
 
 const DEFAULT_CONTACT_DATA: ContactPageContent = {
   header: {
-    badge: 'GET IN TOUCH',
-    title: "We'd Love to Hear from You",
+    badge: 'ANGELIKA ATELIER · CLIENT CONCIERGE',
+    title: 'Private Styling & Atelier Concierge',
     description:
-      'Whether you need styling advice, have a question about an order, or just want to say hello - Vidhya, Meera, and the team are here for you. No bots, no ticket numbers, just real people.',
+      'Whether you are curating a bridal trousseau, seeking bespoke blouse measurements, or tracking an heirloom dispatch—designer Vidhya and our stylists assist you directly.',
   },
   contactOptions: [
     {
       id: 'studio',
       icon: 'studio',
-      title: 'Visit Our Studio',
-      description: 'By appointment only',
-      detail: 'Indiranagar, Bangalore\nMon-Sat: 11 AM - 7 PM',
-      cta: 'Book Appointment',
-      href: '/book-appointment',
+      title: 'Private Bridal & Couture Appointments',
+      description: 'By scheduled atelier or video session',
+      detail: '1-on-1 drape, fabric & measurement consultation\nMon – Sat · 10:30 AM – 7:30 PM IST',
+      cta: 'Request Private Consultation',
+      href: '#contact-form',
       isWhatsApp: false,
     },
     {
       id: 'email',
       icon: 'email',
-      title: 'Email Us',
-      description: 'Response within 24 hours',
-      detail: 'hello@angelikafashions.com\nstyling@angelikafashions.com',
-      cta: 'Write Email',
+      title: 'Atelier Client Desk',
+      description: 'Response within 2–4 business hours',
+      detail: 'hello@angelikafashions.com\nCustom sizing, order care & trunk show inquiries',
+      cta: 'Write to Concierge',
       href: 'mailto:hello@angelikafashions.com',
       isWhatsApp: false,
     },
     {
       id: 'whatsapp',
       icon: 'whatsapp',
-      title: 'Call / WhatsApp',
-      description: 'Mon-Sat: 10 AM - 8 PM',
-      detail: '+91 98765 43210\n+91 87654 32109',
+      title: 'WhatsApp Styling Desk',
+      description: 'Instant styling & order care',
+      detail: 'Concierge Line: +91 97046 44780\nMon – Sat · 10:30 AM – 7:30 PM IST',
       cta: 'Chat on WhatsApp',
-      href: 'https://wa.me/919876543210',
+      href: 'https://wa.me/919704644780?text=Namaste%20Angelika%20Concierge%2C%20I%20would%20like%20personal%20styling%20assistance.',
       isWhatsApp: true,
     },
   ],
   form: {
-    title: 'Send Us a Message',
-    description: 'We typically respond within 4 hours during business hours.',
+    title: 'Request Personal Assistance',
+    description: 'Dedicated responses from our styling desk within 2–4 business hours.',
     subjects: [
-      { value: 'styling', label: 'Styling Advice' },
-      { value: 'sizing', label: 'Size & Fit Guidance' },
-      { value: 'order', label: 'Order Inquiry' },
-      { value: 'return', label: 'Returns & Exchange' },
-      { value: 'wholesale', label: 'Wholesale / Bulk Orders' },
+      { value: 'styling', label: 'Bridal & Trousseau Consultation' },
+      { value: 'sizing', label: 'Bespoke Sizing & Fit Guidance' },
+      { value: 'order', label: 'Order Status & Dispatch Support' },
+      { value: 'return', label: 'Exchanges & Atelier Care' },
+      { value: 'wholesale', label: 'Wholesale & Trunk Shows' },
       { value: 'artisan', label: 'Artisan Collaboration' },
-      { value: 'media', label: 'Press & Media' },
-      { value: 'career', label: 'Careers' },
-      { value: 'other', label: 'Other' },
+      { value: 'media', label: 'Press & Editorial' },
+      { value: 'other', label: 'General Concierge' },
     ],
-    newsletterLabel: "Subscribe to Vidhya's monthly style notes & early access invites",
-    submitButtonText: 'Send Message',
-    successTitle: 'Message Sent!',
-    successDescription: "Thank you for reaching out. We'll get back to you within 24 hours.",
+    newsletterLabel: "Receive Vidhya's seasonal lookbooks & private trunk show invitations",
+    submitButtonText: 'Submit Concierge Request',
+    successTitle: 'Concierge Request Logged',
+    successDescription:
+      'Thank you for writing to Angelika Atelier. A senior stylist will respond personally within 2–4 business hours.',
   },
   quickAnswers: {
-    title: 'Quick Answers',
+    title: 'Atelier Quick Answers',
     faqs: [
       {
-        q: 'How can I get styling advice for an upcoming event?',
-        a: "You can book a free virtual styling session with Vidhya or Meera via WhatsApp. Share your event details, photos of the venue/outfit inspiration, and we'll curate 3-5 complete looks for you within 24 hours.",
+        q: 'How can I book a private styling or trousseau consultation?',
+        a: "Connect directly with our WhatsApp Styling Desk or submit a consultation request here. Share your occasion, venue, and preferred silhouettes, and we'll curate bespoke look recommendations within 24 hours.",
       },
       {
         q: 'Do you ship internationally?',
-        a: 'Yes, we ship to 25+ countries via DHL Express. International orders typically arrive in 5-7 business days. Duties and taxes are calculated at checkout. Free shipping on orders above $300 USD.',
+        a: 'Yes, we offer insured express worldwide shipping across 25+ countries, delivering typically within 5–7 business days alongside complimentary pan-India express dispatch on qualifying orders.',
       },
       {
-        q: 'What is your return policy?',
-        a: '15-day hassle-free returns for unworn items with original tags. Free pickup in India. For international returns, we provide a prepaid label and refund minus a $15 restocking fee. Custom/stitch-to-order items are non-returnable.',
+        q: 'What is your exchange and atelier care policy?',
+        a: 'Unworn, unwashed ready-to-wear ensembles with original tags qualify for seamless size exchanges or returns within the policy window. Custom-stitched couture pieces include complimentary atelier fit adjustments.',
       },
     ],
-    viewAllText: 'View All FAQs (6 questions)',
+    viewAllText: 'Explore Complete FAQ Guide',
     viewAllLink: '/faq',
   },
   socialProof: {
-    title: 'Why Customers Love Us',
+    title: 'Patron Experiences',
     reviews: [
       {
-        text: "Meera helped me find the perfect lehenga for my sister's wedding over WhatsApp. Felt like shopping with a friend.",
-        author: 'Priya K., Delhi',
+        text: "Vidhya's team helped me select and customize my sister's wedding saree ensemble over WhatsApp—every measurement and drape detail arrived spotless.",
+        author: 'Priya Kulkarni, Delhi',
       },
       {
-        text: 'The styling session was a game-changer. Vidhya curated 3 looks for my engagement - I wore one, gifted the others!',
-        author: 'Ananya S., Mumbai',
+        text: 'The private styling session made choosing three festive outfits effortless. Truly personal atelier care.',
+        author: 'Ananya Deshmukh, Mumbai',
       },
       {
-        text: 'Return process was seamless. Pickup arranged next day, refund in 48 hours. No questions asked.',
-        author: 'Rashmi T., Bangalore',
+        text: 'Prompt dispatch updates and seamless size exchange pickup arranged the very next day.',
+        author: 'Rashmi T., Bengaluru',
       },
     ],
   },
   newsletter: {
     title: "Join Vidhya's Inner Circle",
     description:
-      'Monthly style edits, early access to new collections, artisan stories, and exclusive offers. No spam, just love. 15,000+ women already subscribed.',
-    buttonText: 'Subscribe',
-    placeholder: 'Enter your email',
+      'Private previews of handloom saree editions, bridal trunk shows, and seasonal styling notes.',
+    buttonText: 'Join Circle',
+    placeholder: 'Enter your email address',
   },
   seo: {
-    metaTitle: 'Contact Us | Concierge & Styling Studio | Angelika Fashions',
+    metaTitle: 'Client Concierge & Private Styling | Angelika Fashions',
     metaDescription:
-      'Get in touch with Angelika Fashions - styling advice, order support, wholesale inquiries, or just say hello. Real people, real responses.',
+      'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and atelier appointments.',
   },
 };
 
@@ -313,11 +313,11 @@ export function ContactPageEditor({
     const newOption: ContactOptionItem = {
       id: `opt-${Date.now()}`,
       icon: 'phone',
-      title: 'New Contact Channel',
-      description: 'Available Mon-Fri',
-      detail: '+91 00000 00000\nsupport@angelikafashions.com',
-      cta: 'Contact Us',
-      href: 'tel:+910000000000',
+      title: 'Atelier Concierge Channel',
+      description: 'Mon – Sat · 10:30 AM – 7:30 PM IST',
+      detail: 'Concierge Line: +91 97046 44780\nhello@angelikafashions.com',
+      cta: 'Call Concierge',
+      href: 'tel:+919704644780',
       isWhatsApp: false,
     };
     setFormData((p) => ({ ...p, contactOptions: [...p.contactOptions, newOption] }));
@@ -629,7 +629,7 @@ export function ContactPageEditor({
                       label="Button Link URL"
                       value={opt.href}
                       onChange={(val) => handleUpdateOption(idx, { href: val })}
-                      placeholder="/book-appointment"
+                      placeholder="#contact-form"
                     />
                   </div>
 

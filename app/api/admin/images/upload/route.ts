@@ -3,6 +3,7 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 import { validateImageBuffer } from '@/lib/utils/file-validation';
+import { UUID_REGEX } from '@/lib/validators/commerce';
 import { processProductImage, validateImageFile, MAX_FILE_SIZE } from '@/lib/image-processing';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
     }
 
-    if (!productId) {
-      return NextResponse.json({ error: 'Product ID required' }, { status: 400 });
+    if (!productId || !UUID_REGEX.test(productId.trim())) {
+      return NextResponse.json({ error: 'Valid product ID UUID required' }, { status: 400 });
+    }
+    if (variantId && !UUID_REGEX.test(variantId.trim())) {
+      return NextResponse.json({ error: 'Invalid variant ID UUID' }, { status: 400 });
     }
 
     const validation = validateImageFile(file);

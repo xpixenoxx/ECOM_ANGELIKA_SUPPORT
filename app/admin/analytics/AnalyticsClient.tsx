@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
+import { downloadCsv } from '@/lib/utils/csv-export';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import {
   getAnalyticsData,
@@ -246,20 +247,11 @@ function exportAnalyticsCsv(data: AnalyticsData) {
     ...data.customers.geography.map((g) => [g.city, String(g.customers), g.revenue]),
   ];
 
-  const csvContent =
-    'data:text/csv;charset=utf-8,' +
-    rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-
-  const encodedUri = encodeURI(csvContent);
-  const link = document.createElement('a');
-  link.setAttribute('href', encodedUri);
-  link.setAttribute(
-    'download',
-    `angelika_analytics_${data.timeRange}_${new Date().toISOString().split('T')[0]}.csv`
+  downloadCsv(
+    `angelika_analytics_${data.timeRange}_${new Date().toISOString().split('T')[0]}.csv`,
+    rows[0]!,
+    rows.slice(1)
   );
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
   toast.success('Analytics CSV report downloaded successfully!');
 }
 

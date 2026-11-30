@@ -14,6 +14,14 @@ export async function GET() {
       ok: true,
       service: 'angelika-fashions',
       timestamp: new Date().toISOString(),
+      cloudflare: {
+        edgeRuntime: flags.cloudflareEdgeRuntime,
+        rateLimitKvBound: flags.cloudflareRateLimitKvBound,
+      },
+      database: {
+        supabaseReady: flags.supabaseConfigured,
+        serviceRoleReady: flags.serviceRoleConfigured,
+      },
       payments: {
         razorpayReady: flags.razorpayConfigured,
         razorpayMode: rzp.mode,

@@ -7,27 +7,36 @@
  * - Multi-channel OTP delivery:
  *     1. Mobile SMS / WhatsApp OTP (when TWOFACTOR_API_KEY, FAST2SMS_API_KEY, MSG91_AUTH_KEY,
  *        or WHATSAPP_ACCESS_TOKEN + WHATSAPP_OTP_TEMPLATE_NAME is configured)
- *     2. Email OTP via Resend (RESEND_API_KEY — 3,000/month free tier, instant delivery)
- * - Upon OTP verification:
- *     - New user: auto-creates a verified Supabase account (no password setup screen needed)
- *       and links any past unlinked guest orders under that email.
- *     - Existing user: signs into their existing account automatically (never duplicates accounts)
- *       and updates missing phone/name cleanly.
- *     - Mints a persistent 400-day Supabase session cookie right in Chrome via official
- *       `auth.admin.generateLink({ type: 'magiclink' })` + `auth.verifyOtp({ token_hash })`.
+ *     2. Email OTP via Resend (RESEND_API_KEY)
+ * - Security Guarantees:
+ *     - Mobile SMS OTP NEVER mints an email-account session (`magiclink`) unless the stored profile
+ *       phone already matches the verified phone number (prevents zero-click email takeover).
+ *     - Existing Admin/Manager/Designer roles are NEVER overwritten to `'customer'`.
+ *     - Issues a short-lived HMAC `checkoutVerificationToken` bound to `(email, phone)` for COD checkout.
  */
 
+import { headers } from 'next/headers';
 import { hmacSha256Hex, randomInt, timingSafeEqualStrings } from '@/lib/utils/edge-crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { isResendConfigured, sendEmailViaResend } from '@/lib/email/resend';
-import { getOptionalEnv } from '@/lib/env';
-import { checkRateLimitAsync } from '@/lib/utils/rate-limit';
+import { getOptionalEnv, isCloudServerlessEnv } from '@/lib/env';
+import { isAdminRole } from '@/lib/supabase/rbac';
+import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
+import { createCheckoutVerificationToken } from '@/lib/utils/order-access-token';
 import { escapeHtml, INDIAN_PHONE_REGEX, normalizeIndianPhone } from '@/lib/validators/commerce';
 import type { Json } from '@/types/database';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
+
+function getSafeRequestIp(): string {
+  try {
+    return getClientIpFromHeaders(headers());
+  } catch {
+    return 'unknown';
+  }
+}
 
 export interface CheckoutOtpStatus {
   emailOtpReady: boolean;
@@ -63,10 +72,17 @@ export async function getCheckoutOtpStatus(): Promise<CheckoutOtpStatus> {
 }
 
 function hashCheckoutOtp(identifier: string, otp: string): string {
-  const pepper =
+  const configured =
     getOptionalEnv('OTP_SECRET') ||
-    getOptionalEnv('SUPABASE_SERVICE_ROLE_KEY') ||
-    'angelika-dev-checkout-otp-pepper';
+    getOptionalEnv('SUPABASE_SERVICE_ROLE_KEY');
+  const pepper =
+    configured ||
+    (process.env.NODE_ENV !== 'production' && !isCloudServerlessEnv()
+      ? 'angelika-dev-checkout-otp-pepper'
+      : '');
+  if (!pepper) {
+    throw new Error('OTP_SECRET must be configured in production.');
+  }
   return hmacSha256Hex(pepper, `checkout:${identifier.toLowerCase()}:${otp}`);
 }
 
@@ -196,6 +212,17 @@ export async function sendCheckoutOtp(params: {
       return { success: false, message: 'Please enter a valid 10-digit Indian mobile number first.' };
     }
 
+    const ip = getSafeRequestIp();
+    if (ip !== 'unknown') {
+      const ipRl = await checkRateLimitAsync(`checkout_otp_send_ip:${ip}`, 12, 15 * 60 * 1000);
+      if (!ipRl.allowed) {
+        return {
+          success: false,
+          message: 'Too many OTP requests from this network. Please wait a few minutes.',
+        };
+      }
+    }
+
     const rl = await checkRateLimitAsync(`checkout_otp_send:${cleanEmail}:${cleanPhone}`, 5, 15 * 60 * 1000);
     if (!rl.allowed) {
       return {
@@ -208,33 +235,37 @@ export async function sendCheckoutOtp(params: {
     if (!status.anyOtpReady) {
       return {
         success: false,
-        message: 'OTP delivery provider is not configured yet. Please sign in with Password/Google or continue checkout.',
+        message: 'OTP delivery provider is not configured yet. Please sign in with Password or continue checkout.',
       };
     }
 
     const otp = randomInt(100000, 1000000).toString();
     const otpHash = hashCheckoutOtp(cleanEmail, otp);
     const storageKey = `otp_checkout_${cleanEmail.replace(/[^a-z0-9_]/g, '_')}`;
+    const expiresAt = Date.now() + OTP_TTL_MS;
 
-    await supabaseAdmin.from('content_blocks').upsert(
-      {
-        key: storageKey,
-        type: 'custom',
-        title: `Checkout OTP for ${cleanEmail}`,
-        content: {
-          otpHash,
-          email: cleanEmail,
-          phone: cleanPhone,
-          fullName: cleanName,
-          expiresAt: Date.now() + OTP_TTL_MS,
-          attempts: 0,
-        } as unknown as Json,
-        settings: { kind: 'checkout_instant_otp' } as unknown as Json,
-        is_active: false,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'key' }
-    );
+    const persistOtpPayload = async (deliveryChannel: 'mobile' | 'email') => {
+      await supabaseAdmin.from('content_blocks').upsert(
+        {
+          key: storageKey,
+          type: 'custom',
+          title: `Checkout OTP for ${cleanEmail}`,
+          content: {
+            otpHash,
+            email: cleanEmail,
+            phone: cleanPhone,
+            fullName: cleanName,
+            deliveryChannel,
+            expiresAt,
+            attempts: 0,
+          } as unknown as Json,
+          settings: { kind: 'checkout_instant_otp' } as unknown as Json,
+          is_active: false,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+    };
 
     const tryMobileFirst =
       status.mobileOtpReady &&
@@ -242,6 +273,7 @@ export async function sendCheckoutOtp(params: {
       (params.preferredChannel === 'mobile' || !status.emailOtpReady);
 
     if (tryMobileFirst && status.mobileProvider) {
+      await persistOtpPayload('mobile');
       const mobileRes = await dispatchMobileOtp(cleanPhone, otp, status.mobileProvider);
       if (mobileRes.success) {
         return {
@@ -255,6 +287,7 @@ export async function sendCheckoutOtp(params: {
     }
 
     if (status.emailOtpReady) {
+      await persistOtpPayload('email');
       const emailRes = await sendEmailViaResend({
         to: cleanEmail,
         subject: `${otp} is your Angelika Fashions checkout verification code`,
@@ -302,6 +335,7 @@ export async function verifyCheckoutOtpAndSignIn(params: {
   success: boolean;
   isNewAccount?: boolean;
   email?: string;
+  checkoutVerificationToken?: string;
   message: string;
 }> {
   try {
@@ -312,6 +346,14 @@ export async function verifyCheckoutOtpAndSignIn(params: {
 
     if (!cleanEmail || !/^\d{6}$/.test(cleanOtp)) {
       return { success: false, message: 'Please enter the 6-digit verification code.' };
+    }
+
+    const ip = getSafeRequestIp();
+    if (ip !== 'unknown') {
+      const ipRl = await checkRateLimitAsync(`checkout_otp_verify_ip:${ip}`, 20, 15 * 60 * 1000);
+      if (!ipRl.allowed) {
+        return { success: false, message: 'Too many verification attempts from this network.' };
+      }
     }
 
     const rl = await checkRateLimitAsync(`checkout_otp_verify:${cleanEmail}`, 10, 15 * 60 * 1000);
@@ -347,6 +389,11 @@ export async function verifyCheckoutOtpAndSignIn(params: {
       return { success: false, message: 'Too many wrong attempts. Please request a new code.' };
     }
 
+    const storedPhone = normalizeIndianPhone(String(content['phone'] || ''));
+    if (INDIAN_PHONE_REGEX.test(cleanPhone) && storedPhone && cleanPhone !== storedPhone) {
+      return { success: false, message: 'Phone number does not match the verification request.' };
+    }
+
     const expectedHash = String(content['otpHash'] || '');
     const actualHash = hashCheckoutOtp(cleanEmail, cleanOtp);
     if (!expectedHash || !timingSafeEqualStrings(expectedHash, actualHash)) {
@@ -365,20 +412,51 @@ export async function verifyCheckoutOtpAndSignIn(params: {
     // Consume OTP immediately (strict one-time use)
     await supabaseAdmin.from('content_blocks').delete().eq('id', record.id);
 
-    // Resolve or auto-create customer account cleanly
     const resolvedName = cleanName || String(content['fullName'] || '').trim();
     const resolvedPhone = INDIAN_PHONE_REGEX.test(cleanPhone)
       ? cleanPhone
-      : String(content['phone'] || '').trim();
-
-    let isNewAccount = false;
-    let userId: string | null = null;
+      : storedPhone;
+    const deliveryChannel: 'mobile' | 'email' =
+      content['deliveryChannel'] === 'mobile' ? 'mobile' : 'email';
+    const checkoutVerificationToken = createCheckoutVerificationToken(cleanEmail, resolvedPhone || cleanPhone);
 
     const { data: existingProfile } = await supabaseAdmin
       .from('profiles')
-      .select('id, full_name, phone')
+      .select('id, full_name, phone, role')
       .ilike('email', cleanEmail)
       .maybeSingle();
+
+    // Never overwrite or hijack Admin/Manager/Designer accounts via Checkout OTP.
+    if (existingProfile?.id && isAdminRole(existingProfile.role)) {
+      return {
+        success: true,
+        isNewAccount: false,
+        email: cleanEmail,
+        checkoutVerificationToken,
+        message: 'Verified for checkout! Staff account permissions remain intact.',
+      };
+    }
+
+    // Security Gate: Mobile SMS OTP MUST NEVER mint an authenticated session for `cleanEmail`
+    // unless that `cleanEmail` profile already owns this exact verified 10-digit phone number.
+    const existingPhoneNormalized = normalizeIndianPhone(existingProfile?.phone || '');
+    const mobileMatchesExistingOwner =
+      Boolean(existingProfile?.id) &&
+      Boolean(existingPhoneNormalized) &&
+      existingPhoneNormalized === resolvedPhone;
+
+    if (deliveryChannel === 'mobile' && !mobileMatchesExistingOwner) {
+      return {
+        success: true,
+        isNewAccount: false,
+        email: cleanEmail,
+        checkoutVerificationToken,
+        message: 'Mobile number verified! You can now complete your order.',
+      };
+    }
+
+    let isNewAccount = false;
+    let userId: string | null = null;
 
     if (existingProfile?.id) {
       userId = existingProfile.id;
@@ -389,7 +467,6 @@ export async function verifyCheckoutOtpAndSignIn(params: {
         await supabaseAdmin.from('profiles').update(patch).eq('id', userId);
       }
     } else {
-      // Auto-create confirmed Supabase Auth user with high-entropy internal password (zero friction!)
       const randomPassword = `Af!${hmacSha256Hex(
         `${Date.now()}:${randomInt(100000, 999999)}`,
         cleanEmail
@@ -408,7 +485,6 @@ export async function verifyCheckoutOtpAndSignIn(params: {
       });
 
       if (createErr) {
-        // Account might exist in auth.users even if profiles row was absent
         if (!createErr.message.toLowerCase().includes('already')) {
           return { success: false, message: createErr.message || 'Could not initialize your account.' };
         }
@@ -418,7 +494,7 @@ export async function verifyCheckoutOtpAndSignIn(params: {
       }
     }
 
-    // Mint a persistent Supabase Auth session cookie directly into Chrome via server-side magiclink verification
+    // Mint persistent Supabase Auth session cookie via email-verified magiclink
     const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
       type: 'magiclink',
       email: cleanEmail,
@@ -449,15 +525,18 @@ export async function verifyCheckoutOtpAndSignIn(params: {
 
     const finalUserId = verifiedSession.user.id || userId;
     if (finalUserId) {
-      await supabaseAdmin.from('profiles').upsert({
-        id: finalUserId,
-        email: cleanEmail,
-        ...(resolvedName ? { full_name: resolvedName } : {}),
-        ...(resolvedPhone ? { phone: resolvedPhone } : {}),
-        role: 'customer',
-      });
+      // Only set role='customer' if creating a brand-new profile row; NEVER clobber existing roles.
+      if (!existingProfile?.id) {
+        await supabaseAdmin.from('profiles').upsert({
+          id: finalUserId,
+          email: cleanEmail,
+          ...(resolvedName ? { full_name: resolvedName } : {}),
+          ...(resolvedPhone ? { phone: resolvedPhone } : {}),
+          role: 'customer',
+        });
+      }
 
-      // Unify any past unlinked guest orders placed with this email into My Orders
+      // Unify any past unlinked guest orders placed with this verified email into My Orders
       await supabaseAdmin
         .from('orders')
         .update({ user_id: finalUserId })
@@ -469,6 +548,7 @@ export async function verifyCheckoutOtpAndSignIn(params: {
       success: true,
       isNewAccount,
       email: cleanEmail,
+      checkoutVerificationToken,
       message: isNewAccount
         ? 'Verified! Your Angelika Fashions account is ready and stays signed in.'
         : 'Welcome back! Signed in cleanly with your saved details & order history.',

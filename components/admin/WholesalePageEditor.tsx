@@ -104,13 +104,13 @@ const DEFAULT_WHOLESALE_DATA: WholesalePageContent = {
     successDescription:
       "Our wholesale director and designer Vidhya's team will review your boutique requirements and reach out with our seasonal lookbook and B2B line sheets within 24 hours.",
     whatsappDeskButtonText: 'Expedite Inquiry via WhatsApp B2B Desk →',
-    whatsappDeskLink: 'https://wa.me/919876543210',
+    whatsappDeskLink: 'https://wa.me/919704644780',
   },
   footerSupport: {
     prefixText: 'Prefer direct communication?',
     linkText: 'Connect directly with our B2B Director on WhatsApp →',
     whatsappLink:
-      'https://wa.me/919876543210?text=Hi%20Vidhya,%20I%20would%20like%20to%20discuss%20a%20wholesale%20partnership.',
+      'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20discuss%20a%20wholesale%20partnership.',
   },
   seo: {
     metaTitle: 'Wholesale & B2B Inquiries | Boutique Partnerships | Angelika Fashions',
@@ -731,7 +731,7 @@ export function WholesalePageEditor({
                   footerSupport: { ...p.footerSupport, whatsappLink: val },
                 }))
               }
-              placeholder="https://wa.me/919876543210?text=..."
+              placeholder="https://wa.me/919704644780?text=..."
             />
           </div>
         </div>
