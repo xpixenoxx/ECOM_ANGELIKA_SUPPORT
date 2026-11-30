@@ -2,11 +2,8 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  createCoupon, updateCoupon, deleteCoupon, toggleCouponActive
-} from '@/lib/actions/admin-dashboard';
 import type { Coupon } from '@/lib/actions/admin-dashboard';
-import { Search, Plus, Edit2, Trash2, Copy, Check, ToggleLeft, ToggleRight, X, Tag, AlertCircle } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Copy, Check, X, Tag, AlertCircle } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import toast from 'react-hot-toast';
 
@@ -78,79 +75,37 @@ export default function CouponsClient({ initialCoupons }: Props) {
     setFormError(null);
 
     const cleanCode = form.code.trim().toUpperCase();
-    if (!cleanCode) {
-      setFormError('Coupon code is required.');
-      toast.error('Coupon code is required');
-      return;
-    }
-    if (cleanCode.length < 3) {
-      setFormError('Coupon code must be at least 3 characters.');
-      toast.error('Coupon code must be at least 3 characters');
-      return;
-    }
-    if (!/^[A-Z0-9_-]+$/.test(cleanCode)) {
-      setFormError('Coupon code can only contain letters, numbers, hyphens, and underscores.');
-      toast.error('Invalid coupon code format');
-      return;
-    }
+    if (!cleanCode) { setFormError('Coupon code is required.'); toast.error('Coupon code is required'); return; }
+    if (cleanCode.length < 3) { setFormError('Coupon code must be at least 3 characters.'); toast.error('Coupon code must be at least 3 characters'); return; }
+    if (!/^[A-Z0-9_-]+$/.test(cleanCode)) { setFormError('Code can only contain letters, numbers, hyphens, and underscores.'); toast.error('Invalid coupon code format'); return; }
 
     const cleanName = form.name.trim();
-    if (!cleanName) {
-      setFormError('Coupon name is required.');
-      toast.error('Coupon name is required');
-      return;
-    }
+    if (!cleanName) { setFormError('Coupon name is required.'); toast.error('Coupon name is required'); return; }
 
     const val = Number(form.value);
-    if (isNaN(val) || val <= 0) {
-      setFormError('Discount value must be greater than 0.');
-      toast.error('Discount value must be greater than 0');
-      return;
-    }
-    if (form.type === 'percentage' && val > 100) {
-      setFormError('Percentage discount cannot exceed 100%.');
-      toast.error('Percentage discount cannot exceed 100%');
-      return;
-    }
+    if (isNaN(val) || val <= 0) { setFormError('Discount value must be greater than 0.'); toast.error('Discount value must be greater than 0'); return; }
+    if (form.type === 'percentage' && val > 100) { setFormError('Percentage discount cannot exceed 100%.'); toast.error('Percentage discount cannot exceed 100%'); return; }
 
     const minOrder = form.min_order_amount ? Number(form.min_order_amount) : null;
-    if (minOrder !== null && (isNaN(minOrder) || minOrder < 0)) {
-      setFormError('Minimum order amount must be a positive number.');
-      toast.error('Invalid minimum order amount');
-      return;
-    }
+    if (minOrder !== null && (isNaN(minOrder) || minOrder < 0)) { setFormError('Minimum order amount must be a positive number.'); toast.error('Invalid minimum order amount'); return; }
 
     const maxDiscount = form.max_discount_amount ? Number(form.max_discount_amount) : null;
-    if (maxDiscount !== null && (isNaN(maxDiscount) || maxDiscount <= 0)) {
-      setFormError('Maximum discount cap must be greater than 0.');
-      toast.error('Invalid maximum discount cap');
-      return;
-    }
+    if (maxDiscount !== null && (isNaN(maxDiscount) || maxDiscount <= 0)) { setFormError('Maximum discount cap must be greater than 0.'); toast.error('Invalid maximum discount cap'); return; }
 
     const usageLimit = form.usage_limit ? Number(form.usage_limit) : null;
-    if (usageLimit !== null && (isNaN(usageLimit) || usageLimit < 1)) {
-      setFormError('Total usage limit must be at least 1.');
-      toast.error('Invalid total usage limit');
-      return;
-    }
+    if (usageLimit !== null && (isNaN(usageLimit) || usageLimit < 1)) { setFormError('Total usage limit must be at least 1.'); toast.error('Invalid total usage limit'); return; }
 
     const userLimit = form.user_limit ? Number(form.user_limit) : null;
-    if (userLimit !== null && (isNaN(userLimit) || userLimit < 1)) {
-      setFormError('Per-user limit must be at least 1.');
-      toast.error('Invalid per-user limit');
-      return;
-    }
+    if (userLimit !== null && (isNaN(userLimit) || userLimit < 1)) { setFormError('Per-user limit must be at least 1.'); toast.error('Invalid per-user limit'); return; }
 
-    if (form.valid_from && form.valid_until) {
-      if (new Date(form.valid_until) < new Date(form.valid_from)) {
-        setFormError('Valid until date must be on or after valid from date.');
-        toast.error('Valid until date cannot be earlier than valid from date');
-        return;
-      }
+    if (form.valid_from && form.valid_until && new Date(form.valid_until) < new Date(form.valid_from)) {
+      setFormError('Valid until date must be on or after valid from date.');
+      toast.error('Valid until date cannot be earlier than valid from date');
+      return;
     }
 
     setSaving(true);
-    const payload: Omit<Coupon, 'id' | 'usage_count' | 'created_at'> = {
+    const payload = {
       code: cleanCode,
       name: cleanName,
       type: form.type,
@@ -167,31 +122,41 @@ export default function CouponsClient({ initialCoupons }: Props) {
 
     try {
       if (editingCoupon) {
-        const res = await updateCoupon(editingCoupon.id, payload);
-        if (!res.success) {
-          setFormError(res.error || 'Failed to update coupon');
-          toast.error(res.error || 'Failed to update coupon');
+        const res = await fetch('/api/admin/coupons', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify({ id: editingCoupon.id, ...payload }),
+        });
+        const json = await res.json();
+        if (!json.success) {
+          setFormError(json.error || 'Failed to update coupon');
+          toast.error(json.error || 'Failed to update coupon');
           setSaving(false);
           return;
         }
-        const updatedCoupon = res.data || { ...editingCoupon, ...payload };
+        const updatedCoupon: Coupon = json.data || { ...editingCoupon, ...payload };
         setCoupons(prev => prev.map(c => c.id === editingCoupon.id ? updatedCoupon : c));
-        toast.success(`Coupon "${payload.code}" updated successfully!`);
+        toast.success(`✅ Coupon "${payload.code}" updated successfully!`);
       } else {
-        const res = await createCoupon(payload);
-        if (!res.success || !res.data) {
-          setFormError(res.error || 'Failed to create coupon');
-          toast.error(res.error || 'Failed to create coupon');
+        const res = await fetch('/api/admin/coupons', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json();
+        if (!json.success || !json.data) {
+          setFormError(json.error || 'Failed to create coupon');
+          toast.error(json.error || 'Failed to create coupon');
           setSaving(false);
           return;
         }
-        setCoupons(prev => [res.data!, ...prev]);
-        toast.success(`Coupon "${payload.code}" created successfully!`);
+        setCoupons(prev => [json.data, ...prev]);
+        toast.success(`✅ Coupon "${payload.code}" created successfully!`);
       }
       setShowModal(false);
     } catch (err: any) {
       setFormError(err?.message || 'An unexpected error occurred');
-      toast.error('An unexpected error occurred');
+      toast.error('An unexpected error occurred. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -200,16 +165,20 @@ export default function CouponsClient({ initialCoupons }: Props) {
   async function handleToggle(id: string, active: boolean) {
     const prevStatus = !active;
     setTogglingId(id);
-    // Optimistic UI update
+    // Optimistic update
     setCoupons(prev => prev.map(c => c.id === id ? { ...c, is_active: active } : c));
     try {
-      const res = await toggleCouponActive(id, active);
-      if (!res.success) {
-        // Revert on failure
+      const res = await fetch('/api/admin/coupons', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ action: 'toggle', id, is_active: active }),
+      });
+      const json = await res.json();
+      if (!json.success) {
         setCoupons(prev => prev.map(c => c.id === id ? { ...c, is_active: prevStatus } : c));
-        toast.error(res.error || 'Failed to change coupon status');
+        toast.error(json.error || 'Failed to change coupon status');
       } else {
-        toast.success(active ? 'Coupon activated' : 'Coupon deactivated');
+        toast.success(active ? '✅ Coupon activated' : '✅ Coupon deactivated');
       }
     } catch {
       setCoupons(prev => prev.map(c => c.id === id ? { ...c, is_active: prevStatus } : c));
@@ -223,15 +192,19 @@ export default function CouponsClient({ initialCoupons }: Props) {
     if (!confirm(`Are you sure you want to delete coupon "${code}"? This action cannot be undone.`)) return;
     setDeleting(id);
     try {
-      const res = await deleteCoupon(id);
-      if (!res.success) {
-        toast.error(res.error || 'Failed to delete coupon');
+      const res = await fetch(`/api/admin/coupons?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Cache-Control': 'no-store' },
+      });
+      const json = await res.json();
+      if (!json.success) {
+        toast.error(json.error || 'Failed to delete coupon');
       } else {
         setCoupons(prev => prev.filter(c => c.id !== id));
-        toast.success(`Coupon "${code}" deleted successfully`);
+        toast.success(`✅ Coupon "${code}" deleted successfully`);
       }
     } catch {
-      toast.error('Failed to delete coupon');
+      toast.error('Failed to delete coupon. Please try again.');
     } finally {
       setDeleting(null);
     }
@@ -244,6 +217,21 @@ export default function CouponsClient({ initialCoupons }: Props) {
       toast.success(`Coupon "${code}" copied to clipboard!`);
       setTimeout(() => setCopied(null), 2000);
     }
+  }
+
+  function formatDiscount(c: Coupon) {
+    if (c.type === 'percentage') return `${c.value}% off`;
+    if (c.type === 'fixed') return `₹${c.value} off`;
+    return 'Free shipping';
+  }
+
+  function isExpired(c: Coupon) {
+    return c.valid_until ? new Date(c.valid_until) < new Date() : false;
+  }
+
+  function formatDate(dateStr: string | null) {
+    if (!dateStr) return '—';
+    return new Date(dateStr).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
   return (
@@ -293,130 +281,141 @@ export default function CouponsClient({ initialCoupons }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-[var(--color-whisper)] bg-[var(--color-snow)]">
-                {['Code', 'Discount', 'Min Order', 'Usage', 'Valid Until', 'Status', 'Actions'].map(h => (
-                  <th key={h} className="text-left py-3 px-4 font-semibold text-[var(--color-slate)] text-xs uppercase tracking-wide">{h}</th>
-                ))}
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Code</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Name</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Discount</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Min. Order</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Usage</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Validity</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Status</th>
+                <th className="text-right px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-whisper)]">
-              <AnimatePresence>
-                {filtered.map(c => {
-                  const isExpired = c.valid_until && new Date(c.valid_until) < new Date();
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center py-16 text-[var(--color-mist)]">
+                    <Tag className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">{search ? 'No coupons match your search.' : 'No coupons yet. Create your first one!'}</p>
+                  </td>
+                </tr>
+              ) : (
+                filtered.map(coupon => {
+                  const expired = isExpired(coupon);
+                  const isDeleting = deleting === coupon.id;
+                  const isToggling = togglingId === coupon.id;
                   return (
-                    <motion.tr
-                      key={c.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="hover:bg-[var(--color-snow)] transition-colors"
-                    >
-                      <td className="py-3 px-4">
+                    <tr key={coupon.id} className={`hover:bg-[var(--color-snow)] transition-colors ${isDeleting ? 'opacity-50 pointer-events-none' : ''}`}>
+                      {/* Code */}
+                      <td className="px-5 py-4">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-[var(--color-ink)] bg-[var(--color-snow)] px-2 py-1 rounded text-xs border border-[var(--color-whisper)]">
-                            {c.code}
-                          </span>
+                          <code className="bg-[var(--color-snow)] border border-[var(--color-whisper)] text-[var(--color-gold)] font-mono font-semibold text-xs px-2.5 py-1 rounded-lg tracking-wider">
+                            {coupon.code}
+                          </code>
                           <button
-                            type="button"
-                            onClick={() => copyCode(c.code)}
+                            onClick={() => copyCode(coupon.code)}
                             className="text-[var(--color-mist)] hover:text-[var(--color-gold)] transition-colors"
-                            title="Copy code to clipboard"
+                            title="Copy code"
                           >
-                            {copied === c.code ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copied === coupon.code ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
                           </button>
-                          {c.first_order_only && (
-                            <span className="text-[10px] px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded font-medium">
-                              1st Order
-                            </span>
-                          )}
                         </div>
-                        <p className="text-xs text-[var(--color-slate)] mt-1 font-medium">{c.name}</p>
+                        {coupon.first_order_only && (
+                          <span className="mt-1 inline-block text-[10px] bg-purple-50 text-purple-600 border border-purple-100 rounded px-1.5 py-0.5 font-medium">First order only</span>
+                        )}
                       </td>
-                      <td className="py-3 px-4">
-                        <span className="font-semibold text-[var(--color-ink)]">
-                          {c.type === 'percentage' ? `${c.value}%` : `₹${Number(c.value).toLocaleString('en-IN')}`}
+
+                      {/* Name */}
+                      <td className="px-5 py-4 text-[var(--color-ink)] font-medium max-w-[160px] truncate">{coupon.name}</td>
+
+                      {/* Discount */}
+                      <td className="px-5 py-4">
+                        <span className="inline-flex items-center gap-1 bg-green-50 text-green-700 border border-green-100 rounded-lg px-2.5 py-1 text-xs font-semibold">
+                          {formatDiscount(coupon)}
                         </span>
-                        {c.max_discount_amount && (
-                          <p className="text-xs text-[var(--color-mist)]">Max ₹{Number(c.max_discount_amount).toLocaleString('en-IN')}</p>
+                        {coupon.max_discount_amount && (
+                          <p className="text-[10px] text-[var(--color-mist)] mt-1">Max ₹{coupon.max_discount_amount}</p>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-[var(--color-slate)]">
-                        {c.min_order_amount ? `₹${Number(c.min_order_amount).toLocaleString('en-IN')}` : '—'}
+
+                      {/* Min Order */}
+                      <td className="px-5 py-4 text-[var(--color-slate)]">
+                        {coupon.min_order_amount ? `₹${coupon.min_order_amount.toLocaleString('en-IN')}` : '—'}
                       </td>
-                      <td className="py-3 px-4">
-                        <div>
-                          <span className="text-[var(--color-ink)] font-medium">{c.usage_count}</span>
-                          <span className="text-[var(--color-mist)]">/{c.usage_limit ?? '∞'}</span>
-                        </div>
-                        {c.user_limit && (
-                          <p className="text-[10px] text-[var(--color-mist)]">Max {c.user_limit}/cust</p>
+
+                      {/* Usage */}
+                      <td className="px-5 py-4 text-[var(--color-slate)]">
+                        <span>{coupon.usage_count ?? 0}</span>
+                        {coupon.usage_limit && (
+                          <span className="text-[var(--color-mist)]"> / {coupon.usage_limit}</span>
                         )}
+                        {!coupon.usage_limit && <span className="text-[var(--color-mist)]"> / ∞</span>}
                       </td>
-                      <td className="py-3 px-4 text-xs">
-                        {c.valid_until ? (
-                          <span className={isExpired ? 'text-red-500 font-medium' : 'text-[var(--color-slate)]'}>
-                            {new Date(c.valid_until).toLocaleDateString('en-IN', { dateStyle: 'medium' })}
-                            {isExpired && ' (Expired)'}
-                          </span>
+
+                      {/* Validity */}
+                      <td className="px-5 py-4 text-[var(--color-slate)] text-xs">
+                        {coupon.valid_from || coupon.valid_until ? (
+                          <div className="space-y-0.5">
+                            {coupon.valid_from && <div>From: {formatDate(coupon.valid_from)}</div>}
+                            {coupon.valid_until && (
+                              <div className={expired ? 'text-red-500 font-medium' : ''}>
+                                Until: {formatDate(coupon.valid_until)}
+                                {expired && ' (Expired)'}
+                              </div>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-[var(--color-mist)]">No expiry</span>
                         )}
                       </td>
-                      <td className="py-3 px-4">
+
+                      {/* Status toggle */}
+                      <td className="px-5 py-4">
                         <button
-                          type="button"
-                          onClick={() => handleToggle(c.id, !c.is_active)}
-                          disabled={togglingId === c.id}
-                          className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${c.is_active ? 'text-green-600 hover:text-green-700' : 'text-[var(--color-mist)] hover:text-[var(--color-slate)]'} disabled:opacity-50`}
-                          title={c.is_active ? 'Click to deactivate' : 'Click to activate'}
+                          onClick={() => handleToggle(coupon.id, !coupon.is_active)}
+                          disabled={isToggling}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-60 ${coupon.is_active && !expired ? 'bg-[var(--color-gold)]' : 'bg-gray-300'}`}
+                          title={coupon.is_active ? 'Click to deactivate' : 'Click to activate'}
                         >
-                          {c.is_active ? <ToggleRight className="w-5 h-5 text-green-600" /> : <ToggleLeft className="w-5 h-5 text-gray-400" />}
-                          <span>{c.is_active ? 'Active' : 'Inactive'}</span>
+                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${coupon.is_active ? 'translate-x-6' : 'translate-x-1'}`} />
                         </button>
+                        {expired && coupon.is_active && (
+                          <p className="text-[10px] text-red-500 mt-1">Expired</p>
+                        )}
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
+
+                      {/* Actions */}
+                      <td className="px-5 py-4">
+                        <div className="flex items-center justify-end gap-1">
                           <button
-                            type="button"
-                            onClick={() => openEdit(c)}
-                            className="p-1.5 rounded-lg hover:bg-[var(--color-whisper)] text-[var(--color-slate)] hover:text-[var(--color-gold)] transition-colors"
+                            onClick={() => openEdit(coupon)}
+                            className="p-2 text-[var(--color-slate)] hover:text-[var(--color-gold)] hover:bg-[var(--color-snow)] rounded-lg transition-colors"
                             title="Edit coupon"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
-                            type="button"
-                            onClick={() => handleDelete(c.id, c.code)}
-                            disabled={deleting === c.id}
-                            className="p-1.5 rounded-lg hover:bg-red-50 text-[var(--color-slate)] hover:text-red-500 transition-colors disabled:opacity-50"
+                            onClick={() => handleDelete(coupon.id, coupon.code)}
+                            disabled={isDeleting}
+                            className="p-2 text-[var(--color-slate)] hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
                             title="Delete coupon"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            {isDeleting
+                              ? <span className="w-4 h-4 border-2 border-red-400 border-t-transparent rounded-full animate-spin inline-block" />
+                              : <Trash2 className="w-4 h-4" />}
                           </button>
                         </div>
                       </td>
-                    </motion.tr>
+                    </tr>
                   );
-                })}
-              </AnimatePresence>
+                })
+              )}
             </tbody>
           </table>
-          {filtered.length === 0 && (
-            <div className="py-16 text-center text-[var(--color-mist)]">
-              <Tag className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm font-medium">No coupons found</p>
-              <button
-                type="button"
-                onClick={openCreate}
-                className="mt-3 text-sm text-[var(--color-gold)] hover:underline font-medium"
-              >
-                Create a new coupon
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Create/Edit Modal */}
+      {/* Create / Edit Modal */}
       <AnimatePresence>
         {showModal && (
           <>
@@ -424,162 +423,169 @@ export default function CouponsClient({ initialCoupons }: Props) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm"
+              className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40"
               onClick={() => !saving && setShowModal(false)}
             />
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              onClick={e => e.stopPropagation()}
             >
-              <div
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto pointer-events-auto"
-                onClick={e => e.stopPropagation()}
-              >
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+                {/* Modal header */}
                 <div className="flex items-center justify-between p-6 border-b border-[var(--color-whisper)]">
-                  <div>
-                    <h2 className="text-lg font-semibold text-[var(--color-ink)]">
-                      {editingCoupon ? `Edit Coupon: ${editingCoupon.code}` : 'Create New Coupon'}
-                    </h2>
-                    <p className="text-xs text-[var(--color-slate)] mt-0.5">
-                      Configure discount value, limits, and customer eligibility
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--color-gold)]/10 flex items-center justify-center">
+                      <Tag className="w-4.5 h-4.5 text-[var(--color-gold)]" />
+                    </div>
+                    <div>
+                      <h2 className="font-semibold text-[var(--color-ink)]" style={{ fontFamily: 'var(--font-display)' }}>
+                        {editingCoupon ? 'Edit Coupon' : 'New Coupon'}
+                      </h2>
+                      <p className="text-xs text-[var(--color-mist)]">
+                        {editingCoupon ? `Editing ${editingCoupon.code}` : 'Create a new promotional code'}
+                      </p>
+                    </div>
                   </div>
                   <button
-                    type="button"
                     onClick={() => !saving && setShowModal(false)}
-                    className="p-2 rounded-lg hover:bg-[var(--color-whisper)] text-[var(--color-slate)] transition-colors"
+                    className="p-2 hover:bg-[var(--color-snow)] rounded-lg transition-colors"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-5 h-5 text-[var(--color-slate)]" />
                   </button>
                 </div>
 
-                <div className="p-6 space-y-4">
-                  {formError && (
-                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-700">
-                      <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-500" />
-                      <span>{formError}</span>
-                    </div>
-                  )}
+                {/* Error banner */}
+                {formError && (
+                  <div className="mx-6 mt-4 flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
 
+                {/* Modal body */}
+                <div className="p-6 space-y-5">
+                  {/* Code & Name */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Coupon Code *</label>
+                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">
+                        Coupon Code <span className="text-red-500">*</span>
+                      </label>
                       <input
                         type="text"
                         value={form.code}
-                        onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase().replace(/\s+/g, '') }))}
-                        placeholder="e.g. DIWALI25"
-                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)] uppercase"
+                        onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+                        placeholder="e.g. WELCOME20"
+                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
                       />
+                      <p className="text-[10px] text-[var(--color-mist)] mt-1">Letters, numbers, hyphens, underscores only</p>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Coupon Name *</label>
+                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">
+                        Display Name <span className="text-red-500">*</span>
+                      </label>
                       <input
                         type="text"
                         value={form.name}
                         onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                        placeholder="e.g. Festive Diwali Privilege"
+                        placeholder="e.g. Welcome Discount"
                         className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
                       />
                     </div>
                   </div>
 
+                  {/* Type & Value */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Discount Type</label>
+                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">
+                        Discount Type <span className="text-red-500">*</span>
+                      </label>
                       <select
                         value={form.type}
                         onChange={e => setForm(f => ({ ...f, type: e.target.value as 'percentage' | 'fixed' }))}
-                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)] bg-white"
+                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
                       >
-                        <option value="percentage">Percentage (%)</option>
-                        <option value="fixed">Fixed Amount (₹)</option>
+                        <option value="percentage">Percentage (%) off</option>
+                        <option value="fixed">Fixed (₹) amount off</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">
-                        Discount Value * {form.type === 'percentage' ? '(%)' : '(₹)'}
+                        Discount Value <span className="text-red-500">*</span>
                       </label>
-                      <input
-                        type="number"
-                        value={form.value}
-                        onChange={e => setForm(f => ({ ...f, value: e.target.value }))}
-                        min={1}
-                        max={form.type === 'percentage' ? 100 : undefined}
-                        placeholder={form.type === 'percentage' ? '15' : '500'}
-                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
-                      />
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-mist)] text-sm font-medium">
+                          {form.type === 'percentage' ? '%' : '₹'}
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          max={form.type === 'percentage' ? 100 : undefined}
+                          value={form.value}
+                          onChange={e => setForm(f => ({ ...f, value: e.target.value }))}
+                          placeholder={form.type === 'percentage' ? '10' : '500'}
+                          className="w-full border border-[var(--color-whisper)] rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
+                        />
+                      </div>
                     </div>
                   </div>
 
+                  {/* Min Order & Max Discount */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Min Order Amount (₹)</label>
+                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Minimum Order Amount (₹)</label>
                       <input
                         type="number"
+                        min="0"
                         value={form.min_order_amount}
                         onChange={e => setForm(f => ({ ...f, min_order_amount: e.target.value }))}
-                        placeholder="e.g. 1999 (0 for no minimum)"
-                        min={0}
+                        placeholder="e.g. 1000 (optional)"
                         className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
                       />
                     </div>
-                    {form.type === 'percentage' ? (
-                      <div>
-                        <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Max Discount Cap (₹)</label>
-                        <input
-                          type="number"
-                          value={form.max_discount_amount}
-                          onChange={e => setForm(f => ({ ...f, max_discount_amount: e.target.value }))}
-                          placeholder="e.g. 2000 (No cap if empty)"
-                          min={1}
-                          className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
-                        />
-                      </div>
-                    ) : (
-                      <div>
-                        <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Per-Customer Limit</label>
-                        <input
-                          type="number"
-                          value={form.user_limit}
-                          onChange={e => setForm(f => ({ ...f, user_limit: e.target.value }))}
-                          placeholder="e.g. 1 (per customer)"
-                          min={1}
-                          className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
-                        />
-                      </div>
-                    )}
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Maximum Discount Cap (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.max_discount_amount}
+                        onChange={e => setForm(f => ({ ...f, max_discount_amount: e.target.value }))}
+                        placeholder="e.g. 2000 (optional)"
+                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
+                      />
+                    </div>
                   </div>
 
+                  {/* Usage Limits */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Total Usage Limit</label>
                       <input
                         type="number"
+                        min="1"
                         value={form.usage_limit}
                         onChange={e => setForm(f => ({ ...f, usage_limit: e.target.value }))}
-                        placeholder="Unlimited (across all users)"
-                        min={1}
+                        placeholder="Unlimited"
+                        className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
+                      />
+                      <p className="text-[10px] text-[var(--color-mist)] mt-1">Leave blank for unlimited uses</p>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Per-Customer Limit</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={form.user_limit}
+                        onChange={e => setForm(f => ({ ...f, user_limit: e.target.value }))}
+                        placeholder="e.g. 1"
                         className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
                       />
                     </div>
-                    {form.type === 'percentage' && (
-                      <div>
-                        <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Per-Customer Limit</label>
-                        <input
-                          type="number"
-                          value={form.user_limit}
-                          onChange={e => setForm(f => ({ ...f, user_limit: e.target.value }))}
-                          placeholder="e.g. 1 (per customer)"
-                          min={1}
-                          className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
-                        />
-                      </div>
-                    )}
                   </div>
 
+                  {/* Validity Dates */}
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">Valid From</label>
@@ -633,6 +639,7 @@ export default function CouponsClient({ initialCoupons }: Props) {
                   </div>
                 </div>
 
+                {/* Modal footer */}
                 <div className="flex items-center justify-end gap-3 p-6 border-t border-[var(--color-whisper)] bg-[var(--color-snow)] rounded-b-2xl">
                   <button
                     type="button"
