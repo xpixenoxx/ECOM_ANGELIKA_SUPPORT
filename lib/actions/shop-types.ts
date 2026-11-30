@@ -61,6 +61,9 @@ export const SHOP_CATEGORIES = [
   { value: 'lehengas', label: 'Lehengas' },
   { value: 'sarees', label: 'Sarees' },
   { value: 'dupattas', label: 'Dupattas' },
+  { value: 'new-arrivals', label: 'New Arrivals' },
+  { value: 'best-sellers', label: 'Best Sellers' },
+  { value: 'sale', label: 'Sale' },
 ];
 
 export const SHOP_FABRICS = [

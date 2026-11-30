@@ -27,6 +27,7 @@ import {
   ChevronRight,
   Loader2,
   RotateCcw,
+  Flame,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import { createProduct, updateProduct, deleteProduct } from '@/lib/actions/admin-products';
@@ -133,6 +134,11 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
   const [isActive, setIsActive] = useState(initialProduct?.is_active ?? true);
   const [isFeatured, setIsFeatured] = useState(initialProduct?.is_featured ?? false);
   const [isVidhyasPick, setIsVidhyasPick] = useState(initialProduct?.is_vidyas_pick ?? false);
+  const initialIsBestseller = Boolean(
+    initialProduct?.is_bestseller ||
+    (Array.isArray(initialProduct?.tags) && (initialProduct.tags.includes('bestseller') || initialProduct.tags.includes('best-seller')))
+  );
+  const [isBestseller, setIsBestseller] = useState(initialIsBestseller);
 
   const initialImages: string[] =
     initialProduct?.product_images
@@ -439,10 +445,18 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
     setSaving(true);
     setErrorMessage(null);
 
-    const tagList = tags
+    let tagList = tags
       .split(',')
       .map((t: string) => t.trim())
       .filter(Boolean);
+
+    if (isBestseller) {
+      if (!tagList.some((t: string) => t.toLowerCase() === 'bestseller')) {
+        tagList.push('bestseller');
+      }
+    } else {
+      tagList = tagList.filter((t: string) => t.toLowerCase() !== 'bestseller' && t.toLowerCase() !== 'best-seller');
+    }
 
     const formattedVariants = sizeVariants.map((v) => ({
       id: v.id,
@@ -1352,6 +1366,27 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
               >
                 <span
                   className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${isVidhyasPick ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                />
+              </button>
+            </div>
+
+            {/* Best Seller */}
+            <div className="flex items-center justify-between py-1 border-t border-[var(--color-whisper,#E5E5E5)] pt-3">
+              <div>
+                <p className="text-sm font-medium text-[var(--color-ink,#111111)] flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-orange-500" /> Best Seller
+                </p>
+                <p className="text-xs text-[var(--color-slate,#666666)]">Spotlight in Best Sellers collection</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBestseller(!isBestseller)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${isBestseller ? 'bg-[var(--color-gold,#C9A84C)]' : 'bg-gray-300'
+                  }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${isBestseller ? 'translate-x-6' : 'translate-x-1'
                     }`}
                 />
               </button>

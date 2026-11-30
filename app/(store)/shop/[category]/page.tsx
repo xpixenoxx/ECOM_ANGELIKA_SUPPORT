@@ -227,6 +227,45 @@ export default async function CategoryPage({
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     } as any;
+  } else if (!category && categorySlug === 'new-arrivals') {
+    category = {
+      id: 'cat-new-arrivals',
+      name: 'New Arrivals',
+      slug: 'new-arrivals',
+      description: 'Explore the latest handcrafted pieces and fresh seasonal additions.',
+      parent_id: null,
+      image_url: '/images/hero-new-couture.jpg',
+      sort_order: 6,
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as any;
+  } else if (!category && categorySlug === 'best-sellers') {
+    category = {
+      id: 'cat-best-sellers',
+      name: 'Best Sellers',
+      slug: 'best-sellers',
+      description: 'Our most coveted artisanal silhouettes and iconic heritage pieces.',
+      parent_id: null,
+      image_url: '/images/hero-banner-luxury.jpg',
+      sort_order: 7,
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as any;
+  } else if (!category && categorySlug === 'sale') {
+    category = {
+      id: 'cat-sale',
+      name: 'Sale & Special Edits',
+      slug: 'sale',
+      description: 'Seasonal luxury markdowns on selected handcrafted styles.',
+      parent_id: null,
+      image_url: '/images/hero-bg.jpg',
+      sort_order: 8,
+      is_active: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as any;
   } else if (!category) {
     notFound();
   }

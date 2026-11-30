@@ -869,6 +869,11 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
                           Vidhya&apos;s Pick
                         </span>
                       )}
+                      {Array.isArray(product.tags) && (product.tags.includes('bestseller') || product.tags.includes('best-seller')) && (
+                        <span className="bg-orange-600 text-white text-[10px] font-medium px-2 py-0.5 rounded-full shadow-sm">
+                          Best Seller
+                        </span>
+                      )}
                       {product.total_inventory <= 5 && (
                         <span className="bg-amber-600 text-white text-[10px] font-medium px-2 py-0.5 rounded-full">
                           Low Stock ({product.total_inventory})

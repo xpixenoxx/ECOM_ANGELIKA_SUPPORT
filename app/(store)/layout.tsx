@@ -13,70 +13,54 @@ export default async function StoreLayout({ children }: { children: ReactNode })
   const { settings, navbarItems, heroData, footerContent, storeCategories } =
     await getStoreShellData();
 
-  // Determine navigation: prefer heroData.navigation if configured, fallback to navbarItems or default
-  let navigation = defaultNavigation.map((item) => ({ ...item }));
-  if (heroData?.navigation && heroData.navigation.length > 0) {
-    navigation = heroData.navigation
-      .filter((item) => item.is_active !== false)
-      .map((item) => ({
-        label: item.label,
-        href: item.href,
-      }));
-  } else {
-    const activeNav = (navbarItems || []).filter((item) => item.is_active);
-    if (activeNav.length > 0) {
-      navigation = activeNav.map((item) => ({
-        label: item.label,
-        href: item.href,
-      }));
+  // Derive top navigation directly from active storeCategories in database order
+  // while preserving rich luxury mega menus & submenu children
+  const defaultNavBySlug = new Map<string, (typeof defaultNavigation)[0]>();
+  for (const item of defaultNavigation) {
+    const match = item.href.match(/^\/(?:shop\/)?([^/?#]+)/);
+    if (match?.[1]) {
+      defaultNavBySlug.set(match[1].toLowerCase(), item);
     }
   }
 
-  // Sync live Product Categories (hidden/renamed/newly added) with top navigation
-  if (storeCategories.length > 0) {
-    const catBySlug = new Map(storeCategories.map((c) => [c.slug.toLowerCase(), c]));
-    const existingSlugs = new Set<string>();
-
-    navigation = navigation
-      .filter((item) => {
-        const match = item.href.match(/^\/shop\/([^/?#]+)$/);
-        if (!match?.[1]) return true;
-        const slug = match[1].toLowerCase();
-        const dbCat = catBySlug.get(slug);
-        if (dbCat && dbCat.is_active === false) return false;
-        return true;
-      })
-      .map((item) => {
-        const match = item.href.match(/^\/shop\/([^/?#]+)$/);
-        if (!match?.[1]) return item;
-        const slug = match[1].toLowerCase();
-        existingSlugs.add(slug);
-        const dbCat = catBySlug.get(slug);
-        if (dbCat && dbCat.name) {
-          return { ...item, label: dbCat.name };
-        }
-        return item;
-      });
-
-    // Append newly created active categories not yet represented in top-level nav
-    const newActiveCats = storeCategories
-      .filter((c) => c.is_active && !existingSlugs.has(c.slug.toLowerCase()))
-      .map((c) => ({ label: c.name, href: `/shop/${c.slug}` }));
-
-    if (newActiveCats.length > 0) {
-      const insertIdx = navigation.findIndex(
-        (item) => item.href === '/new-arrivals' || item.href === '/sale'
-      );
-      if (insertIdx === -1) {
-        navigation = [...navigation, ...newActiveCats];
-      } else {
-        navigation = [
-          ...navigation.slice(0, insertIdx),
-          ...newActiveCats,
-          ...navigation.slice(insertIdx),
-        ];
+  let navigation: typeof defaultNavigation = [];
+  if (storeCategories && storeCategories.length > 0) {
+    const activeCats = storeCategories.filter((c) => c.is_active !== false);
+    navigation = activeCats.map((c) => {
+      const slug = c.slug.toLowerCase();
+      const existing = defaultNavBySlug.get(slug);
+      if (existing) {
+        return {
+          ...existing,
+          label: c.name || existing.label,
+          href: existing.href,
+        };
       }
-    }
+      return {
+        label: c.name,
+        href: `/shop/${c.slug}`,
+      };
+    });
+  } else if (heroData?.navigation && heroData.navigation.length > 0) {
+    navigation = heroData.navigation
+      .filter((item) => item.is_active !== false)
+      .map((item) => {
+        const match = item.href.match(/^\/(?:shop\/)?([^/?#]+)/);
+        const existing = match?.[1] ? defaultNavBySlug.get(match[1].toLowerCase()) : undefined;
+        if (existing) {
+          return {
+            ...existing,
+            label: item.label || existing.label,
+            href: item.href,
+          };
+        }
+        return {
+          label: item.label,
+          href: item.href,
+        };
+      });
+  } else {
+    navigation = defaultNavigation.map((item) => ({ ...item }));
   }
 
   const brandName = heroData?.brandName || settings?.site_name || 'Angelika';

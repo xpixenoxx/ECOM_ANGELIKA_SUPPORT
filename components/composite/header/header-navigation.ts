@@ -316,6 +316,54 @@ const defaultNavigation: NavItem[] = [
     },
   },
   {
+    label: 'Best Sellers',
+    href: '/shop/best-sellers',
+    children: [
+      { label: 'All Best Sellers', href: '/shop/best-sellers' },
+      { label: "Vidhya's Picks", href: '/vidhyas-picks' },
+      { label: 'Iconic Kurtis', href: '/shop/kurtis' },
+      { label: 'Celebrated Sarees', href: '/shop/sarees' },
+      { label: 'Bridal Lehengas', href: '/shop/lehengas' },
+    ],
+    megaMenu: {
+      columns: [
+        {
+          title: 'Most Coveted Pieces',
+          links: [
+            { label: 'Handcrafted Modal Silk Kurtis', href: '/shop/kurtis?fabric=silk' },
+            { label: 'Pure Banarasi & Kanjivaram Sarees', href: '/shop/sarees?fabric=silk' },
+            { label: 'Heirloom Bridal Lehengas', href: '/shop/lehengas?occasion=wedding' },
+            { label: 'Artisanal Anarkali Sets', href: '/shop/salwars?type=anarkali' },
+          ],
+        },
+        {
+          title: 'Client Favorites',
+          links: [
+            { label: "Vidhya's Personal Curations", href: '/vidhyas-picks' },
+            { label: 'Five-Star Customer Reviews', href: '/shop' },
+            { label: 'Boutique Express Dispatch', href: '/shipping' },
+            { label: 'Bespoke Custom Measurements', href: '/size-finder' },
+          ],
+        },
+        {
+          title: 'Editorial Spotlights',
+          links: [
+            { label: 'Royal Festive Edit', href: '/shop/best-sellers' },
+            { label: 'Intricate Zardozi & Mukaish', href: '/shop/lehengas' },
+            { label: 'Signature Dupattas', href: '/shop/dupattas' },
+          ],
+        },
+      ],
+      featured: {
+        image: '/images/hero-banner-luxury.jpg',
+        title: 'Most Loved: Royal Zari Silk Kurti',
+        description: 'Our all-time client favorite crafted with pure mulberry silk and artisanal gota patti.',
+        href: '/shop/best-sellers',
+        cta: 'Shop Best Sellers',
+      },
+    },
+  },
+  {
     label: 'Sale',
     href: '/sale',
     children: [

@@ -246,9 +246,112 @@ export async function getProductsByCategory(
         query = query.eq('is_vidyas_pick', true);
       }
 
-      const res = await query.order('created_at', { ascending: false });
-      if (!res.error && res.data && res.data.length > 0) {
-        rawProducts = res.data;
+      if (categorySlug === 'new-arrivals') {
+        // First try products explicitly assigned to new-arrivals
+        let res = await query.order('created_at', { ascending: false });
+        if (!res.error && res.data && res.data.length > 0) {
+          rawProducts = res.data;
+        } else {
+          // Fallback to all active products ordered by newest
+          const allNewRes = await supabase
+            .from('products')
+            .select(`
+              id,
+              slug,
+              name,
+              fabric,
+              occasion,
+              tags,
+              is_featured,
+              is_vidyas_pick,
+              created_at,
+              category_id,
+              category:categories!products_category_id_fkey(id, name, slug),
+              product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
+              product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
+              reviews!reviews_product_id_fkey(rating, is_published)
+            `, { count: 'exact' })
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+            .limit(48);
+          if (!allNewRes.error && allNewRes.data && allNewRes.data.length > 0) {
+            rawProducts = allNewRes.data;
+          }
+        }
+      } else if (categorySlug === 'best-sellers') {
+        // First try products explicitly assigned to best-sellers
+        let res = await query.order('created_at', { ascending: false });
+        if (!res.error && res.data && res.data.length > 0) {
+          rawProducts = res.data;
+        } else {
+          // Query products flagged as featured, vidyas pick, or tagged bestseller
+          const bestRes = await supabase
+            .from('products')
+            .select(`
+              id,
+              slug,
+              name,
+              fabric,
+              occasion,
+              tags,
+              is_featured,
+              is_vidyas_pick,
+              created_at,
+              category_id,
+              category:categories!products_category_id_fkey(id, name, slug),
+              product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
+              product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
+              reviews!reviews_product_id_fkey(rating, is_published)
+            `, { count: 'exact' })
+            .eq('is_active', true)
+            .or('is_featured.eq.true,is_vidyas_pick.eq.true')
+            .order('created_at', { ascending: false })
+            .limit(48);
+          if (!bestRes.error && bestRes.data && bestRes.data.length > 0) {
+            rawProducts = bestRes.data;
+          }
+        }
+      } else if (categorySlug === 'sale') {
+        // First try products explicitly assigned to sale category
+        let res = await query.order('created_at', { ascending: false });
+        if (!res.error && res.data && res.data.length > 0) {
+          rawProducts = res.data;
+        } else {
+          // Query active products that have a discount on variants
+          const allRes = await supabase
+            .from('products')
+            .select(`
+              id,
+              slug,
+              name,
+              fabric,
+              occasion,
+              tags,
+              is_featured,
+              is_vidyas_pick,
+              created_at,
+              category_id,
+              category:categories!products_category_id_fkey(id, name, slug),
+              product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
+              product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
+              reviews!reviews_product_id_fkey(rating, is_published)
+            `, { count: 'exact' })
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+            .limit(48);
+          if (!allRes.error && allRes.data && allRes.data.length > 0) {
+            const onSale = allRes.data.filter((p: any) =>
+              (p.product_variants || []).some((v: any) => v.compare_at_price && v.compare_at_price > v.price) ||
+              (p.tags || []).some((t: string) => t.toLowerCase().includes('sale'))
+            );
+            rawProducts = onSale.length > 0 ? onSale : allRes.data;
+          }
+        }
+      } else {
+        const res = await query.order('created_at', { ascending: false });
+        if (!res.error && res.data && res.data.length > 0) {
+          rawProducts = res.data;
+        }
       }
     } catch (err) {
       // Non-blocking fallback
@@ -257,9 +360,20 @@ export async function getProductsByCategory(
 
   // Graceful fallback products from catalogue if database returned empty
   if (!rawProducts || rawProducts.length === 0) {
-    const matchingCatalogue = STORE_CATALOGUE.filter(
+    let matchingCatalogue = STORE_CATALOGUE.filter(
       (p) => (p.category || '').toLowerCase() === categorySlug.toLowerCase()
     );
+    if (matchingCatalogue.length === 0) {
+      if (categorySlug === 'best-sellers') {
+        matchingCatalogue = STORE_CATALOGUE.filter((p) => p.isVidhyasPick || (p.tags && p.tags.includes('bestseller')));
+        if (matchingCatalogue.length === 0) matchingCatalogue = STORE_CATALOGUE.slice(0, 8);
+      } else if (categorySlug === 'sale') {
+        matchingCatalogue = STORE_CATALOGUE.filter((p) => (p.discount && p.discount > 0) || (p.originalPrice && p.originalPrice > (p.price || 0)));
+        if (matchingCatalogue.length === 0) matchingCatalogue = STORE_CATALOGUE.slice(0, 6);
+      } else if (categorySlug === 'new-arrivals') {
+        matchingCatalogue = [...STORE_CATALOGUE];
+      }
+    }
     let mappedCatalogue = (matchingCatalogue.length > 0 ? matchingCatalogue : STORE_CATALOGUE).map(mapCatalogueProductToCard);
 
     if (filters.vidhyasPicksOnly) {
