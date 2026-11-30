@@ -105,6 +105,17 @@ export default function CouponsClient({ initialCoupons }: Props) {
     }
 
     setSaving(true);
+    // Convert date strings (YYYY-MM-DD) to IST-aware ISO timestamps:
+    // valid_from → start of that day in IST (00:00:00 IST = 18:30:00 UTC previous day)
+    // valid_until → end of that day in IST (23:59:59 IST = 18:29:59 UTC same day)
+    const toISTStartOfDay = (d: string) => {
+      // d = "YYYY-MM-DD"; IST is UTC+5:30, so midnight IST = 18:30 UTC previous day
+      return new Date(`${d}T00:00:00+05:30`).toISOString();
+    };
+    const toISTEndOfDay = (d: string) => {
+      return new Date(`${d}T23:59:59+05:30`).toISOString();
+    };
+
     const payload = {
       code: cleanCode,
       name: cleanName,
@@ -114,8 +125,8 @@ export default function CouponsClient({ initialCoupons }: Props) {
       max_discount_amount: maxDiscount,
       usage_limit: usageLimit,
       user_limit: userLimit,
-      valid_from: form.valid_from ? new Date(form.valid_from).toISOString() : null,
-      valid_until: form.valid_until ? new Date(form.valid_until).toISOString() : null,
+      valid_from: form.valid_from ? toISTStartOfDay(form.valid_from) : null,
+      valid_until: form.valid_until ? toISTEndOfDay(form.valid_until) : null,
       first_order_only: Boolean(form.first_order_only),
       is_active: Boolean(form.is_active),
     };
@@ -226,7 +237,9 @@ export default function CouponsClient({ initialCoupons }: Props) {
   }
 
   function isExpired(c: Coupon) {
-    return c.valid_until ? new Date(c.valid_until) < new Date() : false;
+    // A coupon expires only after the full day in IST has passed
+    if (!c.valid_until) return false;
+    return new Date(c.valid_until) < new Date();
   }
 
   function formatDate(dateStr: string | null) {
