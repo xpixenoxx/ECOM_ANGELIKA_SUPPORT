@@ -94,19 +94,19 @@ export default async function CookiePolicyPage() {
             id: 'sec-1',
             title: '1. What Are Cookies?',
             content:
-              'Cookies are small encrypted text files stored on your browser or device when you explore the Angelika Fashions digital atelier. They allow our website to recognize your preferences, remember your bag and wishlist selections, and deliver a tailored luxury shopping experience.',
+              'Cookies are small encrypted text files stored on your browser or device when you explore the Angelika Fashions digital boutique. They allow our website to recognize your preferences, remember your bag and wishlist selections, and deliver a tailored luxury shopping experience.',
           },
           {
             id: 'sec-2',
             title: '2. Categories of Cookies We Employ',
             content:
-              '• Essential Atelier Cookies: Vital for core functions such as shopping bag persistence, secure user authentication, and checkout flow.\n• Preference & Craft Cookies: Remember your selected size recommendations, currency settings, and recently viewed heirloom designs.\n• Analytical Performance Cookies: Help us anonymously evaluate how clients interact with collections and discover ways to optimize navigation speed.',
+              '• Essential Boutique Cookies: Vital for core functions such as shopping bag persistence, secure user authentication, and checkout flow.\n• Preference & Craft Cookies: Remember your selected size recommendations, currency settings, and recently viewed heirloom designs.\n• Analytical Performance Cookies: Help us anonymously evaluate how clients interact with collections and discover ways to optimize navigation speed.',
           },
           {
             id: 'sec-3',
             title: '3. Managing Your Cookie Preferences',
             content:
-              'You have complete autonomy over your cookie preferences. You can adjust your browser settings to decline or clear cookies at any time. Please note that disabling essential cookies may impact certain concierge and checkout features on our atelier platform.',
+              'You have complete autonomy over your cookie preferences. You can adjust your browser settings to decline or clear cookies at any time. Please note that disabling essential cookies may impact certain concierge and checkout features on our boutique platform.',
           },
           {
             id: 'sec-4',

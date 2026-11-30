@@ -118,7 +118,7 @@ const SILHOUETTE_PROFILES = [
 
 const DRAPE_STYLES = [
   { id: 'contoured', label: 'Contoured Drape', desc: 'Skims the torso cleanly with minimal ease' },
-  { id: 'classic', label: 'Classic Atelier Ease', desc: 'Comfortable movement with 2.5" seam safety (Recommended)' },
+  { id: 'classic', label: 'Classic Relaxed Ease', desc: 'Comfortable movement with 2.5" seam safety (Recommended)' },
   { id: 'flowing', label: 'Royal Flowing', desc: 'Generous, breezy volume for majestic movement' },
 ];
 
@@ -729,7 +729,7 @@ export function SizeFinderClient({ content }: { content: SizeFinderPageContent }
                   {/* Subtle Top Gold Banner */}
                   <div className="text-center space-y-1">
                     <span className="text-[10px] font-semibold tracking-[0.24em] uppercase text-[var(--color-gold-text)]">
-                      ✦ Atelier Fit Certificate ✦
+                      ✦ Custom Fit Certificate ✦
                     </span>
                     <h3 className="font-serif text-base text-[var(--color-ink)]">
                       Recommended for {currentSilhouette.name}
@@ -1037,7 +1037,7 @@ export function SizeFinderClient({ content }: { content: SizeFinderPageContent }
             {/* Live WhatsApp Styling Support */}
             <div className="rounded-2xl bg-[var(--color-ink)] text-white p-8 sm:p-10 text-center space-y-4">
               <span className="text-[10px] font-semibold tracking-[0.24em] uppercase text-[var(--color-gold)]">
-                Direct Atelier Verification
+                Direct Master Tailor Verification
               </span>
               <h3 className="font-serif text-2xl sm:text-3xl font-normal">
                 {guide.whatsappTitle}

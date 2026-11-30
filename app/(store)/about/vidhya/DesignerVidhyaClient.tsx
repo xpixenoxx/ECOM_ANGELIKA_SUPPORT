@@ -24,7 +24,7 @@ export function DesignerVidhyaClient({
   };
 
   const story = initialContent?.story || {
-    eyebrow: 'HERITAGE & ATELIER PHILOSOPHY',
+    eyebrow: 'HERITAGE & DESIGN PHILOSOPHY',
     title: 'Reinventing Handloom Couture for the Contemporary Woman',
     paragraphs: [
       'Trained in the historic weaving heartlands of Varanasi, Chanderi, and Kanchipuram, Vidhya established Angelika Fashions to bridge the generational divide between timeless Indian textiles and effortless modern silhouettes.',
@@ -42,7 +42,7 @@ export function DesignerVidhyaClient({
   };
 
   const tenets = initialContent?.tenets || {
-    title: "The Three Tenets of Vidhya's Atelier",
+    title: "The Three Tenets of Vidhya's Craft",
     items: [
       {
         number: '1.',
@@ -139,7 +139,7 @@ export function DesignerVidhyaClient({
 
           <div className="md:col-span-7 space-y-4">
             <span className="text-[10px] font-semibold tracking-widest uppercase text-[var(--color-gold)]">
-              {story.eyebrow || 'HERITAGE & ATELIER PHILOSOPHY'}
+              {story.eyebrow || 'HERITAGE & DESIGN PHILOSOPHY'}
             </span>
             <h2 className="font-serif text-2xl text-[var(--color-ink)] font-normal">
               {story.title || 'Reinventing Handloom Couture for the Contemporary Woman'}
@@ -175,7 +175,7 @@ export function DesignerVidhyaClient({
         {tenets?.items && tenets.items.length > 0 && (
           <div className="space-y-6 bg-white border border-[#EAE4D9] rounded-2xl p-6 sm:p-10 shadow-xs mb-10">
             <h3 className="font-serif text-xl text-[var(--color-ink)] font-normal">
-              {tenets.title || "The Three Tenets of Vidhya's Atelier"}
+              {tenets.title || "The Three Tenets of Vidhya's Craft"}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
               {tenets.items.map((tenet, idx) => (

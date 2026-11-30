@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
       'Client Concierge & Private Styling | Angelika Fashions',
     description:
       contactContent?.seo?.metaDescription ||
-      'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and atelier appointments.',
+      'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and boutique appointments.',
   };
 }
 

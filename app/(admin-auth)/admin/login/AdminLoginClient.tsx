@@ -111,7 +111,7 @@ export function AdminLoginClient() {
               Angelika Fashions
             </span>
             <span className="text-[10px] uppercase tracking-[0.26em] text-[#C9A84C] font-semibold">
-              Atelier Admin Console
+              Boutique Admin Console
             </span>
           </div>
         </div>
@@ -260,7 +260,7 @@ export function AdminLoginClient() {
       </main>
 
       <footer className="relative z-10 px-6 py-4 text-center text-[11px] text-[#6E695F] border-t border-white/5">
-        Angelika Fashions Atelier Administration · Authorized Personnel Only
+        Angelika Fashions Boutique Administration · Authorized Personnel Only
       </footer>
     </div>
   );

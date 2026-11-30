@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title:
       vidhyaContent?.seo?.metaTitle ||
-      'Meet Designer Vidhya | Angelika Fashions Atelier',
+      'Meet Designer Vidhya | Angelika Fashions Boutique',
     description:
       vidhyaContent?.seo?.metaDescription ||
       'Discover the artisanal journey, design philosophy, and master craft heritage of Designer Vidhya at Angelika Fashions.',

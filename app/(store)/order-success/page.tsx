@@ -29,7 +29,7 @@ function formatFulfillmentStatus(status?: string | null): string {
     out_for_delivery: 'Out for Delivery',
     delivered: 'Delivered',
     delivery_failed: 'Delivery Attempt Pending',
-    rto: 'Returning to Atelier',
+    rto: 'Returning to Boutique',
     returned: 'Returned',
     cancelled: 'Cancelled',
   };
@@ -281,7 +281,7 @@ function OrderSuccessContent() {
   };
 
   const whatsappMessage = encodeURIComponent(
-    `Hello Angelika Atelier Concierge, I placed order ${orderNumber} (${isCod ? 'COD' : 'Prepaid'}). Customer: ${customerName}. Tracking link: ${fullTrackUrl}`
+    `Hello Angelika Fashions Concierge, I placed order ${orderNumber} (${isCod ? 'COD' : 'Prepaid'}). Customer: ${customerName}. Tracking link: ${fullTrackUrl}`
   );
 
   // STATE 1: PAYMENT VERIFICATION PENDING (NEVER SHOW FALSE "ORDER CONFIRMED")
@@ -422,7 +422,7 @@ function OrderSuccessContent() {
             Thank You, {customerName}
           </h1>
           <p className="text-[var(--color-slate)] max-w-lg mx-auto text-sm sm:text-base mb-8">
-            Your order has been verified and registered in our atelier queue. Order confirmation details are recorded for{' '}
+            Your order has been verified and registered in our dispatch queue. Order confirmation details are recorded for{' '}
             <strong className="text-[var(--color-ink)] font-semibold">{order.email}</strong>.
           </p>
 

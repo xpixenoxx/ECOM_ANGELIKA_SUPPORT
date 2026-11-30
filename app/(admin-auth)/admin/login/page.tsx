@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Admin Portal Sign In | Angelika Fashions',
-  description: 'Authorized staff sign-in for the Angelika Fashions Atelier Administration Console.',
+  description: 'Authorized staff sign-in for the Angelika Fashions Boutique Administration Console.',
   robots: {
     index: false,
     follow: false,

@@ -188,37 +188,37 @@ export function AccountClient({ initialData }: { initialData: CustomerAccountOve
   return (
     <div className="min-h-screen bg-[#EFEAE2] py-8 sm:py-10">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Obsidian Member Header Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-[#161310] text-[#FAF6F0] border border-[#C9A84C]/35 p-6 sm:p-8 shadow-[0_20px_50px_rgba(22,19,16,0.2)]">
+        {/* Editorial Member Header Banner */}
+        <section className="relative overflow-hidden rounded-3xl bg-[#FAF8F5] text-[#1A1A1A] border border-[#E5DDD2] p-6 sm:p-8 shadow-[0_12px_32px_rgba(26,26,26,0.06)]">
           <div
-            className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full opacity-20"
-            style={{ background: 'radial-gradient(circle, #C9A84C 0%, transparent 70%)' }}
+            className="pointer-events-none absolute -top-24 -right-16 w-72 h-72 rounded-full opacity-35"
+            style={{ background: 'radial-gradient(circle, #F3E6C8 0%, transparent 70%)' }}
             aria-hidden="true"
           />
 
           <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start sm:items-center gap-4">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#241E18] border border-[#C9A84C]/50 flex items-center justify-center font-display text-2xl font-semibold text-[#E6C77A] shrink-0">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F4EFE6] border border-[#C9A84C]/40 flex items-center justify-center font-display text-2xl font-semibold text-[#8B6E20] shrink-0 shadow-xs">
                 {displayName.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.14em] bg-[#241F19] border border-[#C9A84C]/50 text-[#E6C77A]">
-                    <Crown className="w-3 h-3" /> Angelika Circle · {loyalty.tierLabel}
+                  <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.14em] bg-[#F7F1E3] border border-[#C9A84C]/50 text-[#8B6E20]">
+                    <Crown className="w-3 h-3 text-[#A4832E]" /> Angelika Circle · {loyalty.tierLabel}
                   </span>
                   {isAdminStaff && (
                     <Link
                       href="/admin"
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.12em] bg-[#C9A84C] text-[#161310] hover:bg-[#DFBE63] transition-colors"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.12em] bg-[#C9A84C] text-[#1A1A1A] hover:bg-[#DFBE63] transition-colors font-medium shadow-xs"
                     >
-                      <LayoutDashboard className="w-3 h-3" /> Atelier Admin →
+                      <LayoutDashboard className="w-3 h-3" /> Boutique Admin →
                     </Link>
                   )}
                 </div>
-                <h1 className="font-display text-2xl sm:text-4xl font-medium tracking-tight text-[#FAF6F0] mt-1.5 truncate">
+                <h1 className="font-display text-2xl sm:text-4xl font-medium tracking-tight text-[#1A1A1A] mt-1.5 truncate">
                   Welcome back, {displayName}
                 </h1>
-                <p className="text-xs sm:text-sm text-[#BEB5A7] mt-0.5 truncate">
+                <p className="text-xs sm:text-sm text-[#6B6258] mt-0.5 truncate">
                   {profile.email} · Member since {formatOrderDate(profile.created_at)}
                 </p>
               </div>
@@ -227,22 +227,22 @@ export function AccountClient({ initialData }: { initialData: CustomerAccountOve
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/account/orders"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-[0.14em] bg-[#C9A84C] text-[#161310] hover:bg-[#DFBE63] transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-[0.14em] bg-[#C9A84C] text-[#1A1A1A] hover:bg-[#DFBE63] transition-colors shadow-xs"
               >
                 <Package className="w-4 h-4" />
                 My Orders ({orders.length})
               </Link>
               <Link
                 href="/shop"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-[0.14em] bg-[#25201A] text-[#FAF6F0] border border-[#FAF6F0]/15 hover:border-[#C9A84C]/60 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-[0.14em] bg-[#FFFFFF] text-[#1A1A1A] border border-[#D8CEC0] hover:border-[#C9A84C] hover:bg-[#FAF8F4] transition-colors shadow-2xs"
               >
-                <ShoppingBag className="w-4 h-4 text-[#E6C77A]" />
+                <ShoppingBag className="w-4 h-4 text-[#8B6E20]" />
                 Shop Boutique
               </Link>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#F5B8B4] hover:bg-[#3A1E1C] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#A82820] hover:bg-[#FDF2F2] transition-colors cursor-pointer border border-[#F3D6D4]"
                 aria-label="Sign out of your account"
               >
                 <LogOut className="w-4 h-4" />
@@ -272,18 +272,18 @@ export function AccountClient({ initialData }: { initialData: CustomerAccountOve
                     value={tab.id}
                     className={`relative px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all border ${
                       isSelected
-                        ? '!bg-[#161310] !text-[#FAF6F0] !bg-none border-[#161310] shadow-xs after:content-[""] after:absolute after:inset-x-4 after:bottom-0 after:border-b-2 after:border-[#C9A84C]'
+                        ? '!bg-[#1A1A1A] !text-[#FAF8F5] !bg-none border-[#1A1A1A] shadow-xs'
                         : 'bg-transparent text-[#5A544B] border-transparent hover:bg-[#FAF8F4] hover:text-[#1A1A1A]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-2">
-                      <Icon className={`w-4 h-4 ${isSelected ? 'text-[#E6C77A]' : 'text-[#A4832E]'}`} />
+                      <Icon className={`w-4 h-4 ${isSelected ? 'text-[#C9A84C]' : 'text-[#A4832E]'}`} />
                       <span>{tab.label}</span>
                       {tab.count !== undefined && (
                         <span
                           className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                             isSelected
-                              ? 'bg-[#2C261F] text-[#E6C77A]'
+                              ? 'bg-[#332E28] text-[#FAF8F5]'
                               : 'bg-[#F3EEE8] text-[#5A544B]'
                           }`}
                         >
@@ -382,29 +382,29 @@ export function AccountClient({ initialData }: { initialData: CustomerAccountOve
               </button>
             </div>
 
-            {/* Atelier Broadcasts (if active) */}
+            {/* Boutique Broadcasts (if active) */}
             {circleUpdates.length > 0 && (
-              <div className="rounded-2xl bg-[#161310] text-[#FAF6F0] border border-[#C9A84C]/35 p-5 sm:p-6">
-                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E6C77A] mb-3">
+              <div className="rounded-2xl bg-[#FAF8F5] text-[#1A1A1A] border border-[#E5DDD2] p-5 sm:p-6 shadow-xs">
+                <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#74590E] mb-3">
                   <Megaphone className="w-3.5 h-3.5" />
-                  <span>Latest Atelier Dispatches</span>
+                  <span>Latest Boutique Dispatches</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {circleUpdates.slice(0, 2).map((u) => (
                     <Link
                       key={u.id}
                       href={u.cta_link || '/shop'}
-                      className="rounded-xl bg-[#211C16] border border-[#FAF6F0]/10 hover:border-[#C9A84C]/50 p-4 flex items-center justify-between gap-3 transition-colors"
+                      className="rounded-xl bg-[#FFFFFF] border border-[#E5DDD2] hover:border-[#C9A84C] p-4 flex items-center justify-between gap-3 transition-colors shadow-2xs"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#FAF6F0] truncate">{u.title}</p>
+                        <p className="text-sm font-semibold text-[#1A1A1A] truncate">{u.title}</p>
                         {(u.content || u.subject) && (
-                          <p className="text-xs text-[#BEB5A7] mt-0.5 line-clamp-1">
+                          <p className="text-xs text-[#6B6258] mt-0.5 line-clamp-1">
                             {u.content || u.subject}
                           </p>
                         )}
                       </div>
-                      <ArrowRight className="w-4 h-4 text-[#E6C77A] shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-[#A4832E] shrink-0" />
                     </Link>
                   ))}
                 </div>
@@ -475,7 +475,7 @@ export function AccountClient({ initialData }: { initialData: CustomerAccountOve
                                 </span>
                               </div>
                               <p className="text-sm font-medium text-[#1A1A1A] truncate mt-1">
-                                {firstItem?.product_name || 'Atelier Ensemble'}
+                                {firstItem?.product_name || 'Couture Ensemble'}
                                 {order.items.length > 1 ? ` + ${order.items.length - 1} more` : ''}
                               </p>
                               <p className="text-xs text-[#6B6258] mt-0.5">

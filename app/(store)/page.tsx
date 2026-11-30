@@ -22,7 +22,7 @@ const homeJsonLd = {
         name: 'Vidhya',
         jobTitle: 'Founder & Creative Director',
       },
-      description: 'Angelika Fashions is an Indian luxury couture atelier curating handcrafted ethnic wear, kurtis, salwars, lehengas, and sarees.',
+      description: 'Angelika Fashions is an Indian luxury couture brand curating handcrafted ethnic wear, kurtis, salwars, lehengas, and sarees.',
       sameAs: [
         'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5',
         'https://facebook.com/angelikafashions',

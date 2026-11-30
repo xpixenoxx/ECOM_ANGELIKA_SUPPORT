@@ -107,7 +107,7 @@ export function ProductClient({
   }, []);
 
   const currentColor = product.colors[selectedColor] ??
-    product.colors[0] ?? { name: 'Atelier Edition', value: 'default', hex: '#E8E2D8', images: [] };
+    product.colors[0] ?? { name: 'Signature Edition', value: 'default', hex: '#E8E2D8', images: [] };
 
   const activeVariant =
     product.variants?.find(
@@ -332,12 +332,12 @@ export function ProductClient({
   const colorLabel =
     currentColor?.name && currentColor.name !== 'Default'
       ? currentColor.name
-      : product.fabric || 'Atelier Ivory';
+      : product.fabric || 'Ivory Silk';
 
   const editorialDescription =
     product.description ||
     product.shortDescription ||
-    'Handcrafted with refined artisanal detailing at the Angelika atelier.';
+    'Handcrafted with refined artisanal detailing at Angelika Fashions.';
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#1A1A1A] pb-24 lg:pb-16">
@@ -827,7 +827,7 @@ export function ProductClient({
                 <div className="pb-4 text-[12px] leading-[1.65] text-[#5C5852] space-y-2.5">
                   <p>
                     Need custom sleeve adjustments, drape styling advice, or matching dupatta
-                    recommendations from Vidhya&apos;s atelier desk?
+                    recommendations from Vidhya&apos;s styling desk?
                   </p>
                   <div className="flex flex-wrap items-center gap-4 pt-1">
                     <button
@@ -835,7 +835,7 @@ export function ProductClient({
                       onClick={shareOnWhatsApp}
                       className="text-[11.5px] text-[#1A1A1A] underline underline-offset-4 hover:text-[#74590E] cursor-pointer"
                     >
-                      Message Atelier Concierge
+                      Message Boutique Concierge
                     </button>
                     {relatedProducts.length > 0 && (
                       <button
@@ -1030,7 +1030,7 @@ export function ProductClient({
             </div>
           ) : (
             <p className="text-[12.5px] text-[#5C5852]">
-              Standard Indian boutique sizing applies. Contact our atelier concierge for custom
+              Standard Indian boutique sizing applies. Contact our boutique concierge for custom
               tailoring measurements.
             </p>
           )}

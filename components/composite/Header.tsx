@@ -863,8 +863,8 @@ function AccountDropdown({ user, isLoading }: AccountDropdownProps) {
                   ✦ Angelika Circle · {tierLabel}
                 </span>
                 {isAdminUser && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#161310] text-[#E6C77A]">
-                    Atelier Staff
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#1A1A1A] text-[#E6C77A]">
+                    Boutique Staff
                   </span>
                 )}
               </div>
@@ -909,7 +909,7 @@ function AccountDropdown({ user, isLoading }: AccountDropdownProps) {
                         <rect x="14" y="14" width="7" height="7" rx="1" />
                         <rect x="3" y="14" width="7" height="7" rx="1" />
                       </svg>
-                      <span className="font-semibold text-[#161310]">Atelier Admin Portal</span>
+                      <span className="font-semibold text-[#161310]">Boutique Admin Portal</span>
                     </span>
                     <span className="text-[11px] text-[#74590E]">→</span>
                   </Link>

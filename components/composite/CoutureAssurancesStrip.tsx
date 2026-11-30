@@ -18,13 +18,13 @@ export interface CoutureAssurancesStripProps {
 const DEFAULT_EYEBROWS = [
   'Complimentary Dispatch',
   'Effortless Care',
-  'Vidhya Atelier',
+  'Vidhya Couture',
   'Signature Packaging',
 ];
 
 export function CoutureAssurancesStrip({
   items,
-  eyebrow = 'THE ANGELIKA ATELIER PROMISE',
+  eyebrow = 'THE ANGELIKA COUTURE PROMISE',
   showGrid = true,
   showWaves = true,
   className,
@@ -43,7 +43,7 @@ export function CoutureAssurancesStrip({
 
   return (
     <section
-      aria-label="Atelier service assurances"
+      aria-label="Couture service assurances"
       className={cn(
         'relative overflow-x-clip border-y-[1.5px] border-[#C9B38C] bg-[#F4ECE0]',
         compactPreview ? 'py-7' : 'py-10 sm:py-12 lg:py-14',

@@ -46,7 +46,7 @@ const STATUS_TABS = [
   { key: 'cancelled', label: 'Cancelled' },
 ] as const;
 
-const STEP_LABELS = ['Confirmed', 'Atelier Prep', 'Dispatched', 'Delivered'] as const;
+const STEP_LABELS = ['Confirmed', 'Couture Prep', 'Dispatched', 'Delivered'] as const;
 
 function getOrderStepIndex(status: string): number {
   const s = (status || '').toLowerCase();
@@ -376,17 +376,17 @@ export default function OrdersClient({
             <p className="text-[11px] text-[#6B6258] mt-0.5">Successfully received</p>
           </div>
 
-          <div className="rounded-2xl bg-[#161310] text-[#FAF6F0] border border-[#C9A84C]/35 p-4 sm:p-5 shadow-xs">
+          <div className="rounded-2xl bg-[#FAF8F5] text-[#1A1A1A] border border-[#E5DDD2] p-4 sm:p-5 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C9A84C]">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#74590E]">
                 Total Wardrobe
               </span>
-              <Sparkles className="w-4 h-4 text-[#E6C77A]" />
+              <Sparkles className="w-4 h-4 text-[#A4832E]" />
             </div>
-            <p className="font-display text-3xl font-semibold text-[#FAF6F0] mt-2">
+            <p className="font-display text-3xl font-semibold text-[#1A1A1A] mt-2">
               ₹{formatRupees(kpis.totalInvested)}
             </p>
-            <p className="text-[11px] text-[#BEB5A7] mt-0.5">Completed &amp; active value</p>
+            <p className="text-[11px] text-[#6B6258] mt-0.5">Completed &amp; active value</p>
           </div>
         </section>
 
@@ -405,14 +405,14 @@ export default function OrdersClient({
                     onClick={() => setSelectedStatus(tab.key)}
                     className={`flex-none inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
                       active
-                        ? 'bg-[#161310] text-[#FAF6F0] border-[#161310] shadow-xs'
+                        ? 'bg-[#1A1A1A] text-[#FAF8F5] border-[#1A1A1A] shadow-xs'
                         : 'bg-[#FAF8F4] text-[#5A544B] border-[#EAE2D6] hover:border-[#C9A84C] hover:text-[#1A1A1A]'
                     }`}
                   >
                     <span>{tab.label}</span>
                     <span
                       className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        active ? 'bg-[#2C261F] text-[#E6C77A]' : 'bg-[#EFEAE2] text-[#6B6258]'
+                        active ? 'bg-[#332E28] text-[#FAF8F5]' : 'bg-[#EFEAE2] text-[#6B6258]'
                       }`}
                     >
                       {count}
@@ -483,7 +483,7 @@ export default function OrdersClient({
             </h2>
             <p className="text-sm text-[#5A544B] max-w-md mx-auto mt-2">
               {orders.length === 0
-                ? 'Discover handcrafted silk kurtis, heritage sarees, and festive ensembles crafted at our Hyderabad atelier.'
+                ? 'Discover handcrafted silk kurtis, heritage sarees, and festive ensembles crafted by our Hyderabad master artisans.'
                 : 'Try adjusting your status filter or clearing your search term.'}
             </p>
             <div className="mt-6 flex items-center justify-center gap-3">
@@ -772,7 +772,7 @@ export default function OrdersClient({
                       ) : !isCancelled ? (
                         <span className="inline-flex items-center gap-1.5 text-[#6B6258]">
                           <Sparkles className="w-3.5 h-3.5 text-[#A4832E]" />
-                          Atelier quality inspection &amp; Shiprocket dispatch active
+                          Couture quality inspection &amp; Shiprocket dispatch active
                         </span>
                       ) : (
                         <span className="text-[#7A7065]">Order closed</span>

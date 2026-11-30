@@ -109,8 +109,8 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
 
   const {
     header = {
-      badge: 'ANGELIKA ATELIER · CLIENT CONCIERGE',
-      title: 'Private Styling & Atelier Concierge',
+      badge: 'ANGELIKA COUTURE · CLIENT CONCIERGE',
+      title: 'Private Styling & Boutique Concierge',
       description:
         'Whether you are curating a bridal trousseau, seeking bespoke blouse measurements, or tracking an heirloom dispatch—designer Vidhya and our stylists assist you directly.',
     },
@@ -123,10 +123,10 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
       submitButtonText: 'Submit Concierge Request',
       successTitle: 'Concierge Request Logged',
       successDescription:
-        'Thank you for writing to Angelika Atelier. A senior stylist will respond personally within 2–4 business hours.',
+        'Thank you for writing to Angelika Fashions. A senior stylist will respond personally within 2–4 business hours.',
     },
     quickAnswers = {
-      title: 'Atelier Quick Answers',
+      title: 'Boutique Quick Answers',
       faqs: [],
       viewAllText: 'Explore Complete FAQ Guide',
       viewAllLink: '/faq',
@@ -271,7 +271,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
             <div className="inline-flex items-center gap-2.5 mb-3">
               <span className="h-[1.5px] w-7 bg-[#9E7820]" aria-hidden="true" />
               <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#74590E]">
-                {header.badge || 'ANGELIKA ATELIER · CLIENT CONCIERGE'}
+                {header.badge || 'ANGELIKA COUTURE · CLIENT CONCIERGE'}
               </span>
             </div>
 
@@ -445,7 +445,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
                 <div className="h-[3px] w-full bg-gradient-to-r from-[#C9A84C] via-[#E6C770] to-[#74590E]" aria-hidden="true" />
                 <div className="px-6 sm:px-8 pt-7 pb-5 border-b border-[#EFE9DF]">
                   <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#74590E] block mb-1.5">
-                    Bespoke Atelier Desk
+                    Bespoke Styling Desk
                   </span>
                   <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#161310]">
                     {form.title}
@@ -758,7 +758,7 @@ function ContactContent({ content, liveConcierge }: ContactClientProps) {
               {/* Instagram Atelier Card */}
               <div className="rounded-2xl bg-[#161310] text-[#FAF8F5] p-6 sm:p-7 border border-[#2E2924]">
                 <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#C9A84C] block mb-1.5">
-                  Atelier Stories &amp; Drops
+                  Boutique Stories &amp; Drops
                 </span>
                 <h3 className="font-display text-2xl font-medium text-[#FFFFFF]">
                   Follow @angelika_fashions

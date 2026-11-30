@@ -1272,7 +1272,7 @@ export default function CheckoutPage() {
                 {/* Collapsible Optional Gift Wrap & Delivery Note (keeps checkout super clean!) */}
                 <details className="pt-2 border-t border-[#ECE6DC] group">
                   <summary className="text-xs font-semibold text-[#7A5E12] cursor-pointer list-none flex items-center justify-between py-1 select-none">
-                    <span>+ Add Complimentary Gift Wrap or Atelier Delivery Note (Optional)</span>
+                    <span>+ Add Complimentary Gift Wrap or Boutique Delivery Note (Optional)</span>
                     <span className="text-[#8E8477] group-open:rotate-180 transition-transform">▾</span>
                   </summary>
                   <div className="pt-3 space-y-3">
@@ -1305,11 +1305,11 @@ export default function CheckoutPage() {
                       </div>
                     )}
                     <div>
-                      <label htmlFor="atelier-notes" className="block text-xs font-semibold text-[#332E28] mb-1.5">
+                      <label htmlFor="boutique-notes" className="block text-xs font-semibold text-[#332E28] mb-1.5">
                         Tailoring / Delivery Note
                       </label>
                       <textarea
-                        id="atelier-notes"
+                        id="boutique-notes"
                         rows={2}
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
@@ -1659,7 +1659,7 @@ export default function CheckoutPage() {
               </div>
               <div>
                 <p className="font-bold text-[#1A1A1A]">Easy Returns</p>
-                <p className="text-[10px] text-[#7A7165]">Atelier Support</p>
+                <p className="text-[10px] text-[#7A7165]">Boutique Support</p>
               </div>
             </div>
           </aside>

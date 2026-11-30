@@ -129,41 +129,41 @@ export function LoyaltyPortalView({
 
   return (
     <div className="space-y-7">
-      {/* Obsidian Luxury Hero Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-[#161310] text-[#FAF6F0] border border-[#C9A84C]/35 p-6 sm:p-9 shadow-[0_20px_50px_rgba(22,19,16,0.22)]">
+      {/* Editorial Luxury Membership Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-[#FAF8F5] text-[#1A1A1A] border border-[#E5DDD2] p-6 sm:p-9 shadow-[0_12px_32px_rgba(26,26,26,0.06)]">
         <div
-          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-20"
-          style={{ background: 'radial-gradient(circle, #C9A84C 0%, transparent 70%)' }}
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full opacity-35"
+          style={{ background: 'radial-gradient(circle, #F3E6C8 0%, transparent 70%)' }}
           aria-hidden="true"
         />
 
         <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-3 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#241F19] border border-[#C9A84C]/45 text-[#E6C77A] text-[11px] font-semibold uppercase tracking-[0.16em]">
-              <Crown className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F7F1E3] border border-[#C9A84C]/45 text-[#8B6E20] text-[11px] font-semibold uppercase tracking-[0.16em]">
+              <Crown className="w-3.5 h-3.5 text-[#A4832E]" />
               <span>Angelika Circle · {loyalty.tierLabel} Tier</span>
             </div>
 
-            <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#FAF6F0]">
-              {memberName}&apos;s Atelier Privileges
+            <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#1A1A1A]">
+              {memberName}&apos;s Exclusive Privileges
             </h2>
-            <p className="text-sm text-[#CEC6BA] leading-relaxed">
+            <p className="text-sm text-[#5C5347] leading-relaxed">
               Earn points on every handcrafted piece and convert them directly into personal single-use checkout vouchers valid across the entire boutique.
             </p>
           </div>
 
           <div className="flex flex-col sm:items-end gap-3 shrink-0">
-            <div className="rounded-2xl bg-[#211C16] border border-[#C9A84C]/30 px-6 py-4 min-w-[210px]">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-[#B8AE9F] font-semibold">
+            <div className="rounded-2xl bg-[#FFFFFF] border border-[#E5DDD2] px-6 py-4 min-w-[210px] shadow-xs">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-[#7A7065] font-semibold">
                 Available Balance
               </p>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="font-display text-4xl sm:text-5xl font-semibold text-[#E6C77A]">
+                <span className="font-display text-4xl sm:text-5xl font-semibold text-[#8B6E20]">
                   {loyalty.currentPoints.toLocaleString('en-IN')}
                 </span>
-                <span className="text-xs uppercase tracking-[0.14em] text-[#C9C1B4]">Points</span>
+                <span className="text-xs uppercase tracking-[0.14em] text-[#6B6258] font-medium">Points</span>
               </div>
-              <p className="text-[11px] text-[#A89E90] mt-1">
+              <p className="text-[11px] text-[#7A7065] mt-1">
                 Lifetime earned: {loyalty.lifetimePointsEarned.toLocaleString('en-IN')} pts
               </p>
             </div>
@@ -171,7 +171,7 @@ export function LoyaltyPortalView({
             {embedded && (
               <Link
                 href="/account/loyalty"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#E6C77A] hover:text-[#FAF6F0] transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#8B6E20] hover:text-[#1A1A1A] transition-colors"
               >
                 Open Full Loyalty Lounge <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -180,22 +180,22 @@ export function LoyaltyPortalView({
         </div>
 
         {/* Tier Progress Bar */}
-        <div className="relative mt-7 pt-5 border-t border-[#FAF6F0]/12">
+        <div className="relative mt-7 pt-5 border-t border-[#EAE2D6]">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
-            <span className="text-[#CEC6BA]">
-              Current Status: <strong className="text-[#FAF6F0]">{loyalty.tierLabel}</strong>
+            <span className="text-[#5C5347]">
+              Current Status: <strong className="text-[#1A1A1A]">{loyalty.tierLabel}</strong>
             </span>
             {loyalty.nextTierLabel ? (
-              <span className="text-[#E6C77A] font-medium">
+              <span className="text-[#8B6E20] font-medium">
                 {loyalty.pointsToNextTier.toLocaleString('en-IN')} pts to unlock {loyalty.nextTierLabel}
               </span>
             ) : (
-              <span className="text-[#E6C77A] font-medium">✦ Highest Atelier Prestige Unlocked</span>
+              <span className="text-[#8B6E20] font-medium">✦ Highest Tier Prestige Unlocked</span>
             )}
           </div>
-          <div className="h-2.5 w-full rounded-full bg-[#2B251E] overflow-hidden">
+          <div className="h-2.5 w-full rounded-full bg-[#EDE5D8] overflow-hidden">
             <div
-              className="h-full rounded-full transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-[#C9A84C] to-[#E6C77A] transition-all duration-500"
               style={{
                 width: `${Math.max(4, loyalty.tierProgress)}%`,
                 background: 'linear-gradient(90deg, #A4832E 0%, #E6C77A 100%)',

@@ -146,7 +146,7 @@ export function CategoryPageClient({
   const showCategoryNav = isKurtis ? kurtisContent?.showCategoryStrip !== false : true;
   const showSidebar = isKurtis ? kurtisContent?.showSidebar !== false : true;
   const showStyling = isKurtis && kurtisContent?.showStylingGuide !== false;
-  const stylingBadge = isKurtis && kurtisContent?.stylingBadge ? kurtisContent.stylingBadge : 'ATELIER NOTES & STYLING';
+  const stylingBadge = isKurtis && kurtisContent?.stylingBadge ? kurtisContent.stylingBadge : 'COUTURE NOTES & STYLING';
 
   const activeCategoryCheckboxes = useMemo(() => {
     const active = storeCategories.filter((c) => c.is_active !== false);
@@ -986,7 +986,7 @@ export function CategoryPageClient({
             <div className="max-w-4xl mx-auto rounded-2xl bg-[var(--color-ink)] text-white p-6 sm:p-10 border border-[var(--color-gold)]/40 shadow-lg flex flex-col md:flex-row items-center justify-between gap-6">
               <div className="space-y-2 text-center md:text-left">
                 <span className="inline-block px-3 py-0.5 rounded-full bg-[var(--color-gold)]/20 border border-[var(--color-gold)]/40 text-[var(--color-gold)] text-[10px] font-bold uppercase tracking-widest">
-                  Personal Atelier Concierge
+                  Personal Styling Concierge
                 </span>
                 <h2 className="text-[var(--font-display)] text-2xl sm:text-3xl font-normal text-white">
                   {activeCategoryContent.concierge.title || 'Need Bespoke Sizing or Styling?'}

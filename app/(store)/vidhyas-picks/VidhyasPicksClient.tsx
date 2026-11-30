@@ -475,7 +475,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
   // Dynamic Content Accessors with clean defaults
   const header = content?.header || {
     eyebrowBadge: "FOUNDER'S CURATION",
-    badgeSubtitle: 'Handpicked Atelier Edit',
+    badgeSubtitle: 'Handpicked Boutique Edit',
     title: "Vidhya's Personal Picks",
     titleHighlight: 'Personal',
     description:
@@ -491,7 +491,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
   };
 
   const concierge = content?.concierge || {
-    badge: 'ATELIER CONCIERGE',
+    badge: 'BOUTIQUE CONCIERGE',
     title: 'Need Draping, Blouse Cut, or Sizing Advice?',
     description:
       'Connect directly with Vidhya’s styling desk for drape guidance, custom blouse tailoring, and fabric matching.',

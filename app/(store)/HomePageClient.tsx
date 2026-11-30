@@ -88,13 +88,13 @@ const defaultCoutureFeatures = [
     icon: 'returns',
     eyebrow: 'Effortless Care',
     title: '15-Day Exchanges',
-    desc: 'Seamless size exchanges & atelier-assisted returns',
-    description: 'Seamless size exchanges & atelier-assisted returns',
+    desc: 'Seamless size exchanges & dedicated concierge returns',
+    description: 'Seamless size exchanges & dedicated concierge returns',
     href: '/returns',
   },
   {
     icon: 'styling',
-    eyebrow: 'Vidhya Atelier',
+    eyebrow: 'Vidhya Couture',
     title: 'Personal Styling',
     desc: 'Private drape & trousseau guidance with Vidhya',
     description: 'Private drape & trousseau guidance with Vidhya',
@@ -443,7 +443,7 @@ export default function HomePageClient({
                   {String(displayTitle).replace(/elegancesss/gi, 'Elegance')}
                 </h2>
                 <p className="mt-2.5 text-sm font-medium text-[#3D362E] max-w-xl mx-auto">
-                  Explore complete handloom silhouettes styled by our atelier — tap any numbered pin to inspect and add pieces directly to your bag.
+                  Explore complete handloom silhouettes styled by our boutique — tap any numbered pin to inspect and add pieces directly to your bag.
                 </p>
               </div>
               <ShopTheLookClient
@@ -547,7 +547,7 @@ export default function HomePageClient({
         const headingHighlight = bs?.headingHighlight ?? (bs?.title ? '' : 'Love');
         const headingSuffix = bs?.headingSuffix ?? (bs?.title || ', Worn with Pride');
         const imageUrl = bs?.image || '/images/vidhya-story.jpg';
-        const imageAlt = bs?.imageAlt || 'Vidhya in her atelier';
+        const imageAlt = bs?.imageAlt || 'Vidhya designing in her studio';
         const paragraphs = Array.isArray(bs?.storyParagraphs) && bs.storyParagraphs.length > 0
           ? bs.storyParagraphs
           : (bs?.story
@@ -574,12 +574,12 @@ export default function HomePageClient({
             aria-labelledby="brand-story-heading"
             className="relative overflow-x-clip bg-[#F7F1E7] border-t border-[#D8C7A8]"
           >
-            {/* Subtle Editorial Atelier Background Monogram Whisper */}
+            {/* Subtle Editorial Background Monogram Whisper */}
             <div
               aria-hidden="true"
               className="pointer-events-none select-none absolute -right-8 top-6 font-display text-[clamp(5.5rem,14vw,13rem)] font-bold uppercase tracking-[0.18em] text-[#D8C5A3]/30 leading-none hidden lg:block"
             >
-              ATELIER
+              ANGELIKA
             </div>
 
             <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-14 py-14 sm:py-20 lg:py-24">
@@ -621,7 +621,7 @@ export default function HomePageClient({
                       </blockquote>
                       <figcaption className="mt-3 pt-2.5 border-t border-[#E6D9C2] flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#6B4E08]">
                         <span>Vidhya · Founder</span>
-                        <span>Angelika Atelier</span>
+                        <span>Angelika Fashions</span>
                       </figcaption>
                     </figure>
                   )}

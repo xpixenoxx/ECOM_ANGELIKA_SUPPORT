@@ -13,8 +13,8 @@ interface TrackOrderClientProps {
 const ORDERED_STAGES = [
   {
     key: 'pending',
-    title: 'Order Received & Awaiting Atelier Confirmation',
-    description: 'Your bespoke order details have been logged in our atelier queue.',
+    title: 'Order Received & Awaiting Dispatch Confirmation',
+    description: 'Your bespoke order details have been logged in our fulfillment queue.',
   },
   {
     key: 'confirmed',
@@ -28,7 +28,7 @@ const ORDERED_STAGES = [
   },
   {
     key: 'shipped',
-    title: 'Dispatched from Atelier Hub',
+    title: 'Dispatched from Boutique Hub',
     description: 'Handed over to insured courier partner with airway bill tracking.',
   },
   {
@@ -65,11 +65,11 @@ const EXCEPTION_STATUS_INFO: Record<string, { label: string; description: string
   },
   rto: {
     label: 'Return to Origin (RTO)',
-    description: 'Shipment is returning to our atelier hub after unsuccessful delivery attempts.',
+    description: 'Shipment is returning to our central hub after unsuccessful delivery attempts.',
     badgeClass: 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]',
   },
   returned: {
-    label: 'Returned to Atelier',
+    label: 'Returned to Boutique',
     description: 'Returned shipment has been logged by our returns desk.',
     badgeClass: 'bg-[#F3F4F6] text-[#374151] border-[#D1D5DB]',
   },
@@ -223,7 +223,7 @@ export function TrackOrderClient({
             <span className="text-[var(--color-ink)] font-medium">Track Order</span>
           </nav>
           <span className="text-[11px] font-semibold tracking-[0.24em] uppercase text-[var(--color-gold-text)] block mb-1">
-            Real-Time Courier &amp; Atelier Dispatch
+            Real-Time Courier &amp; Boutique Dispatch
           </span>
           <h1 className="font-serif text-3xl sm:text-4xl text-[var(--color-ink)] font-normal tracking-tight">
             Track Your Order

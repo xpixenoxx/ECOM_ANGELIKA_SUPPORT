@@ -385,7 +385,7 @@ export function AddressBookManager({
                   Address Type
                 </legend>
                 <div className="flex flex-wrap gap-2">
-                  {['Home', 'Work', 'Atelier / Boutique', 'Other'].map((lbl) => {
+                  {['Home', 'Work', 'Boutique / Office', 'Other'].map((lbl) => {
                     const active = form.label === lbl;
                     return (
                       <button
@@ -394,7 +394,7 @@ export function AddressBookManager({
                         onClick={() => setForm((prev) => ({ ...prev, label: lbl }))}
                         className={`px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                           active
-                            ? 'bg-[#161310] text-[#FAF6F0] border-[#161310]'
+                            ? 'bg-[#1A1A1A] text-[#FAF8F5] border-[#1A1A1A]'
                             : 'bg-[#FAF8F4] text-[#5A544B] border-[#DFD5C8] hover:border-[#C9A84C]'
                         }`}
                       >

@@ -358,7 +358,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
             date: order.created_at,
             completed: true,
             cancelled: false,
-            description: 'Your bespoke order was received and logged into our atelier.',
+            description: 'Your bespoke order was received and logged into our production queue.',
           },
           {
             status: 'Order Cancelled',
@@ -377,7 +377,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
             date: order.created_at,
             completed: true,
             cancelled: false,
-            description: 'Your bespoke order was received and logged into our atelier.',
+            description: 'Your bespoke order was received and logged into our production queue.',
           },
           {
             status: 'Confirmed',
@@ -443,7 +443,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
               ANGELIKA FASHIONS
             </p>
             <p className="text-xs text-[#5A544B] mt-0.5">
-              Handcrafted Luxury Ethnic Wear · Hyderabad Atelier · angelikafashions.com
+              Handcrafted Luxury Ethnic Wear · Hyderabad Boutique · angelikafashions.com
             </p>
           </div>
           <div className="text-right">
@@ -1364,7 +1364,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                       ))}
                     </div>
                     <p className="text-[11px] text-[var(--color-slate)] mt-2">
-                      Subject to atelier stock. If preferred size is unavailable, full refund will be processed.
+                      Subject to boutique stock. If preferred size is unavailable, full refund will be processed.
                     </p>
                   </div>
                 )}

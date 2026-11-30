@@ -105,7 +105,7 @@ const DEFAULT_SOCIAL_LINKS: FooterSocialItem[] = [
     icon: 'youtube',
     href: 'https://youtube.com/angelikafashions',
     label: 'YouTube',
-    handle: 'Angelika Atelier',
+    handle: 'Angelika Fashions',
     enabled: true,
   },
 ];

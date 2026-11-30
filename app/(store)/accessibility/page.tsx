@@ -66,7 +66,7 @@ export default async function AccessibilityPage() {
             id: 'sec-1',
             title: 'Our Dedication to Inclusivity',
             content:
-              'At Angelika Fashions, we believe true luxury is welcoming and universally accessible. We are passionately committed to ensuring our digital atelier conforms to the Web Content Accessibility Guidelines (WCAG) 2.1 Level AA benchmarks, delivering a seamless experience for visitors of all abilities.',
+              'At Angelika Fashions, we believe true luxury is welcoming and universally accessible. We are passionately committed to ensuring our digital boutique conforms to the Web Content Accessibility Guidelines (WCAG) 2.1 Level AA benchmarks, delivering a seamless experience for visitors of all abilities.',
           },
           {
             id: 'sec-2',

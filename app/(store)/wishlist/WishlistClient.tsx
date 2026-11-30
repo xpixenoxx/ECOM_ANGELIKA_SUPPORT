@@ -310,7 +310,7 @@ export function WishlistClient({ recommendations }: { recommendations: ProductCa
                     <div className="p-4 flex flex-col justify-between flex-1 space-y-4">
                       <div>
                         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#74590E]">
-                          {item.category || 'Angelika Atelier'}
+                          {item.category || 'Angelika Couture'}
                         </p>
                         <Link
                           href={productHref}
@@ -373,7 +373,7 @@ export function WishlistClient({ recommendations }: { recommendations: ProductCa
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.18em] text-[#74590E] font-semibold">
-                  Atelier Curations
+                  Curated Selections
                 </p>
                 <h2 className="font-display text-2xl sm:text-3xl font-medium text-[#1A1A1A] mt-0.5">
                   Pieces You Might Love
@@ -419,7 +419,7 @@ export function WishlistClient({ recommendations }: { recommendations: ProductCa
                             originalPrice: rec.compare_at_price || rec.price,
                             discount: rec.discount || 0,
                             image: img,
-                            category: rec.category?.name || 'Atelier',
+                            category: rec.category?.name || 'Couture',
                             inStock: true,
                           })
                         }

@@ -208,7 +208,7 @@ export function WhatsAppFloatButton({
                 transition={{ duration: 0.2, ease: [0.175, 0.885, 0.32, 1.275] }}
                 className="w-80 max-w-[calc(100vw-2rem)]"
               >
-                <div className="bg-[#FAF7F2] dark:bg-[#18181B] rounded-2xl shadow-2xl border border-stone-200 dark:border-stone-800 overflow-hidden">
+                <div className="bg-[#FAF7F2] rounded-2xl shadow-2xl border border-stone-200 overflow-hidden">
                   {/* Card Header */}
                   <div className="p-4 bg-[#C9A84C] text-[#0D0D0D] flex items-center justify-between shadow-sm">
                     <div className="flex items-center gap-3">
@@ -234,30 +234,30 @@ export function WhatsAppFloatButton({
                   </div>
 
                   {/* Card Action Items */}
-                  <div className="p-3 space-y-2 max-h-[320px] overflow-y-auto bg-white/60 dark:bg-stone-900/40">
+                  <div className="p-3 space-y-2 max-h-[320px] overflow-y-auto bg-white/80">
                     {effectiveActions.map((action, index) => (
                       <motion.button
                         key={action.label}
                         onClick={() => handleActionClick(action)}
-                        className="w-full p-3 flex items-center gap-3 text-left rounded-xl bg-white dark:bg-stone-800/80 hover:bg-[#F5EBCC]/70 dark:hover:bg-stone-700/80 border border-stone-200/60 dark:border-stone-700/60 shadow-sm transition-all group"
+                        className="w-full p-3 flex items-center gap-3 text-left rounded-xl bg-white hover:bg-[#F5EBCC]/70 border border-stone-200/60 shadow-sm transition-all group"
                         whileHover={{ x: 3 }}
                         whileTap={{ scale: 0.98 }}
                         initial={{ opacity: 0, x: -16 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.06 + index * 0.03 }}
                       >
-                        <div className="w-10 h-10 rounded-lg bg-[#F5EBCC] dark:bg-[#3D351A] flex items-center justify-center text-[#74590E] dark:text-[#D4B85C] flex-shrink-0 group-hover:bg-[#C9A84C] group-hover:text-[#0D0D0D] transition-colors shadow-xs">
+                        <div className="w-10 h-10 rounded-lg bg-[#F5EBCC] flex items-center justify-center text-[#74590E] flex-shrink-0 group-hover:bg-[#C9A84C] group-hover:text-[#0D0D0D] transition-colors shadow-xs">
                           {action.icon}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm text-stone-900 dark:text-stone-100 truncate group-hover:text-[#74590E] dark:group-hover:text-[#D4B85C] transition-colors">
+                          <p className="font-semibold text-sm text-stone-900 truncate group-hover:text-[#74590E] transition-colors">
                             {action.label}
                           </p>
-                          <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                          <p className="text-xs text-stone-500 truncate">
                             {action.description}
                           </p>
                         </div>
-                        <svg className="h-4 w-4 text-stone-400 group-hover:text-[#74590E] dark:group-hover:text-[#D4B85C] transition-colors flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                        <svg className="h-4 w-4 text-stone-400 group-hover:text-[#74590E] transition-colors flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                           <path d="M5 12h14M12 5l7 7-7 7" />
                         </svg>
                       </motion.button>
@@ -265,7 +265,7 @@ export function WhatsAppFloatButton({
                   </div>
 
                   {/* Card Footer */}
-                  <div className="p-3 border-t border-stone-200 dark:border-stone-800 bg-[#FAF7F2] dark:bg-[#18181B]">
+                  <div className="p-3 border-t border-stone-200 bg-[#FAF7F2]">
                     <Button
                       variant="whatsapp"
                       className="w-full font-semibold shadow-md py-2.5"

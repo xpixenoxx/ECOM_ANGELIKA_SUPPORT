@@ -369,7 +369,7 @@ export function ResetPasswordPageClient() {
         {/* Support Note */}
         <ScrollReveal variant="fadeUp" delay={0.2} className="mt-6 text-center">
           <p className="text-xs text-[var(--color-slate)]">
-            Having trouble? Email our atelier concierge at{' '}
+            Having trouble? Email our boutique concierge at{' '}
             <a href="mailto:concierge@angelikafashions.com" className="text-[var(--color-gold)] underline">
               concierge@angelikafashions.com
             </a>

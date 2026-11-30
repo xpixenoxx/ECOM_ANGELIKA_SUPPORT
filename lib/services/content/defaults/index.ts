@@ -11,7 +11,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     backgroundImage: '/images/hero-mauve-saree.jpg',
   },
   features: {
-    eyebrow: 'THE ANGELIKA ATELIER PROMISE',
+    eyebrow: 'THE ANGELIKA COUTURE PROMISE',
     showGrid: true,
     showWaves: true,
     items: [
@@ -27,13 +27,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         icon: 'returns',
         eyebrow: 'Effortless Care',
         title: '15-Day Exchanges',
-        desc: 'Seamless size exchanges & atelier-assisted returns',
-        description: 'Seamless size exchanges & atelier-assisted returns',
+        desc: 'Seamless size exchanges & concierge-assisted returns',
+        description: 'Seamless size exchanges & concierge-assisted returns',
         href: '/returns',
       },
       {
         icon: 'styling',
-        eyebrow: 'Vidhya Atelier',
+        eyebrow: 'Vidhya Couture',
         title: 'Personal Styling',
         desc: 'Private drape & trousseau guidance with Vidhya',
         description: 'Private drape & trousseau guidance with Vidhya',
@@ -192,7 +192,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   'new-arrivals': {
     badge: 'New Arrivals',
     heading: 'Fresh from',
-    headingHighlight: 'the Atelier',
+    headingHighlight: 'the Boutique',
     ctaText: 'View All New',
     ctaLink: '/new-arrivals',
     mode: 'auto',
@@ -2175,17 +2175,17 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       {
         id: 'sec-1',
         title: '1. What Are Cookies?',
-        content: 'Cookies are small encrypted text files stored on your browser or device when you explore the Angelika Fashions digital atelier. They allow our website to recognize your preferences, remember your bag and wishlist selections, and deliver a tailored luxury shopping experience.'
+        content: 'Cookies are small encrypted text files stored on your browser or device when you explore the Angelika Fashions digital boutique. They allow our website to recognize your preferences, remember your bag and wishlist selections, and deliver a tailored luxury shopping experience.'
       },
       {
         id: 'sec-2',
         title: '2. Categories of Cookies We Employ',
-        content: '• Essential Atelier Cookies: Vital for core functions such as shopping bag persistence, secure user authentication, and checkout flow.\n• Preference & Craft Cookies: Remember your selected size recommendations, currency settings, and recently viewed heirloom designs.\n• Analytical Performance Cookies: Help us anonymously evaluate how clients interact with collections and discover ways to optimize navigation speed.'
+        content: '• Essential Boutique Cookies: Vital for core functions such as shopping bag persistence, secure user authentication, and checkout flow.\n• Preference & Craft Cookies: Remember your selected size recommendations, currency settings, and recently viewed heirloom designs.\n• Analytical Performance Cookies: Help us anonymously evaluate how clients interact with collections and discover ways to optimize navigation speed.'
       },
       {
         id: 'sec-3',
         title: '3. Managing Your Cookie Preferences',
-        content: 'You have complete autonomy over your cookie preferences. You can adjust your browser settings to decline or clear cookies at any time. Please note that disabling essential cookies may impact certain concierge and checkout features on our atelier platform.'
+        content: 'You have complete autonomy over your cookie preferences. You can adjust your browser settings to decline or clear cookies at any time. Please note that disabling essential cookies may impact certain concierge and checkout features on our boutique platform.'
       },
       {
         id: 'sec-4',
@@ -2206,7 +2206,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       {
         id: 'sec-1',
         title: 'Our Dedication to Inclusivity',
-        content: 'At Angelika Fashions, we believe true luxury is welcoming and universally accessible. We are passionately committed to ensuring our digital atelier conforms to the Web Content Accessibility Guidelines (WCAG) 2.1 Level AA benchmarks, delivering a seamless experience for visitors of all abilities.'
+        content: 'At Angelika Fashions, we believe true luxury is welcoming and universally accessible. We are passionately committed to ensuring our digital boutique conforms to the Web Content Accessibility Guidelines (WCAG) 2.1 Level AA benchmarks, delivering a seamless experience for visitors of all abilities.'
       },
       {
         id: 'sec-2',
@@ -2247,10 +2247,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     announcement: {
       enabled: true,
       badge: 'SPECIAL OFFER',
-      headline: 'Complimentary Bespoke Consultation on orders above ₹15,000 | Use Code: ATELIER',
-      code: 'ATELIER',
+      headline: 'Complimentary Bespoke Consultation on orders above ₹15,000 | Use Code: COUTURE',
+      code: 'COUTURE',
       link: '/shop',
-      linkText: 'Explore Atelier →'
+      linkText: 'Explore Boutique →'
     },
     navigation: {
       enabled: true,
@@ -2466,7 +2466,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       {
         id: 'made-to-order',
         title: '2. Made-to-Order & Bridal Trousseau Orders',
-        content: "Custom-tailored ensembles, custom blouses, and bridal lehengas require bespoke hand-embroidery and zari finishing. These pieces have an atelier creation window of 10 to 14 business days before dispatch. You will receive progress photographs and status updates via WhatsApp from designer Vidhya's concierge team."
+        content: "Custom-tailored ensembles, custom blouses, and bridal lehengas require bespoke hand-embroidery and zari finishing. These pieces have an couture creation window of 10 to 14 business days before dispatch. You will receive progress photographs and status updates via WhatsApp from designer Vidhya's concierge team."
       },
       {
         id: 'cod-guidelines',
@@ -2502,7 +2502,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     header: {
       eyebrow: '7-DAY COMPLIMENTARY ASSURANCE',
       title: 'Returns & Size Exchanges',
-      description: "We want you to feel extraordinary in every Angelika ensemble. If the fit isn't immaculate, our atelier provides seamless doorstep size exchanges and easy returns."
+      description: "We want you to feel extraordinary in every Angelika ensemble. If the fit isn't immaculate, our boutique provides seamless doorstep size exchanges and easy returns."
     },
     process: {
       title: 'How Our 3-Step Size Exchange Works',
@@ -2540,8 +2540,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         title: '3. Refund Options',
         content: 'If you prefer a return rather than a size exchange:',
         bulletPoints: [
-          'Atelier Store Credit (Recommended): Receive 100% of your order value as lifelong store credit plus a bonus 10% styling credit for your next order.',
-          'Original Payment Source: Refunds to original debit/credit cards or net banking are processed within 3 to 5 business days following quality verification at our atelier.'
+          'Boutique Store Credit (Recommended): Receive 100% of your order value as lifelong store credit plus a bonus 10% styling credit for your next order.',
+          'Original Payment Source: Refunds to original debit/credit cards or net banking are processed within 3 to 5 business days following quality verification at our boutique.'
         ]
       },
       {
@@ -3005,8 +3005,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   'contact-page': {
     header: {
-      badge: 'ANGELIKA ATELIER · CLIENT CONCIERGE',
-      title: 'Private Styling & Atelier Concierge',
+      badge: 'ANGELIKA COUTURE · CLIENT CONCIERGE',
+      title: 'Private Styling & Boutique Concierge',
       description:
         'Whether you are curating a bridal trousseau, seeking bespoke blouse measurements, or tracking an heirloom dispatch—designer Vidhya and our stylists assist you directly.',
     },
@@ -3015,7 +3015,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         id: 'studio',
         icon: 'studio',
         title: 'Private Bridal & Couture Appointments',
-        description: 'By scheduled atelier or video session',
+        description: 'By scheduled boutique or video session',
         detail: '1-on-1 drape, fabric & measurement consultation\nMon – Sat · 10:30 AM – 7:30 PM IST',
         cta: 'Request Private Consultation',
         href: '#contact-form',
@@ -3024,7 +3024,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       {
         id: 'email',
         icon: 'email',
-        title: 'Atelier Client Desk',
+        title: 'Boutique Client Desk',
         description: 'Response within 2–4 business hours',
         detail: 'hello@angelikafashions.com\nCustom sizing, order care & trunk show inquiries',
         cta: 'Write to Concierge',
@@ -3049,7 +3049,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         { value: 'styling', label: 'Bridal & Trousseau Consultation' },
         { value: 'sizing', label: 'Bespoke Sizing & Fit Guidance' },
         { value: 'order', label: 'Order Status & Dispatch Support' },
-        { value: 'return', label: 'Exchanges & Atelier Care' },
+        { value: 'return', label: 'Exchanges & Boutique Care' },
         { value: 'wholesale', label: 'Wholesale & Trunk Shows' },
         { value: 'artisan', label: 'Artisan Collaboration' },
         { value: 'media', label: 'Press & Editorial' },
@@ -3059,10 +3059,10 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       submitButtonText: 'Submit Concierge Request',
       successTitle: 'Concierge Request Logged',
       successDescription:
-        'Thank you for writing to Angelika Atelier. A senior stylist will respond personally within 2–4 business hours.',
+        'Thank you for writing to Angelika Fashions. A senior stylist will respond personally within 2–4 business hours.',
     },
     quickAnswers: {
-      title: 'Atelier Quick Answers',
+      title: 'Boutique Quick Answers',
       faqs: [
         {
           q: 'How can I book a private styling or trousseau consultation?',
@@ -3073,8 +3073,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
           a: 'Yes, we offer insured express worldwide shipping across 25+ countries, delivering typically within 5–7 business days alongside complimentary pan-India express dispatch on qualifying orders.',
         },
         {
-          q: 'What is your exchange and atelier care policy?',
-          a: 'Unworn, unwashed ready-to-wear ensembles with original tags qualify for seamless size exchanges or returns within the policy window. Custom-stitched couture pieces include complimentary atelier fit adjustments.',
+          q: 'What is your exchange and boutique care policy?',
+          a: 'Unworn, unwashed ready-to-wear ensembles with original tags qualify for seamless size exchanges or returns within the policy window. Custom-stitched couture pieces include complimentary boutique fit adjustments.',
         },
       ],
       viewAllText: 'Explore Complete FAQ Guide',
@@ -3088,7 +3088,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
           author: 'Priya Kulkarni, Delhi',
         },
         {
-          text: 'The private styling session made choosing three festive outfits effortless. Truly personal atelier care.',
+          text: 'The private styling session made choosing three festive outfits effortless. Truly personal boutique care.',
           author: 'Ananya Deshmukh, Mumbai',
         },
         {
@@ -3107,7 +3107,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     seo: {
       metaTitle: 'Client Concierge & Private Styling | Angelika Fashions',
       metaDescription:
-        'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and atelier appointments.',
+        'Connect with Angelika Fashions for private bridal trousseau styling, custom sizing guidance, order care, and boutique appointments.',
     },
   },
   'wholesale-page': {
@@ -3174,7 +3174,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         '"Ethnic wear shouldn\'t just be worn for an occasion; it should feel like an heirloom that holds the memory of the celebration and honors the hands that wove it."',
     },
     story: {
-      eyebrow: 'HERITAGE & ATELIER PHILOSOPHY',
+      eyebrow: 'HERITAGE & DESIGN PHILOSOPHY',
       title: 'Reinventing Handloom Couture for the Contemporary Woman',
       paragraphs: [
         'Trained in the historic weaving heartlands of Varanasi, Chanderi, and Kanchipuram, Vidhya established Angelika Fashions to bridge the generational divide between timeless Indian textiles and effortless modern silhouettes.',
@@ -3191,7 +3191,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       ],
     },
     tenets: {
-      title: "The Three Tenets of Vidhya's Atelier",
+      title: "The Three Tenets of Vidhya's Craft",
       items: [
         {
           number: '1.',
@@ -3223,7 +3223,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20a%20personal%20styling%20session%20with%20you.',
     },
     seo: {
-      metaTitle: 'Meet Designer Vidhya | Angelika Fashions Atelier',
+      metaTitle: 'Meet Designer Vidhya | Angelika Fashions Boutique',
       metaDescription:
         'Discover the artisanal journey, design philosophy, and master craft heritage of Designer Vidhya at Angelika Fashions.',
     },
@@ -3231,7 +3231,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   'vidhyas-picks-page': {
     header: {
       eyebrowBadge: "FOUNDER'S CURATION",
-      badgeSubtitle: 'Handpicked Atelier Edit',
+      badgeSubtitle: 'Handpicked Boutique Edit',
       title: "Vidhya's Personal Picks",
       titleHighlight: 'Personal',
       description:
@@ -3246,7 +3246,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       },
     },
     concierge: {
-      badge: 'ATELIER CONCIERGE',
+      badge: 'BOUTIQUE CONCIERGE',
       title: 'Need Draping, Blouse Cut, or Sizing Advice?',
       description:
         'Connect directly with Vidhya’s styling desk for drape guidance, custom blouse tailoring, and fabric matching for your upcoming occasion.',
@@ -3297,7 +3297,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
             colorFamily: 'blue',
             category: 'Kurtis',
             fabric: 'Pure Viscose Chiffon',
-            origin: 'Jaipur Hand-Dye Atelier',
+            origin: 'Jaipur Hand-Dye Studio',
             discount: 20,
             vidhyaNote:
               'Twirl factor: 10/10. Designed with lightweight flare for all-day festive comfort without heaviness.',
@@ -3612,7 +3612,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     headingHighlight: 'Love',
     headingSuffix: ', Worn with Pride',
     image: '/images/vidhya-story.jpg',
-    imageAlt: 'Vidhya in her atelier',
+    imageAlt: 'Vidhya in her studio',
     storyParagraphs: [
       "Angelika Fashions was born from Vidhya's passion for preserving Indian textile heritage while creating contemporary silhouettes for the modern woman.",
       "Every piece in our collection is thoughtfully designed, from selecting the finest fabrics to collaborating with skilled artisans who bring generations of expertise to each stitch.",
@@ -3641,7 +3641,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     promoCtaText: 'Shop Kurtis',
     promoCtaLink: '/shop/kurtis',
     showStylingGuide: true,
-    stylingBadge: 'ATELIER NOTES & STYLING',
+    stylingBadge: 'COUTURE NOTES & STYLING',
     stylingTitle: "Vidhya's Styling Guide for Kurtis",
     stylingNote: "Our kurtis are cut from pure breathable Chanderi, Mulmul and Tussar silk. For a contemporary festive look, pair straight-cut kurtis with cigarette pants, or flared anarkalis with statement jhumkas.",
     stylingImage: '/images/vidhya-story.jpg',
@@ -3783,7 +3783,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       'United States (USD $)',
     ],
     showAtelierDesk: false,
-    atelierBadge: "VIDHYA'S STYLING ATELIER",
+    atelierBadge: "VIDHYA'S STYLING BOUTIQUE",
     atelierStatusText: 'Concierge Active',
     atelierTitle: 'Personal Styling & Drape Consultation',
     atelierDescription:
@@ -3794,7 +3794,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       'Hi Vidhya, I would love personal styling guidance and drape consultation for my order.',
     atelierPhone: '+91 97046 44780',
     atelierEmail: 'hello@angelikafashions.com',
-    atelierSchedule: 'Mon - Sat: 10:00 AM - 7:00 PM IST · Direct atelier response',
+    atelierSchedule: 'Mon - Sat: 10:00 AM - 7:00 PM IST · Direct boutique response',
     socialTitle: 'Connect With Us',
     socialLinks: [
       {
@@ -3830,7 +3830,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         icon: 'youtube',
         href: 'https://youtube.com/angelikafashions',
         label: 'YouTube',
-        handle: 'Angelika Atelier',
+        handle: 'Angelika Fashions',
         enabled: true,
       },
     ],
