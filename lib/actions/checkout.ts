@@ -12,7 +12,7 @@ import {
 } from '@/lib/utils/order-access-token';
 import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
 import { getRazorpayConfig, type RazorpayMode } from '@/lib/env';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { calculateOrderTotals, PRICING_CONSTANTS, toPaise, type CouponSpec } from '@/lib/pricing';
 import { normalizeAddress } from '@/lib/utils/address';
 import {
@@ -699,9 +699,9 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
       }
       await sendOrderConfirmedNotification(order.id);
       try {
-        revalidatePath('/admin/orders');
-        revalidatePath('/admin');
-        revalidatePath('/account/orders');
+        safeRevalidatePath('/admin/orders');
+        safeRevalidatePath('/admin');
+        safeRevalidatePath('/account/orders');
       } catch {
         // Non-blocking outside request context
       }
@@ -777,9 +777,9 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     }
 
     try {
-      revalidatePath('/admin/orders');
-      revalidatePath('/admin');
-      revalidatePath('/account/orders');
+      safeRevalidatePath('/admin/orders');
+      safeRevalidatePath('/admin');
+      safeRevalidatePath('/account/orders');
     } catch {
       // Non-blocking outside request context
     }
