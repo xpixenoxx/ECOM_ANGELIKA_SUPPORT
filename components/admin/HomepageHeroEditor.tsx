@@ -45,7 +45,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'navigation' | 'brand' | 'hero' | 'ctas' | 'media' | 'concierge'>('hero');
+  const [activeSubTab, setActiveSubTab] = useState<'navigation' | 'brand' | 'hero' | 'media' | 'concierge'>('hero');
 
   // File upload state
   const [uploadingTarget, setUploadingTarget] = useState<'hero' | 'logo' | null>(null);
@@ -265,18 +265,6 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         </button>
         <button
           type="button"
-          onClick={() => setActiveSubTab('ctas')}
-          className={cn(
-            'px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors',
-            activeSubTab === 'ctas'
-              ? 'bg-[var(--color-gold)] text-[var(--color-ink)] shadow-xs'
-              : 'bg-[var(--color-snow)] text-[var(--color-slate)] hover:text-[var(--color-ink)]'
-          )}
-        >
-          🔘 Call-To-Action Buttons
-        </button>
-        <button
-          type="button"
           onClick={() => setActiveSubTab('media')}
           className={cn(
             'px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors',
@@ -285,7 +273,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
               : 'bg-[var(--color-snow)] text-[var(--color-slate)] hover:text-[var(--color-ink)]'
           )}
         >
-          🖼️ Hero Background Image
+          🖼️ Hero Slides &amp; Images ({formData.backgroundImages?.length || 1})
         </button>
         <button
           type="button"
@@ -452,74 +440,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         </div>
       )}
 
-      {/* Tab 2: Call-To-Action Buttons */}
-      {activeSubTab === 'ctas' && (
-        <div className="space-y-6">
-          <div className="p-4 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)]">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)] mb-1">
-              Hero Call-to-Action (CTA) Buttons
-            </h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Configure the primary bordered button and secondary pill button shown over the hero image.
-            </p>
-          </div>
-
-          <div className="p-4 border border-[var(--color-whisper)] rounded-lg space-y-4">
-            <div className="flex items-center gap-2">
-              <Badge variant="gold">Primary Button</Badge>
-              <span className="text-xs text-[var(--color-slate)]">Highlighted white border + arrow</span>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Input
-                label="Primary Button Label"
-                value={formData.primaryCtaText}
-                onChange={(e) => handleChange('primaryCtaText', e.target.value)}
-                placeholder="Explore Collection"
-              />
-              <Input
-                label="Primary Button Redirect URL"
-                value={formData.primaryCtaLink}
-                onChange={(e) => handleChange('primaryCtaLink', e.target.value)}
-                placeholder="/shop"
-              />
-            </div>
-          </div>
-
-          <div className="p-4 border border-[var(--color-whisper)] rounded-lg space-y-4">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">Secondary Button</Badge>
-              <span className="text-xs text-[var(--color-slate)]">Subtle frosted backdrop button</span>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Input
-                label="Secondary Button Label"
-                value={formData.secondaryCtaText}
-                onChange={(e) => handleChange('secondaryCtaText', e.target.value)}
-                placeholder="Vidhya's Picks"
-              />
-              <Input
-                label="Secondary Button Redirect URL"
-                value={formData.secondaryCtaLink}
-                onChange={(e) => handleChange('secondaryCtaLink', e.target.value)}
-                placeholder="/vidhyas-picks"
-              />
-            </div>
-          </div>
-
-          {/* Button Visual Preview */}
-          <div className="p-6 rounded-xl bg-black/90 flex flex-wrap items-center gap-4">
-            <div className="px-6 py-3 border border-white/60 text-white text-xs tracking-[0.2em] uppercase font-medium bg-black/40 flex items-center gap-2">
-              <span>{formData.primaryCtaText || 'Explore Collection'}</span>
-              <span>→</span>
-            </div>
-            <div className="px-5 py-3 border border-white/20 text-[#E6DFD5] text-xs tracking-[0.16em] uppercase font-medium bg-black/20">
-              {formData.secondaryCtaText || "Vidhya's Picks"}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Tab 3: Hero Background Images (Multiple Slides Carousel) */}
+      {/* Hero Background Images (Multiple Slides Carousel) */}
       {activeSubTab === 'media' && (() => {
         const heroImagesList: HeroImageSlide[] = Array.isArray(formData.backgroundImages) && formData.backgroundImages.length > 0
           ? formData.backgroundImages
@@ -858,14 +779,41 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                       <Input
                         label={`Slide ${idx + 1} Primary Button Label (Optional)`}
                         value={img.primaryCtaText ?? ''}
-                        onChange={(e) => handleUpdateSlide(idx, 'primaryCtaText', e.target.value)}
+                        onChange={(e) => {
+                          handleUpdateSlide(idx, 'primaryCtaText', e.target.value);
+                          if (idx === 0) handleChange('primaryCtaText', e.target.value);
+                        }}
                         placeholder={formData.primaryCtaText || 'Explore Collection'}
                       />
                       <Input
                         label={`Slide ${idx + 1} Primary Button Link (Optional)`}
                         value={img.primaryCtaLink ?? ''}
-                        onChange={(e) => handleUpdateSlide(idx, 'primaryCtaLink', e.target.value)}
+                        onChange={(e) => {
+                          handleUpdateSlide(idx, 'primaryCtaLink', e.target.value);
+                          if (idx === 0) handleChange('primaryCtaLink', e.target.value);
+                        }}
                         placeholder={formData.primaryCtaLink || '/shop'}
+                      />
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                      <Input
+                        label={`Slide ${idx + 1} Secondary Button Label (Optional)`}
+                        value={img.secondaryCtaText ?? ''}
+                        onChange={(e) => {
+                          handleUpdateSlide(idx, 'secondaryCtaText', e.target.value);
+                          if (idx === 0) handleChange('secondaryCtaText', e.target.value);
+                        }}
+                        placeholder={formData.secondaryCtaText || "Vidhya's Picks"}
+                      />
+                      <Input
+                        label={`Slide ${idx + 1} Secondary Button Link (Optional)`}
+                        value={img.secondaryCtaLink ?? ''}
+                        onChange={(e) => {
+                          handleUpdateSlide(idx, 'secondaryCtaLink', e.target.value);
+                          if (idx === 0) handleChange('secondaryCtaLink', e.target.value);
+                        }}
+                        placeholder={formData.secondaryCtaLink || '/vidhyas-picks'}
                       />
                     </div>
                   </div>
