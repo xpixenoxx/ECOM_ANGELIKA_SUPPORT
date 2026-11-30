@@ -110,7 +110,6 @@ export function CategoryPageClient({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [localSortBy, setLocalSortBy] = useState(sortBy);
   const [isClientLoaded, setIsClientLoaded] = useState(false);
-  const [isModelView, setIsModelView] = useState(true);
   const [isSortOpen, setIsSortOpen] = useState(false);
   const sortDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -648,33 +647,8 @@ export function CategoryPageClient({
               {sortedProducts.length} PRODUCTS
             </span>
 
-            {/* Right: Model View Toggle, Sort By, Filters */}
+            {/* Right: Sort By, Filters */}
             <div className="flex items-center gap-6 sm:gap-8">
-              {/* Model View Toggle */}
-              <button
-                type="button"
-                onClick={() => setIsModelView(!isModelView)}
-                className="flex items-center gap-2 cursor-pointer group select-none"
-                aria-label="Toggle Model View"
-              >
-                <div
-                  className={cn(
-                    "w-[34px] h-[18px] rounded-full p-[2px] flex items-center transition-colors duration-200",
-                    isModelView ? "bg-[#1C1B1B]" : "bg-[#D1D1D1]"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "w-[14px] h-[14px] rounded-full bg-white shadow-xs transition-transform duration-200",
-                      isModelView ? "translate-x-[16px]" : "translate-x-0"
-                    )}
-                  />
-                </div>
-                <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#1C1B1B] group-hover:opacity-70 transition-opacity">
-                  MODEL VIEW
-                </span>
-              </button>
-
               {/* Sort By Dropdown */}
               <div className="relative" ref={sortDropdownRef}>
                 <button
@@ -905,7 +879,6 @@ export function CategoryPageClient({
                   filters={filters}
                   onFilterChange={handleFilterChange}
                   onAddToBag={handleAddToBag}
-                  isModelView={isModelView}
                 />
               ) : (
                 <ScrollRevealAnim variant="fadeUp" className="text-center py-20 px-6 border border-dashed border-[var(--color-gold)]/40 rounded-[var(--radius-lg)] bg-[var(--color-snow)]/40">
@@ -1321,14 +1294,13 @@ function CategoryFilterFields({
 }
 
 // ProductGridView component
-function ProductGridView({ products, viewMode = 'grid', onViewModeChange, filters, onFilterChange, onAddToBag, isModelView = true }: {
+function ProductGridView({ products, viewMode = 'grid', onViewModeChange, filters, onFilterChange, onAddToBag }: {
   products: any[];
   viewMode?: 'grid' | 'list';
   onViewModeChange?: (mode: 'grid' | 'list') => void;
   filters: any;
   onFilterChange: (key: string, value: any) => void;
   onAddToBag: (product: any) => void;
-  isModelView?: boolean;
 }) {
   const { toggleItem, isInWishlist } = useWishlist();
 
@@ -1358,15 +1330,14 @@ function ProductGridView({ products, viewMode = 'grid', onViewModeChange, filter
             items={products}
             renderItem={(product, index) => {
               const primaryImg = product.image || product.images?.[0]?.url || product.images?.[0] || '/images/collection-kurtis.jpg';
-              const secondImg = product.images?.[1]?.url || product.images?.[1];
-              const displayImg = (!isModelView && secondImg) ? secondImg : primaryImg;
 
               return (
                 <StaggerItem variant="scale" style={{ transitionDelay: `${index * 0.05}s` }}>
                   <div className="group w-full">
                     <ProductCard
                       {...product}
-                      image={displayImg}
+                      image={primaryImg}
+                      images={product.images}
                       name={product.name}
                       price={product.price}
                       originalPrice={product.originalPrice || product.compare_at_price}

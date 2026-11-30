@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, forwardRef, HTMLAttributes, ReactNode } from 'react';
+import { useState, useMemo, forwardRef, HTMLAttributes, ReactNode } from 'react';
 import { motion, HTMLMotionProps } from 'framer-motion';
 import Link from 'next/link';
 import { cn } from '@/lib/utils/cn';
@@ -146,6 +146,7 @@ CardFooter.displayName = 'CardFooter';
 export interface ProductCardProps {
   id?: string;
   image: string;
+  images?: Array<string | { url: string; alt?: string; id?: string }>;
   name: string;
   price: number;
   originalPrice?: number;
@@ -186,6 +187,7 @@ function getColorHex(colorName?: string): string {
 export function ProductCard({
   id,
   image,
+  images,
   name,
   price,
   originalPrice,
@@ -210,6 +212,37 @@ export function ProductCard({
   const [isAdding, setIsAdding] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
   const cart = useCart();
+
+  // Extract all available product images for interactive card hover carousel
+  const allImages = useMemo(() => {
+    const list: string[] = [];
+    if (image) list.push(image);
+    const propImages = images || rest['images'] || rest['product_images'];
+    if (Array.isArray(propImages)) {
+      propImages.forEach((img: any) => {
+        const u = typeof img === 'string' ? img : img?.url || img?.image_url;
+        if (u && !list.includes(u)) {
+          list.push(u);
+        }
+      });
+    }
+    return list.length > 0 ? list : [image || '/images/collection-kurtis.jpg'];
+  }, [image, images, rest['images'], rest['product_images']]);
+
+  const [activeImgIndex, setActiveImgIndex] = useState(0);
+  const currentImg = allImages[activeImgIndex] || allImages[0] || image || '/images/collection-kurtis.jpg';
+
+  const handlePrevImage = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActiveImgIndex((prev) => (prev - 1 + allImages.length) % allImages.length);
+  };
+
+  const handleNextImage = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setActiveImgIndex((prev) => (prev + 1) % allImages.length);
+  };
 
   const effectiveOriginalPrice = Number(originalPrice || rest['compare_at_price'] || rest['compareAtPrice']) || undefined;
   const calculatedDiscount = (effectiveOriginalPrice && effectiveOriginalPrice > price)
@@ -316,7 +349,7 @@ export function ProductCard({
         {isValidHref ? (
           <Link href={finalHref} className="block w-full h-full cursor-pointer" aria-label={`View ${name}`}>
             <img
-              src={image}
+              src={currentImg}
               alt={name}
               width={374}
               height={468}
@@ -328,7 +361,7 @@ export function ProductCard({
           </Link>
         ) : (
           <img
-            src={image}
+            src={currentImg}
             alt={name}
             width={374}
             height={468}
@@ -337,6 +370,48 @@ export function ProductCard({
             className="ProductItem__Image w-full h-full object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.03]"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 25vw"
           />
+        )}
+
+        {/* ── Carousel Arrows: Only reveal when cursor hovers on the card ── */}
+        {allImages.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={handlePrevImage}
+              aria-label="Previous product image"
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#1C1B1B] shadow-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-xs border border-[#EAE6DE]/80"
+              title="Previous image"
+            >
+              <svg className="w-3.5 h-3.5 stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNextImage}
+              aria-label="Next product image"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#1C1B1B] shadow-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-xs border border-[#EAE6DE]/80"
+              title="Next image"
+            >
+              <svg className="w-3.5 h-3.5 stroke-[2.2]" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+
+            {/* Subtle pagination dots on hover */}
+            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/40 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+              {allImages.map((_, dotIdx) => (
+                <span
+                  key={dotIdx}
+                  className={cn(
+                    "h-1.5 rounded-full transition-all duration-200",
+                    dotIdx === activeImgIndex ? "bg-white w-2.5" : "bg-white/50 w-1.5"
+                  )}
+                />
+              ))}
+            </div>
+          </>
         )}
 
         {/* ── Badge (span.ProductItem__Label: 40.14 x 20.5, font: 10px, bg: #FFFFFFCC, color: #282B30, padding: 2px 9px) ── */}

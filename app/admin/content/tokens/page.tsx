@@ -206,7 +206,6 @@ export default function AdminDesignTokensPage() {
   const [tokensState, setTokensState] = useState<MockTokens>(DEFAULT_DESIGN_TOKENS);
   const [activeCategory, setActiveCategory] = useState<string>('colors');
   const [activeSubCategory, setActiveSubCategory] = useState<string>('core');
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [editingToken, setEditingToken] = useState<Token | null>(null);
   const [isNewToken, setIsNewToken] = useState(false);
   const [editValue, setEditValue] = useState('');
