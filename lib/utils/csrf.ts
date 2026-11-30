@@ -34,6 +34,10 @@ export function verifySameOrigin(request: Request): { ok: boolean; reason?: stri
   if (requestHost) allowedHosts.add(requestHost);
   const configuredSiteHost = extractHost(process.env['NEXT_PUBLIC_SITE_URL'] || null);
   if (configuredSiteHost) allowedHosts.add(configuredSiteHost);
+  allowedHosts.add('angelikafashions.com');
+  allowedHosts.add('www.angelikafashions.com');
+  allowedHosts.add('localhost:3000');
+  allowedHosts.add('127.0.0.1:3000');
 
   const origin = request.headers.get('origin');
   const referer = request.headers.get('referer');

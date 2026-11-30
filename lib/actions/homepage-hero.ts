@@ -200,6 +200,12 @@ export async function saveHomepageHeroData(
         if (img?.url && !SafeUrlOrPathSchema.safeParse(img.url).success) {
           return { success: false, error: `Invalid or unsafe image URL: ${img.url}` };
         }
+        if (img?.primaryCtaLink && !SafeUrlOrPathSchema.safeParse(img.primaryCtaLink).success) {
+          return { success: false, error: `Invalid or unsafe primary CTA link in slide: ${img.primaryCtaLink}` };
+        }
+        if (img?.secondaryCtaLink && !SafeUrlOrPathSchema.safeParse(img.secondaryCtaLink).success) {
+          return { success: false, error: `Invalid or unsafe secondary CTA link in slide: ${img.secondaryCtaLink}` };
+        }
       }
     }
     if (Array.isArray(data.navigation)) {

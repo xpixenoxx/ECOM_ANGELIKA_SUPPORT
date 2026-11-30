@@ -616,8 +616,14 @@ export default function AdminContentPage() {
         }),
       });
 
-      const result = await res.json();
-      if (result.success) {
+      let result: any = null;
+      try {
+        result = await res.json();
+      } catch {
+        result = null;
+      }
+
+      if (res.ok && result?.success) {
         const savedData = result.content?.[editingSection] || formData;
         setContentState((prev) => ({
           ...prev,
@@ -628,10 +634,10 @@ export default function AdminContentPage() {
           homepageSections.find((s) => s.id === editingSection)?.label || editingSection;
         toast.success(`"${sectionLabel}" updated and synced live!`);
       } else {
-        toast.error(result.error || 'Failed to save changes.');
+        toast.error(result?.error || 'Failed to save changes.');
       }
     } catch (err: any) {
-      toast.error(err.message || 'Network error while saving.');
+      toast.error(err?.message || 'Network error while saving.');
     } finally {
       setIsSaving(false);
     }

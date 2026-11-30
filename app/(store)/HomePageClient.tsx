@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils/cn';
@@ -251,15 +251,25 @@ export default function HomePageClient({
   const badgeText = heroData?.badgeText || 'A N G E L I K A';
   const badgeTagline = heroData?.badgeTagline || 'Tradition in Every Thread';
 
-  const headlinePrimary = heroData?.headline || (heroContent.title ? heroContent.title.split(' ')[0] : 'Grace in');
-  const headlineHighlight = heroData?.headlineHighlight || (heroContent.title ? heroContent.title.split(' ').slice(1).join(' ') : 'Every Drape');
+  const defaultHeadlinePrimary = heroData?.headline || (heroContent.title ? heroContent.title.split(' ')[0] : 'Grace in');
+  const defaultHeadlineHighlight = heroData?.headlineHighlight || (heroContent.title ? heroContent.title.split(' ').slice(1).join(' ') : 'Every Drape');
+  const defaultSubtitle = heroData?.subtitle || heroContent.subtitle || 'Step into the festive season with exquisite handwoven fabrics, artisanal zardozi embroidery, and timeless silhouettes crafted to perfection.';
+  const defaultPrimaryCtaText = heroData?.primaryCtaText || heroContent.ctaText || 'Explore Collection';
+  const defaultPrimaryCtaLink = heroData?.primaryCtaLink || heroContent.ctaLink || '/shop';
+  const defaultSecondaryCtaText = heroData?.secondaryCtaText || heroContent.secondaryCtaText || "Vidhya's Picks";
+  const defaultSecondaryCtaLink = heroData?.secondaryCtaLink || heroContent.secondaryCtaLink || '/vidhyas-picks';
 
-  const heroSubtitle = heroData?.subtitle || heroContent.subtitle || 'Step into the festive season with exquisite handwoven fabrics, artisanal zardozi embroidery, and timeless silhouettes crafted to perfection.';
+  // Active slide specific content (falls back to defaults if not customized)
+  const currentSlide = (heroImages[activeSlide] as any) || heroImages[0] || {};
+  const currentAlignment: 'left' | 'right' | 'center' = currentSlide?.textAlignment || 'right';
 
-  const primaryCtaText = heroData?.primaryCtaText || heroContent.ctaText || 'Explore Collection';
-  const primaryCtaLink = heroData?.primaryCtaLink || heroContent.ctaLink || '/shop';
-  const secondaryCtaText = heroData?.secondaryCtaText || heroContent.secondaryCtaText || "Vidhya's Picks";
-  const secondaryCtaLink = heroData?.secondaryCtaLink || heroContent.secondaryCtaLink || '/vidhyas-picks';
+  const currentHeadlinePrimary = currentSlide?.headline || defaultHeadlinePrimary;
+  const currentHeadlineHighlight = currentSlide?.headlineHighlight !== undefined ? currentSlide.headlineHighlight : defaultHeadlineHighlight;
+  const currentSubtitle = currentSlide?.subtitle || defaultSubtitle;
+  const currentPrimaryCtaText = currentSlide?.primaryCtaText || defaultPrimaryCtaText;
+  const currentPrimaryCtaLink = currentSlide?.primaryCtaLink || defaultPrimaryCtaLink;
+  const currentSecondaryCtaText = currentSlide?.secondaryCtaText || defaultSecondaryCtaText;
+  const currentSecondaryCtaLink = currentSlide?.secondaryCtaLink || defaultSecondaryCtaLink;
 
   return (
     <div className="bg-[var(--color-sand)] text-[var(--color-ink)]">
@@ -306,59 +316,110 @@ export default function HomePageClient({
           </div>
         )}
 
-        {/* Crisp, Crystal-Clear Overlays: Left side (Model) is 100% clear and unblurred; subtle right-side gradient for text legibility */}
-        <div className="hidden md:block absolute inset-0 bg-gradient-to-l from-black/65 via-black/25 to-transparent z-[1] pointer-events-none" />
-        <div className="md:hidden absolute inset-0 bg-black/40 z-[1] pointer-events-none" />
+        {/* Dynamic Overlays tuned to text alignment:
+            - Left alignment: dark gradient on left side for text readability
+            - Right alignment: dark gradient on right side for text readability
+            - Center alignment: balanced dark backdrop
+        */}
+        {currentAlignment === 'left' ? (
+          <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent z-[1] pointer-events-none transition-all duration-700" />
+        ) : currentAlignment === 'center' ? (
+          <div className="hidden md:block absolute inset-0 bg-black/45 z-[1] pointer-events-none transition-all duration-700" />
+        ) : (
+          <div className="hidden md:block absolute inset-0 bg-gradient-to-l from-black/75 via-black/35 to-transparent z-[1] pointer-events-none transition-all duration-700" />
+        )}
+        <div className="md:hidden absolute inset-0 bg-black/50 z-[1] pointer-events-none" />
 
-        <div className="relative z-10 container-custom px-6 sm:px-10 py-16 md:py-24 flex justify-end w-full">
-          <motion.div
-            className="max-w-lg lg:max-w-xl text-left ml-auto"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {/* Brand Signature Headline - Exact Luxury Editorial Style */}
-            <div className="flex flex-col items-start gap-1 mb-6">
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
-                <span className="text-white font-semibold">{headlinePrimary}</span>{' '}
-                {headlineHighlight && (
-                  <span className="font-serif italic font-light text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
-                    {headlineHighlight}
-                  </span>
-                )}
-              </h1>
-            </div>
-
-            {/* Subtitle / Description */}
-            <p
-              style={{ color: '#FAF6F0' }}
-              className="text-[#FAF6F0] text-sm sm:text-base md:text-[17px] leading-relaxed mb-8 max-w-lg font-sans font-normal tracking-wide whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
+        <div
+          className={cn(
+            "relative z-10 container-custom px-6 sm:px-10 py-16 md:py-24 flex w-full transition-all duration-500",
+            currentAlignment === 'left'
+              ? "justify-start"
+              : currentAlignment === 'center'
+                ? "justify-center text-center"
+                : "justify-end text-left md:text-right"
+          )}
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSlide}
+              className={cn(
+                "max-w-lg lg:max-w-xl transition-all duration-500 flex flex-col",
+                currentAlignment === 'left'
+                  ? "text-left mr-auto items-start"
+                  : currentAlignment === 'center'
+                    ? "text-center mx-auto items-center"
+                    : "text-left md:text-right ml-auto items-start md:items-end"
+              )}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             >
-              {heroSubtitle}
-            </p>
+              {/* Brand Signature Headline - Exact Luxury Editorial Style */}
+              <div
+                className={cn(
+                  "flex flex-col gap-1 mb-6",
+                  currentAlignment === 'left'
+                    ? "items-start text-left"
+                    : currentAlignment === 'center'
+                      ? "items-center text-center"
+                      : "items-start md:items-end text-left md:text-right"
+                )}
+              >
+                <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
+                  <span className="text-white font-semibold">{currentHeadlinePrimary}</span>{' '}
+                  {currentHeadlineHighlight && (
+                    <span className="font-serif italic font-light text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
+                      {currentHeadlineHighlight}
+                    </span>
+                  )}
+                </h1>
+              </div>
 
-            {/* Call To Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
-              {primaryCtaText && (
-                <Link
-                  href={primaryCtaLink}
-                  className="group relative inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-white bg-[#1A1A1A] hover:bg-black active:scale-[0.98] border border-white/30 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer"
-                >
-                  <span className="text-white font-medium">{primaryCtaText}</span>
-                  <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-300 text-white">&rarr;</span>
-                </Link>
-              )}
-              {secondaryCtaText && (
-                <Link
-                  href={secondaryCtaLink}
-                  style={{ color: '#FAF6F0' }}
-                  className="inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-medium text-white border-2 border-white hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
-                >
-                  {secondaryCtaText}
-                </Link>
-              )}
-            </div>
-          </motion.div>
+              {/* Subtitle / Description */}
+              <p
+                style={{ color: '#FAF6F0' }}
+                className={cn(
+                  "text-[#FAF6F0] text-sm sm:text-base md:text-[17px] leading-relaxed mb-8 max-w-lg font-sans font-normal tracking-wide whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
+                  currentAlignment === 'center' && "mx-auto"
+                )}
+              >
+                {currentSubtitle}
+              </p>
+
+              {/* Call To Action Buttons */}
+              <div
+                className={cn(
+                  "flex flex-wrap items-center gap-3.5 pt-2",
+                  currentAlignment === 'left'
+                    ? "justify-start"
+                    : currentAlignment === 'center'
+                      ? "justify-center"
+                      : "justify-start md:justify-end"
+                )}
+              >
+                {currentPrimaryCtaText && (
+                  <Link
+                    href={currentPrimaryCtaLink}
+                    className="group relative inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-white bg-[#1A1A1A] hover:bg-black active:scale-[0.98] border border-white/30 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer"
+                  >
+                    <span className="text-white font-medium">{currentPrimaryCtaText}</span>
+                    <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-300 text-white">&rarr;</span>
+                  </Link>
+                )}
+                {currentSecondaryCtaText && (
+                  <Link
+                    href={currentSecondaryCtaLink}
+                    style={{ color: '#FAF6F0' }}
+                    className="inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-medium text-white border-2 border-white hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
+                  >
+                    {currentSecondaryCtaText}
+                  </Link>
+                )}
+              </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         <motion.div

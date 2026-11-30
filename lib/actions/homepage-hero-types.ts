@@ -8,6 +8,15 @@ export interface NavItemEdit {
 export interface HeroImageSlide {
   url: string;
   alt?: string;
+  headline?: string;
+  headlineHighlight?: string;
+  subtitle?: string;
+  kicker?: string;
+  textAlignment?: 'left' | 'right' | 'center';
+  primaryCtaText?: string;
+  primaryCtaLink?: string;
+  secondaryCtaText?: string;
+  secondaryCtaLink?: string;
 }
 
 export interface HomepageHeroData {
@@ -72,10 +81,46 @@ export const defaultHeroData: HomepageHeroData = {
   backgroundImage: '/images/hero-mauve-saree.jpg',
   backgroundImageAlt: 'Angelika Fashions - Grace in Every Drape | Luxury Indian Ethnic Wear by Vidhya',
   backgroundImages: [
-    { url: '/images/hero-mauve-saree.jpg', alt: 'Artisanal Mauve Saree Drape' },
-    { url: '/images/hero-new-couture.jpg', alt: 'Royal Festive Silks Collection' },
-    { url: '/images/hero-banner-luxury.jpg', alt: 'Handcrafted Heritage Couture' },
-    { url: '/images/cat-sarees.jpg', alt: 'Regal Saree Ensembles' },
+    {
+      url: '/images/hero-mauve-saree.jpg',
+      alt: 'Artisanal Mauve Saree Drape',
+      headline: 'Grace in',
+      headlineHighlight: 'Every Drape',
+      subtitle: 'Timeless traditional wear for the modern woman.\nRooted in heritage, designed for your today.',
+      textAlignment: 'right',
+      primaryCtaText: 'Explore Collection',
+      primaryCtaLink: '/shop',
+    },
+    {
+      url: '/images/hero-new-couture.jpg',
+      alt: 'Royal Festive Silks Collection',
+      headline: 'Royal Festive',
+      headlineHighlight: 'Silks & Kurtis',
+      subtitle: 'Artisanal silk drapes and couture kurtis designed for unforgettable celebrations.',
+      textAlignment: 'left',
+      primaryCtaText: 'Shop Festive',
+      primaryCtaLink: '/shop/kurtis',
+    },
+    {
+      url: '/images/hero-banner-luxury.jpg',
+      alt: 'Handcrafted Heritage Couture',
+      headline: 'Handcrafted',
+      headlineHighlight: 'Heritage Couture',
+      subtitle: 'Pure mulberry silks, hand-embroidered borders, and bespoke silhouettes.',
+      textAlignment: 'right',
+      primaryCtaText: "Vidhya's Picks",
+      primaryCtaLink: '/vidhyas-picks',
+    },
+    {
+      url: '/images/cat-sarees.jpg',
+      alt: 'Regal Saree Ensembles',
+      headline: 'Pure Mulberry',
+      headlineHighlight: 'Bridal Sarees',
+      subtitle: 'Curated bridal and festive ensembles crafted with meticulous boutique attention.',
+      textAlignment: 'left',
+      primaryCtaText: 'Explore Sarees',
+      primaryCtaLink: '/shop/sarees',
+    },
   ],
   conciergeTitle: "Vidhya's Concierge",
   conciergeSubtitle: 'Bespoke Styling Chat',

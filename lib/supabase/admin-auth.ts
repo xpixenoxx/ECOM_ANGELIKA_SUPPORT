@@ -178,7 +178,7 @@ export async function requireAdminApi(
     return {
       ok: false,
       response: NextResponse.json(
-        { error: originCheck.reason || 'Forbidden cross-origin request' },
+        { success: false, error: originCheck.reason || 'Forbidden cross-origin request' },
         { status: 403 }
       ),
     };
@@ -189,7 +189,7 @@ export async function requireAdminApi(
     return {
       ok: false,
       response: NextResponse.json(
-        { error: auth.error || 'Unauthorized' },
+        { success: false, error: auth.error || 'Unauthorized' },
         { status: auth.status }
       ),
     };

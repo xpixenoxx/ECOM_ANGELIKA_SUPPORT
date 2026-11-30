@@ -12,6 +12,7 @@ import { Plus, Trash2, Upload, Images as ImagesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   HomepageHeroData,
+  HeroImageSlide,
   defaultHeroData,
   NavItemEdit,
 } from '@/lib/actions/homepage-hero-types';
@@ -94,8 +95,8 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         body,
       });
 
-      const data = await res.json();
-      if (data.success && data.url) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data?.url) {
         if (target === 'hero') {
           handleChange('backgroundImage', data.url);
         } else {
@@ -108,7 +109,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
       } else {
         setUploadMessage({
           target,
-          text: data.error || 'Upload failed',
+          text: data?.error || 'Upload failed',
           error: true,
         });
       }
@@ -181,7 +182,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
     setSaveStatus(null);
     try {
       const res = await saveHomepageHeroData(formData);
-      if (res.success && res.data) {
+      if (res?.success && res.data) {
         setSaveStatus({
           type: 'success',
           message: '✓ Changes saved successfully! Storefront has been updated.',
@@ -190,7 +191,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
       } else {
         setSaveStatus({
           type: 'error',
-          message: res.error || 'Failed to save changes. Please try again.',
+          message: res?.error || 'Failed to save changes. Please try again.',
         });
       }
     } catch (err: any) {
@@ -463,11 +464,18 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
       {/* Tab 3: Hero Background Images (Multiple Slides Carousel) */}
       {activeSubTab === 'media' && (() => {
-        const heroImagesList = Array.isArray(formData.backgroundImages) && formData.backgroundImages.length > 0
+        const heroImagesList: HeroImageSlide[] = Array.isArray(formData.backgroundImages) && formData.backgroundImages.length > 0
           ? formData.backgroundImages
-          : [{ url: formData.backgroundImage || '/images/hero-mauve-saree.jpg', alt: formData.backgroundImageAlt || 'Hero Image' }];
+          : [{
+              url: formData.backgroundImage || '/images/hero-mauve-saree.jpg',
+              alt: formData.backgroundImageAlt || 'Hero Image',
+              headline: formData.headline || 'Grace in',
+              headlineHighlight: formData.headlineHighlight || 'Every Drape',
+              subtitle: formData.subtitle || '',
+              textAlignment: 'right',
+            }];
 
-        const updateHeroImages = (updated: Array<{ url: string; alt?: string }>) => {
+        const updateHeroImages = (updated: HeroImageSlide[]) => {
           setFormData((prev) => ({
             ...prev,
             backgroundImages: updated,
@@ -476,16 +484,33 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
           }));
         };
 
-        const handleAddSlide = (presetUrl: string = '/images/hero-new-couture.jpg', presetAlt: string = 'Angelika Luxury Ensemble') => {
-          updateHeroImages([...heroImagesList, { url: presetUrl, alt: presetAlt }]);
+        const handleAddSlide = (
+          presetUrl: string = '/images/hero-new-couture.jpg',
+          presetAlt: string = 'Angelika Luxury Ensemble',
+          presetHeadline: string = 'Artisanal Luxury',
+          presetHighlight: string = 'Silks & Kurtis',
+          presetSubtitle: string = 'Handcrafted silk ensembles designed for celebrations.',
+          presetAlign: 'left' | 'right' | 'center' = 'left'
+        ) => {
+          updateHeroImages([
+            ...heroImagesList,
+            {
+              url: presetUrl,
+              alt: presetAlt,
+              headline: presetHeadline,
+              headlineHighlight: presetHighlight,
+              subtitle: presetSubtitle,
+              textAlignment: presetAlign,
+            },
+          ]);
         };
 
-        const handleUpdateSlide = (idx: number, field: 'url' | 'alt', val: string) => {
+        const handleUpdateSlide = (idx: number, field: keyof HeroImageSlide, val: any) => {
           const currentItem = heroImagesList[idx] || { url: '', alt: '' };
           const updated = [...heroImagesList];
           updated[idx] = {
-            url: field === 'url' ? val : currentItem.url,
-            alt: field === 'alt' ? val : currentItem.alt,
+            ...currentItem,
+            [field]: val,
           };
           updateHeroImages(updated);
         };
@@ -670,6 +695,121 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                           ))}
                         </div>
                       </div>
+                    </div>
+                  </div>
+
+                  {/* ── Slide Typography, Content & Alignment (H1, H2, and Text Position) ── */}
+                  <div className="pt-3.5 mt-2 border-t border-[var(--color-whisper)] space-y-3.5 bg-[var(--color-sand)]/30 -mx-4 -mb-4 p-4 rounded-b-xl">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[var(--color-gold)]" />
+                        <span>Slide Content, Typography & Screen Position</span>
+                      </span>
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-[var(--color-whisper)] text-[var(--color-ink)] shadow-2xs">
+                        {img.textAlignment === 'left' ? '← Text on Left' : img.textAlignment === 'center' ? '↔ Centered' : 'Text on Right →'}
+                      </span>
+                    </div>
+
+                    {/* Text Position / Alignment: Text on Left vs Center vs Text on Right */}
+                    <div>
+                      <label className="text-[11px] font-semibold text-[var(--color-ink)] block mb-1.5">
+                        Text Position on Screen for Slide {idx + 1}:
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateSlide(idx, 'textAlignment', 'left')}
+                          className={cn(
+                            'px-3 py-2 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+                            (img.textAlignment || 'left') === 'left'
+                              ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                              : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+                          )}
+                        >
+                          <span>←</span>
+                          <span>Text on Left</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateSlide(idx, 'textAlignment', 'center')}
+                          className={cn(
+                            'px-3 py-2 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+                            img.textAlignment === 'center'
+                              ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                              : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+                          )}
+                        >
+                          <span>↔</span>
+                          <span>Center</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateSlide(idx, 'textAlignment', 'right')}
+                          className={cn(
+                            'px-3 py-2 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+                            (img.textAlignment || (idx === 0 ? 'right' : 'left')) === 'right'
+                              ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                              : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+                          )}
+                        >
+                          <span>Text on Right</span>
+                          <span>→</span>
+                        </button>
+                      </div>
+                      <p className="text-[10px] text-[var(--color-slate)] mt-1">
+                        Select whether this slide&apos;s title and description appear on the left, center, or right side of the screen.
+                      </p>
+                    </div>
+
+                    {/* H1 Headline Inputs */}
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <Input
+                        label={`Slide ${idx + 1} H1 Headline (Standard Text)`}
+                        value={img.headline ?? ''}
+                        onChange={(e) => handleUpdateSlide(idx, 'headline', e.target.value)}
+                        placeholder={idx === 0 ? (formData.headline || 'Grace in') : 'Royal Silks in'}
+                        hint="First part of headline"
+                      />
+                      <Input
+                        label={`Slide ${idx + 1} H1 Highlight (Italic Serif)`}
+                        value={img.headlineHighlight ?? ''}
+                        onChange={(e) => handleUpdateSlide(idx, 'headlineHighlight', e.target.value)}
+                        placeholder={idx === 0 ? (formData.headlineHighlight || 'Every Drape') : 'Every Drape'}
+                        hint="Second part in italic serif"
+                      />
+                    </div>
+
+                    {/* H2 Subtitle / Description */}
+                    <div>
+                      <label className="text-[11px] font-medium text-[var(--color-ink)] block mb-1">
+                        Slide {idx + 1} H2 Subtitle / Description:
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={img.subtitle ?? ''}
+                        onChange={(e) => handleUpdateSlide(idx, 'subtitle', e.target.value)}
+                        placeholder={idx === 0 ? (formData.subtitle || 'Timeless traditional wear for the modern woman...') : 'Artisanal silk drapes and couture kurtis designed for celebrations.'}
+                        className="w-full text-xs p-2.5 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] placeholder:text-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)] transition-colors leading-relaxed"
+                      />
+                      <p className="text-[10px] text-[var(--color-slate)] mt-0.5">
+                        Leave blank to inherit the main hero description.
+                      </p>
+                    </div>
+
+                    {/* Optional Slide CTAs */}
+                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                      <Input
+                        label={`Slide ${idx + 1} Primary Button Label (Optional)`}
+                        value={img.primaryCtaText ?? ''}
+                        onChange={(e) => handleUpdateSlide(idx, 'primaryCtaText', e.target.value)}
+                        placeholder={formData.primaryCtaText || 'Explore Collection'}
+                      />
+                      <Input
+                        label={`Slide ${idx + 1} Primary Button Link (Optional)`}
+                        value={img.primaryCtaLink ?? ''}
+                        onChange={(e) => handleUpdateSlide(idx, 'primaryCtaLink', e.target.value)}
+                        placeholder={formData.primaryCtaLink || '/shop'}
+                      />
                     </div>
                   </div>
                 </div>
