@@ -24,7 +24,6 @@ import {
   ChevronRight,
   Code,
   FileText,
-  Download,
   Upload,
 } from 'lucide-react';
 
@@ -316,46 +315,6 @@ export default function AdminDesignTokensPage() {
     setIsNewToken(false);
   };
 
-  const generateCSS = () => {
-    let css = ':root {\n';
-    (Object.entries(tokensState) as [keyof MockTokens, CategoryTokens][]).forEach(([category, subcats]) => {
-      css += `  /* ${category.toUpperCase()} */\n`;
-      (Object.entries(subcats) as [string, SubCategoryTokens][]).forEach(([_subcat, list]) => {
-        list.forEach((token: Token) => {
-          css += `  ${token.name}: ${token.value};\n`;
-        });
-      });
-      css += '\n';
-    });
-    css += '}\n\n.dark {\n';
-    (Object.entries(tokensState) as [keyof MockTokens, CategoryTokens][]).forEach(([_category, subcats]) => {
-      (Object.entries(subcats) as [string, SubCategoryTokens][]).forEach(([_subcat, list]) => {
-        list.forEach((token: Token) => {
-          if ('darkValue' in token && token.darkValue) {
-            css += `  ${token.name}: ${token.darkValue};\n`;
-          }
-        });
-      });
-    });
-    css += '}';
-    return css;
-  };
-
-  const copyCSS = () => {
-    navigator.clipboard.writeText(generateCSS());
-    toast.success('CSS copied to clipboard!');
-  };
-
-  const downloadCSS = () => {
-    const blob = new Blob([generateCSS()], { type: 'text/css' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'design-tokens.css';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -366,15 +325,9 @@ export default function AdminDesignTokensPage() {
       >
         <div>
           <h1 className="text-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Design Tokens</h1>
-          <p className="text-[var(--color-slate)] mt-1">Manage design system tokens - colors, typography, spacing, shadows, animations</p>
+          <p className="text-[var(--color-slate)] mt-1">Manage boutique luxury styling tokens — colors, typography, spacing, shadows</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" size="sm" onClick={copyCSS} disabled={isSyncing}>
-            <Copy className="h-4 w-4 mr-2" /> Copy CSS
-          </Button>
-          <Button variant="outline" size="sm" onClick={downloadCSS} disabled={isSyncing}>
-            <Download className="h-4 w-4 mr-2" /> Download CSS
-          </Button>
           <Button variant="secondary" size="sm" onClick={handleSyncTokens} disabled={isSyncing || isSaving}>
             <RefreshCw className={cn('h-4 w-4 mr-2', isSyncing && 'animate-spin')} />
             {isSyncing ? 'Syncing...' : 'Sync from Supabase'}
@@ -472,12 +425,6 @@ export default function AdminDesignTokensPage() {
           <Card variant="outlined" padding="lg" className="mt-4">
             <h3 className="text-[var(--font-display)] text-sm font-medium text-[var(--color-ink)] mb-4">Quick Actions</h3>
             <div className="space-y-2">
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={copyCSS}>
-                <Code className="h-4 w-4" /> Copy All CSS Variables
-              </Button>
-              <Button variant="outline" className="w-full justify-start gap-2" onClick={downloadCSS}>
-                <Download className="h-4 w-4" /> Download tokens.css
-              </Button>
               <Button variant="outline" className="w-full justify-start gap-2" onClick={handleSyncTokens} disabled={isSyncing || isSaving}>
                 <RefreshCw className={cn('h-4 w-4', isSyncing && 'animate-spin')} /> Sync from Supabase
               </Button>
@@ -706,29 +653,6 @@ export default function AdminDesignTokensPage() {
                   </motion.div>
                 </motion.div>
               )}
-
-              {/* CSS Preview */}
-              <div className="mt-8 border-t border-[var(--color-whisper)] pt-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-[var(--font-display)] text-base font-medium">Generated CSS</h3>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={copyCSS}>
-                      <Copy className="h-4 w-4 mr-1" /> Copy
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={downloadCSS}>
-                      <Download className="h-4 w-4 mr-1" /> Download
-                    </Button>
-                  </div>
-                </div>
-                <div className="relative">
-                  <pre className="bg-[var(--color-charcoal)] text-[var(--color-snow)] p-4 rounded-[var(--radius-lg)] overflow-x-auto max-h-96 font-mono text-sm line-height-loose">
-                    {generateCSS()}
-                  </pre>
-                  <div className="absolute bottom-2 right-2 text-xs text-[var(--color-mist)]">
-                    :root mode
-                  </div>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
