@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { updateAdminLook } from '@/lib/actions/admin-looks';
+import toast from 'react-hot-toast';
 import Image from 'next/image';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -322,36 +322,46 @@ function LookEditPageInner({ params }: { params: { id: string } }) {
     setHotspots((prev) => prev.filter((h) => h.id !== hotspotId).map((h, i) => ({ ...h, display_order: i })));
   }, []);
 
-  // Save look via authenticated Admin Server Action
+  // Save look via authenticated Admin REST API
   const handleSave = async () => {
     if (!look) return;
     setSaving(true);
     try {
-      const res = await updateAdminLook({
-        id: look.id,
-        name: look.name,
-        lifestyle_image_url: look.lifestyle_image_url,
-        lifestyle_image_alt: look.lifestyle_image_alt,
-        is_active: look.is_active,
-        display_order: look.display_order,
-        hotspots: hotspots.map((h, i) => ({
-          product_id: h.product_id,
-          x_percent: h.x_percent,
-          y_percent: h.y_percent,
-          display_order: i,
-        })),
+      const response = await fetch('/api/admin/looks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: look.id,
+          name: look.name,
+          lifestyle_image_url: look.lifestyle_image_url,
+          lifestyle_image_alt: look.lifestyle_image_alt,
+          is_active: look.is_active,
+          display_order: look.display_order,
+          hotspots: hotspots.map((h, i) => ({
+            product_id: h.product_id,
+            x_percent: h.x_percent,
+            y_percent: h.y_percent,
+            display_order: i,
+          })),
+        }),
       });
 
-      if (!res.success) {
-        addToast({ title: 'Error', message: res.error || 'Failed to save look', type: 'error' });
+      const res = await response.json().catch(() => null);
+      if (!response.ok || !res?.success) {
+        const msg = res?.error || 'Failed to save look';
+        addToast({ title: 'Error', message: msg, type: 'error' });
+        toast.error(msg);
         return;
       }
 
       addToast({ title: 'Saved', message: 'Look updated successfully', type: 'success' });
+      toast.success('Look updated successfully!');
       router.push('/admin/looks');
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      addToast({ title: 'Error', message: 'Failed to save look', type: 'error' });
+      const msg = error?.message || 'Failed to save look';
+      addToast({ title: 'Error', message: msg, type: 'error' });
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

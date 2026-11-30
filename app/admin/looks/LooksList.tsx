@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import toast from 'react-hot-toast';
-import { deleteAdminLook } from '@/lib/actions/admin-looks';
 import { Button } from '@/components/ui/Button';
 import { Table, TableHeader, TableRow, TableCell, TableBody } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
@@ -33,13 +32,18 @@ export function LooksList({ looks }: LooksListProps) {
     if (!confirm(`Delete "${look.name}"? This cannot be undone.`)) return;
     setDeletingId(look.id);
     try {
-      const res = await deleteAdminLook(look.id);
-      if (!res.success) {
-        toast.error(res.error || 'Failed to delete look.');
+      const response = await fetch(`/api/admin/looks?id=${encodeURIComponent(look.id)}`, {
+        method: 'DELETE',
+      });
+      const res = await response.json().catch(() => null);
+      if (!response.ok || !res?.success) {
+        toast.error(res?.error || 'Failed to delete look.');
         return;
       }
       toast.success(`Deleted "${look.name}"`);
       router.refresh();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete look.');
     } finally {
       setDeletingId(null);
     }

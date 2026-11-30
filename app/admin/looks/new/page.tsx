@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { createAdminLook } from '@/lib/actions/admin-looks';
+import toast from 'react-hot-toast';
 import Image from 'next/image';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -281,38 +281,50 @@ function LookNewPageInner() {
     setHotspots((prev) => prev.filter((h) => h.id !== hotspotId).map((h, i) => ({ ...h, display_order: i })));
   }, []);
 
-  // Save new look via authenticated Admin Server Action
+  // Save new look via authenticated Admin REST API
   const handleSave = async () => {
     if (!look.name || !look.lifestyle_image_url) {
-      addToast({ title: 'Missing fields', message: 'Name and image URL are required', type: 'error' });
+      const msg = 'Name and image URL are required';
+      addToast({ title: 'Missing fields', message: msg, type: 'error' });
+      toast.error(msg);
       return;
     }
     setSaving(true);
     try {
-      const res = await createAdminLook({
-        name: look.name,
-        lifestyle_image_url: look.lifestyle_image_url,
-        lifestyle_image_alt: look.lifestyle_image_alt,
-        is_active: look.is_active,
-        display_order: look.display_order,
-        hotspots: hotspots.map((h, i) => ({
-          product_id: h.product_id,
-          x_percent: h.x_percent,
-          y_percent: h.y_percent,
-          display_order: i,
-        })),
+      const response = await fetch('/api/admin/looks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: look.name,
+          lifestyle_image_url: look.lifestyle_image_url,
+          lifestyle_image_alt: look.lifestyle_image_alt,
+          is_active: look.is_active,
+          display_order: look.display_order,
+          hotspots: hotspots.map((h, i) => ({
+            product_id: h.product_id,
+            x_percent: h.x_percent,
+            y_percent: h.y_percent,
+            display_order: i,
+          })),
+        }),
       });
 
-      if (!res.success) {
-        addToast({ title: 'Error', message: res.error || 'Failed to create look', type: 'error' });
+      const res = await response.json().catch(() => null);
+      if (!response.ok || !res?.success) {
+        const msg = res?.error || 'Failed to create look';
+        addToast({ title: 'Error', message: msg, type: 'error' });
+        toast.error(msg);
         return;
       }
 
       addToast({ title: 'Created', message: 'Look created successfully', type: 'success' });
+      toast.success('Look created successfully!');
       router.push('/admin/looks');
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      addToast({ title: 'Error', message: 'Failed to create look', type: 'error' });
+      const msg = error?.message || 'Failed to create look';
+      addToast({ title: 'Error', message: msg, type: 'error' });
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

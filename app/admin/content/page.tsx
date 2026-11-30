@@ -543,6 +543,7 @@ export default function AdminContentPage() {
   const [contentState, setContentState] = useState<Record<string, any>>(defaultMockContent);
   const [formData, setFormData] = useState<Record<string, any>>(defaultMockContent['hero']);
   const [isSaving, setIsSaving] = useState(false);
+  const [inlineSaveStatus, setInlineSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Static Pages search & category filter
   const [pageSearch, setPageSearch] = useState('');
@@ -598,6 +599,7 @@ export default function AdminContentPage() {
 
   const handleSelectSection = (sectionId: string) => {
     setEditingSection(sectionId);
+    setInlineSaveStatus(null);
     const currentData = contentState[sectionId] || defaultMockContent[sectionId] || {};
     setFormData(JSON.parse(JSON.stringify(currentData)));
   };
@@ -605,6 +607,7 @@ export default function AdminContentPage() {
   const handleSaveInlineSection = async () => {
     if (!editingSection) return;
     setIsSaving(true);
+    setInlineSaveStatus(null);
 
     try {
       const res = await fetch('/api/admin/content', {
@@ -632,12 +635,18 @@ export default function AdminContentPage() {
         setFormData(JSON.parse(JSON.stringify(savedData)));
         const sectionLabel =
           homepageSections.find((s) => s.id === editingSection)?.label || editingSection;
-        toast.success(`"${sectionLabel}" updated and synced live!`);
+        const okMsg = `"${sectionLabel}" saved successfully and synced live!`;
+        setInlineSaveStatus({ type: 'success', message: okMsg });
+        toast.success(okMsg);
       } else {
-        toast.error(result?.error || 'Failed to save changes.');
+        const errMsg = result?.error || `Failed to save changes (HTTP ${res.status}).`;
+        setInlineSaveStatus({ type: 'error', message: errMsg });
+        toast.error(errMsg);
       }
     } catch (err: any) {
-      toast.error(err?.message || 'Network error while saving.');
+      const errMsg = err?.message || 'Network error while saving.';
+      setInlineSaveStatus({ type: 'error', message: errMsg });
+      toast.error(errMsg);
     } finally {
       setIsSaving(false);
     }
@@ -1050,6 +1059,21 @@ export default function AdminContentPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
+            {inlineSaveStatus && (
+              <div
+                className={cn(
+                  'p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-3 border',
+                  inlineSaveStatus.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                    : 'bg-rose-50 text-rose-900 border-rose-200'
+                )}
+              >
+                <span className="font-medium">
+                  {inlineSaveStatus.type === 'success' ? '✓ ' : '⚠️ '}
+                  {inlineSaveStatus.message}
+                </span>
+              </div>
+            )}
             <div className="p-4 border border-[var(--color-whisper)] rounded-xl bg-[var(--color-snow)]/30 space-y-4">
               <h3 className="font-semibold text-sm text-[var(--color-ink)]">
                 Banner Headline & Subtitle
