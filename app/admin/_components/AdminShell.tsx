@@ -422,15 +422,6 @@ export function AdminShell({ children, initialRole, initialEmail }: AdminShellPr
                 )}
               </Link>
 
-              {/* Theme toggle */}
-              <button
-                onClick={toggleTheme}
-                className="p-2 rounded-[var(--radius-md)] hover:bg-[var(--color-whisper)] transition-colors text-[var(--color-slate)]"
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              </button>
-
               {/* User menu */}
               <div className="relative">
                 <button

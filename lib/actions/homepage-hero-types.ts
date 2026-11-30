@@ -5,6 +5,11 @@ export interface NavItemEdit {
   is_active?: boolean;
 }
 
+export interface HeroImageSlide {
+  url: string;
+  alt?: string;
+}
+
 export interface HomepageHeroData {
   // Brand & Header
   brandName: string;
@@ -29,9 +34,10 @@ export interface HomepageHeroData {
   secondaryCtaText: string;
   secondaryCtaLink: string;
 
-  // Hero Background Image
+  // Hero Background Image & Multiple Carousel Slides
   backgroundImage: string;
   backgroundImageAlt: string;
+  backgroundImages?: HeroImageSlide[];
 
   // Floating Concierge Badge
   conciergeTitle: string;
@@ -65,6 +71,12 @@ export const defaultHeroData: HomepageHeroData = {
   secondaryCtaLink: '/vidhyas-picks',
   backgroundImage: '/images/hero-mauve-saree.jpg',
   backgroundImageAlt: 'Angelika Fashions - Grace in Every Drape | Luxury Indian Ethnic Wear by Vidhya',
+  backgroundImages: [
+    { url: '/images/hero-mauve-saree.jpg', alt: 'Artisanal Mauve Saree Drape' },
+    { url: '/images/hero-new-couture.jpg', alt: 'Royal Festive Silks Collection' },
+    { url: '/images/hero-banner-luxury.jpg', alt: 'Handcrafted Heritage Couture' },
+    { url: '/images/cat-sarees.jpg', alt: 'Regal Saree Ensembles' },
+  ],
   conciergeTitle: "Vidhya's Concierge",
   conciergeSubtitle: 'Bespoke Styling Chat',
   conciergeWhatsApp: '919704644780',

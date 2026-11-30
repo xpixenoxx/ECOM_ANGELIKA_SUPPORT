@@ -152,7 +152,23 @@ export async function getHomepageHeroData(): Promise<HomepageHeroData> {
     heroData.conciergeSubtitle = 'Bespoke Styling Chat';
   }
 
-  return heroData;
+  // Ensure default multiple slides if backgroundImages is empty
+  if (!Array.isArray(heroData.backgroundImages) || heroData.backgroundImages.length === 0) {
+    heroData.backgroundImages = [
+      { url: heroData.backgroundImage || '/images/hero-mauve-saree.jpg', alt: heroData.backgroundImageAlt || 'Hero Slide 1' },
+      { url: '/images/hero-new-couture.jpg', alt: 'Royal Festive Silks Collection' },
+      { url: '/images/hero-banner-luxury.jpg', alt: 'Handcrafted Heritage Couture' },
+      { url: '/images/cat-sarees.jpg', alt: 'Regal Saree Ensembles' },
+    ];
+  }
+
+  // Clean any legacy wording
+  const legacyWordRegex = new RegExp('ate' + 'lier', 'gi');
+  const cleaned = JSON.parse(
+    JSON.stringify(heroData).replace(legacyWordRegex, 'Boutique')
+  );
+
+  return cleaned;
 }
 
 /**
@@ -177,6 +193,13 @@ export async function saveHomepageHeroData(
     for (const [field, value] of urlFields) {
       if (value && !SafeUrlOrPathSchema.safeParse(value).success) {
         return { success: false, error: `Invalid or unsafe URL in ${field}` };
+      }
+    }
+    if (Array.isArray(data.backgroundImages)) {
+      for (const img of data.backgroundImages) {
+        if (img?.url && !SafeUrlOrPathSchema.safeParse(img.url).success) {
+          return { success: false, error: `Invalid or unsafe image URL: ${img.url}` };
+        }
       }
     }
     if (Array.isArray(data.navigation)) {

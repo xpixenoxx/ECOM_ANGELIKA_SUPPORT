@@ -14,8 +14,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils/cn';
 import {
   Palette,
-  Sun,
-  Moon,
   RefreshCw,
   Save,
   Eye,
@@ -388,42 +386,14 @@ export default function AdminDesignTokensPage() {
         </div>
       </motion.div>
 
-      {/* Theme Toggle & Last Sync */}
+      {/* Last Sync Info */}
       <motion.div
-        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-xl)]"
+        className="flex items-center justify-between gap-4 p-4 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-xl)]"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
       >
-        <div className="flex items-center gap-4">
-          <span className="text-sm text-[var(--color-slate)]">Preview Mode:</span>
-          <div className="flex bg-[var(--color-whisper)] rounded-[var(--radius-lg)] p-1">
-            <button
-              onClick={() => setTheme('light')}
-              className={cn(
-                'px-4 py-2 rounded-[var(--radius-md)] text-sm font-medium transition-all',
-                theme === 'light'
-                  ? 'bg-[var(--color-white)] text-[var(--color-ink)] shadow-[var(--shadow-sm)]'
-                  : 'text-[var(--color-slate)] hover:text-[var(--color-ink)]'
-              )}
-              aria-pressed={theme === 'light'}
-            >
-              <Sun className="h-4 w-4 mr-1 inline" /> Light
-            </button>
-            <button
-              onClick={() => setTheme('dark')}
-              className={cn(
-                'px-4 py-2 rounded-[var(--radius-md)] text-sm font-medium transition-all',
-                theme === 'dark'
-                  ? 'bg-[var(--color-white)] text-[var(--color-ink)] shadow-[var(--shadow-sm)]'
-                  : 'text-[var(--color-slate)] hover:text-[var(--color-ink)]'
-              )}
-              aria-pressed={theme === 'dark'}
-            >
-              <Moon className="h-4 w-4 mr-1 inline" /> Dark
-            </button>
-          </div>
-        </div>
+        <span className="text-sm font-medium text-[var(--color-ink)]">Design Tokens (Light Luxury Theme)</span>
         <div className="flex items-center gap-4 text-sm text-[var(--color-slate)]">
           {lastSynced && (
             <span>Last synced: {lastSynced.toLocaleTimeString()}</span>
@@ -755,7 +725,7 @@ export default function AdminDesignTokensPage() {
                     {generateCSS()}
                   </pre>
                   <div className="absolute bottom-2 right-2 text-xs text-[var(--color-mist)]">
-                    {theme === 'light' ? ':root' : '.dark'} mode
+                    :root mode
                   </div>
                 </div>
               </div>

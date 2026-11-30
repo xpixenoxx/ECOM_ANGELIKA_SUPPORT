@@ -61,5 +61,23 @@
   "backgroundImageAlt": "Angelika Fashions - Grace in Every Drape | Luxury Indian Ethnic Wear by Vidhya",
   "conciergeTitle": "Vidhya's Concierge",
   "conciergeSubtitle": "Bespoke Styling Chat",
-  "conciergeWhatsApp": "+917207256690"
+  "conciergeWhatsApp": "+917207256690",
+  "backgroundImages": [
+    {
+      "url": "/images/hero-mauve-saree.jpg",
+      "alt": "Artisanal Mauve Saree Drape"
+    },
+    {
+      "url": "/images/hero-new-couture.jpg",
+      "alt": "Royal Festive Silks Collection"
+    },
+    {
+      "url": "/images/hero-banner-luxury.jpg",
+      "alt": "Handcrafted Heritage Couture"
+    },
+    {
+      "url": "/images/cat-sarees.jpg",
+      "alt": "Regal Saree Ensembles"
+    }
+  ]
 }

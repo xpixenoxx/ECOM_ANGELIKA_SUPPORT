@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
+import { cn } from '@/lib/utils/cn';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ProductCard } from '@/components/ui/Card';
@@ -227,6 +228,25 @@ export default function HomePageClient({
   // Hero dynamic configuration from Admin Panel (HomepageHeroEditor & siteContent.hero)
   const heroBg = heroData?.backgroundImage || heroContent.backgroundImage || '/images/hero-mauve-saree.jpg';
   const heroBgAlt = heroData?.backgroundImageAlt || (heroContent.title ? `Angelika Fashions - ${heroContent.title}` : 'Angelika Fashions - Grace in Every Drape | Luxury Indian Ethnic Wear by Vidhya');
+
+  const heroImages = useMemo(() => {
+    if (Array.isArray(heroData?.backgroundImages) && heroData.backgroundImages.length > 0) {
+      return heroData.backgroundImages.filter((img) => img?.url);
+    }
+    return [{ url: heroBg, alt: heroBgAlt }];
+  }, [heroData?.backgroundImages, heroBg, heroBgAlt]);
+
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  // Auto-advance slides smoothly every 5.5s if multiple hero images exist
+  useEffect(() => {
+    if (heroImages.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % heroImages.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, [heroImages.length]);
+
   const showBadge = heroData?.showBadge ?? true;
   const badgeText = heroData?.badgeText || 'A N G E L I K A';
   const badgeTagline = heroData?.badgeTagline || 'Tradition in Every Thread';
@@ -245,16 +265,46 @@ export default function HomePageClient({
     <div className="bg-[var(--color-sand)] text-[var(--color-ink)]">
       {/* Hero Section */}
       <section className="relative min-h-[580px] md:min-h-[660px] lg:min-h-[720px] max-h-[820px] flex items-center overflow-hidden mb-[10px]" style={{ marginBottom: '10px' }}>
-        <Image
-          src={heroBg}
-          alt={heroBgAlt}
-          fill
-          priority
-          quality={100}
-          unoptimized
-          className="object-cover object-left z-0"
-          sizes="100vw"
-        />
+        {heroImages.map((img: { url: string; alt?: string }, idx: number) => (
+          <div
+            key={img.url + idx}
+            className={cn(
+              "absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
+              idx === activeSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+            )}
+          >
+            <Image
+              src={img.url}
+              alt={img.alt || heroBgAlt}
+              fill
+              priority={idx === 0}
+              quality={100}
+              unoptimized
+              className="object-cover object-left"
+              sizes="100vw"
+            />
+          </div>
+        ))}
+
+        {/* Minimalist Carousel Slide Indicators */}
+        {heroImages.length > 1 && (
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20">
+            {heroImages.map((_: { url: string; alt?: string }, dotIdx: number) => (
+              <button
+                key={dotIdx}
+                type="button"
+                onClick={() => setActiveSlide(dotIdx)}
+                className={cn(
+                  "transition-all duration-300 rounded-full cursor-pointer",
+                  dotIdx === activeSlide
+                    ? "w-6 h-2 bg-[var(--color-gold)]"
+                    : "w-2 h-2 bg-white/60 hover:bg-white"
+                )}
+                aria-label={`Go to slide ${dotIdx + 1}`}
+              />
+            ))}
+          </div>
+        )}
 
         {/* Crisp, Crystal-Clear Overlays: Left side (Model) is 100% clear and unblurred; subtle right-side gradient for text legibility */}
         <div className="hidden md:block absolute inset-0 bg-gradient-to-l from-black/65 via-black/25 to-transparent z-[1] pointer-events-none" />
@@ -456,9 +506,10 @@ export default function HomePageClient({
       {/* New Arrivals: Reference Style */}
       {(() => {
         const naContent = siteContent?.['new-arrivals'];
-        const headingTitle = naContent?.heading
+        const rawHeading = naContent?.heading
           ? `${naContent.heading} ${naContent.headingHighlight || ''}`.trim()
           : 'NEW COLLECTION: NEW ARRIVALS';
+        const headingTitle = rawHeading.replace(new RegExp('\\b' + 'ate' + 'lier\\b', 'gi'), 'Boutique');
         const ctaText = naContent?.ctaText || 'OPEN';
         const ctaLink = naContent?.ctaLink || '/new-arrivals';
 

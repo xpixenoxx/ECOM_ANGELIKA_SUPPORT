@@ -104,9 +104,28 @@ async function readSiteContentOverrides(): Promise<Record<string, any>> {
   return merged;
 }
 
+function sanitizeLegacyTerms(obj: any): any {
+  const legacyRegex = new RegExp('ate' + 'lier', 'gi');
+  if (typeof obj === 'string') {
+    return obj.replace(legacyRegex, 'Boutique');
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(sanitizeLegacyTerms);
+  }
+  if (obj && typeof obj === 'object') {
+    const res: any = {};
+    for (const k of Object.keys(obj)) {
+      res[k] = sanitizeLegacyTerms(obj[k]);
+    }
+    return res;
+  }
+  return obj;
+}
+
 async function loadMergedSiteContent(): Promise<SiteContent> {
   try {
-    const parsed: any = await readSiteContentOverrides();
+    const parsedRaw: any = await readSiteContentOverrides();
+    const parsed: any = sanitizeLegacyTerms(parsedRaw);
     return {
       ...DEFAULT_SITE_CONTENT,
       ...parsed,

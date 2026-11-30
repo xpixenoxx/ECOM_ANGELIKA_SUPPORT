@@ -13,80 +13,30 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
 
-export function ThemeProvider({ children, defaultTheme = 'system', storageKey = 'angelika-theme' }: {
+export function ThemeProvider({ children, defaultTheme = 'light', storageKey = 'angelika-theme' }: {
   children: ReactNode;
   defaultTheme?: Theme;
   storageKey?: string;
 }) {
-  const [theme, setThemeState] = useState<Theme>(defaultTheme);
-  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('light');
-  const [mounted, setMounted] = useState(false);
+  const [theme] = useState<Theme>('light');
+  const [resolvedTheme] = useState<'light' | 'dark'>('light');
 
-  // Get initial theme from localStorage on mount
+  // Strictly enforce pure light luxury mode everywhere
   useEffect(() => {
-    setMounted(true);
-    const stored = localStorage.getItem(storageKey) as Theme | null;
-    if (stored) {
-      setThemeState(stored);
-    }
+    try {
+      localStorage.setItem(storageKey, 'light');
+      document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
+    } catch {}
   }, [storageKey]);
 
-  // Resolve theme and apply to document
-  useEffect(() => {
-    if (!mounted) return;
-
-    let resolved: 'light' | 'dark';
-
-    if (theme === 'system') {
-      resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    } else {
-      resolved = theme;
-    }
-
-    setResolvedTheme(resolved);
-    document.documentElement.classList.toggle('dark', resolved === 'dark');
-    localStorage.setItem(storageKey, theme);
-  }, [theme, mounted, storageKey]);
-
-  // Listen for system theme changes
-  useEffect(() => {
-    if (!mounted || theme !== 'system') return;
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      const resolved = e.matches ? 'dark' : 'light';
-      setResolvedTheme(resolved);
-      document.documentElement.classList.toggle('dark', resolved === 'dark');
-    };
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [theme, mounted]);
-
-  const setTheme = useCallback((newTheme: Theme) => {
-    setThemeState(newTheme);
+  const setTheme = useCallback((_newTheme: Theme) => {
+    // Locked to light mode per luxury design requirements
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState(prev => {
-      if (prev === 'light') return 'dark';
-      if (prev === 'dark') return 'system';
-      return 'light';
-    });
+    // Locked to light mode per luxury design requirements
   }, []);
-
-  if (!mounted) {
-    return (
-      <ThemeContext.Provider value={{
-        theme: defaultTheme,
-        resolvedTheme: 'light',
-        setTheme: () => {},
-        toggleTheme: () => {},
-      }}>
-        {children}
-      </ThemeContext.Provider>
-    );
-  }
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggleTheme }}>

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
+import { Plus, Trash2, Upload, Images as ImagesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   HomepageHeroData,
@@ -390,33 +391,6 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
             placeholder="Timeless traditional wear for the modern woman.&#10;Rooted in heritage, designed for your today."
             hint="Supports line breaks. Keep concise (1-2 sentences) for best aesthetic."
           />
-
-          {/* Live Preview Box */}
-          <div className="p-6 rounded-xl bg-gradient-to-r from-black via-zinc-900 to-black text-white shadow-lg border border-zinc-800">
-            <span className="text-[10px] font-semibold tracking-wider uppercase text-[var(--color-gold)] block mb-3">
-              ✦ Live Headline Preview
-            </span>
-            {formData.showBadge && (
-              <div className="flex flex-col items-start gap-0.5 mb-4">
-                <div className="flex items-center gap-1.5 text-xs text-[var(--color-gold)] font-medium tracking-[0.3em] uppercase">
-                  <span>★</span>
-                  <span>{formData.badgeText || 'A N G E L I K A'}</span>
-                </div>
-                <span className="text-[9px] text-[#C9A84C] tracking-[0.2em] uppercase font-semibold">
-                  {formData.badgeTagline || 'Tradition in Every Thread'}
-                </span>
-              </div>
-            )}
-            <h2 className="font-serif text-3xl sm:text-4xl leading-tight mb-3">
-              {formData.headline || 'Grace in'}{' '}
-              <span className="italic font-light text-amber-200">
-                {formData.headlineHighlight || 'Every Drape'}
-              </span>
-            </h2>
-            <p className="text-sm text-zinc-300 max-w-lg leading-relaxed whitespace-pre-line">
-              {formData.subtitle || 'Timeless traditional wear for the modern woman.'}
-            </p>
-          </div>
         </div>
       )}
 
@@ -487,159 +461,235 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         </div>
       )}
 
-      {/* Tab 3: Hero Background Image */}
-      {activeSubTab === 'media' && (
-        <div className="space-y-6">
-          <div className="p-4 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)]">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)] mb-1">
-              Hero Background Image
-            </h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Upload an image directly from your local device/computer, pick a preset, or enter an image URL.
-            </p>
-          </div>
+      {/* Tab 3: Hero Background Images (Multiple Slides Carousel) */}
+      {activeSubTab === 'media' && (() => {
+        const heroImagesList = Array.isArray(formData.backgroundImages) && formData.backgroundImages.length > 0
+          ? formData.backgroundImages
+          : [{ url: formData.backgroundImage || '/images/hero-mauve-saree.jpg', alt: formData.backgroundImageAlt || 'Hero Image' }];
 
-          {/* Local Device Upload Box */}
-          <div className="p-5 border-2 border-dashed border-[var(--color-whisper)] hover:border-[var(--color-gold)] rounded-xl bg-[var(--color-snow)]/60 transition-colors">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-[var(--color-gold-light)] flex items-center justify-center text-xl shadow-xs">
-                  📁
+        const updateHeroImages = (updated: Array<{ url: string; alt?: string }>) => {
+          setFormData((prev) => ({
+            ...prev,
+            backgroundImages: updated,
+            backgroundImage: updated[0]?.url || prev.backgroundImage,
+            backgroundImageAlt: updated[0]?.alt || prev.backgroundImageAlt,
+          }));
+        };
+
+        const handleAddSlide = (presetUrl: string = '/images/hero-new-couture.jpg', presetAlt: string = 'Angelika Luxury Ensemble') => {
+          updateHeroImages([...heroImagesList, { url: presetUrl, alt: presetAlt }]);
+        };
+
+        const handleUpdateSlide = (idx: number, field: 'url' | 'alt', val: string) => {
+          const currentItem = heroImagesList[idx] || { url: '', alt: '' };
+          const updated = [...heroImagesList];
+          updated[idx] = {
+            url: field === 'url' ? val : currentItem.url,
+            alt: field === 'alt' ? val : currentItem.alt,
+          };
+          updateHeroImages(updated);
+        };
+
+        const handleRemoveSlide = (idx: number) => {
+          if (heroImagesList.length <= 1) return;
+          const updated = heroImagesList.filter((_, i) => i !== idx);
+          updateHeroImages(updated);
+        };
+
+        return (
+          <div className="space-y-6">
+            <div className="p-4 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[var(--color-ink)] mb-1">
+                  Hero Background Images ({heroImagesList.length} Slides)
+                </h3>
+                <p className="text-xs text-[var(--color-slate)]">
+                  Add 3, 4 or more carousel images. The storefront will automatically cross-fade smoothly across these slides.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="gold"
+                size="sm"
+                onClick={() => handleAddSlide('/images/hero-banner-luxury.jpg', 'Angelika Couture Collection')}
+                className="gap-1.5 shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Image Slide</span>
+              </Button>
+            </div>
+
+            {/* Local Device Upload Box */}
+            <div className="p-5 border-2 border-dashed border-[var(--color-whisper)] hover:border-[var(--color-gold)] rounded-xl bg-[var(--color-snow)]/60 transition-colors">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-[var(--color-gold-light)] flex items-center justify-center text-xl shadow-xs">
+                    📁
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-semibold text-[var(--color-ink)]">
+                      Upload New Slide Image from Device
+                    </h4>
+                    <p className="text-xs text-[var(--color-slate)]">
+                      Upload any JPG, PNG, or WebP photo to append as a new hero slide
+                    </p>
+                  </div>
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-[var(--color-ink)]">
-                    Upload from Local Device
-                  </h4>
-                  <p className="text-xs text-[var(--color-slate)]">
-                    Select any JPG, PNG, or WebP photo from your computer
-                  </p>
-                </div>
-              </div>
-              <div>
-                <input
-                  type="file"
-                  id="hero-file-upload"
-                  accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
-                  className="hidden"
-                  onChange={(e) => handleFileUpload(e, 'hero')}
-                />
-                <label
-                  htmlFor="hero-file-upload"
-                  className={cn(
-                    'inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold cursor-pointer transition-all shadow-xs',
-                    uploadingTarget === 'hero'
-                      ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed'
-                      : 'bg-[var(--color-gold)] text-[var(--color-ink)] hover:brightness-105 active:scale-95'
-                  )}
-                >
-                  {uploadingTarget === 'hero' ? (
-                    <>
-                      <span className="w-3.5 h-3.5 border-2 border-zinc-600 border-t-transparent rounded-full animate-spin" />
-                      <span>Uploading Image...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Choose File from Device</span>
-                      <span>↑</span>
-                    </>
-                  )}
-                </label>
-              </div>
-            </div>
-
-            {uploadMessage?.target === 'hero' && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={cn(
-                  'mt-3 text-xs p-2.5 rounded-md border flex items-center gap-2',
-                  uploadMessage.error
-                    ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                )}
-              >
-                <span>{uploadMessage.text}</span>
-              </motion.div>
-            )}
-          </div>
-
-          <Input
-            label="Background Image URL"
-            value={formData.backgroundImage}
-            onChange={(e) => handleChange('backgroundImage', e.target.value)}
-            placeholder="/images/hero-new-couture.jpg"
-            hint="Supports local device uploads (/images/uploads/...) or full HTTPS image URLs"
-          />
-
-          <Input
-            label="Background Image Alt Text (SEO & Accessibility)"
-            value={formData.backgroundImageAlt}
-            onChange={(e) => handleChange('backgroundImageAlt', e.target.value)}
-            placeholder="Angelika Fashions - Grace in Every Drape | Luxury Indian Ethnic Wear by Vidhya"
-          />
-
-          <div>
-            <label className="block text-xs font-medium text-[var(--color-ink)] mb-2">
-              Quick Preset Images:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {PRESET_BACKGROUND_IMAGES.map((preset) => (
-                <button
-                  key={preset.url}
-                  type="button"
-                  onClick={() => handleChange('backgroundImage', preset.url)}
-                  className={cn(
-                    'px-3 py-1.5 text-xs rounded-md border transition-all',
-                    formData.backgroundImage === preset.url
-                      ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] font-semibold text-[var(--color-ink)]'
-                      : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:border-gray-400'
-                  )}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Live Background Image Preview */}
-          <div className="border border-[var(--color-whisper)] rounded-xl overflow-hidden">
-            <div className="bg-[var(--color-snow)] p-3 border-b border-[var(--color-whisper)] flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--color-ink)]">Image Preview</span>
-              <span className="text-[11px] text-[var(--color-slate)] truncate max-w-xs">{formData.backgroundImage}</span>
-            </div>
-            <div className="relative h-64 sm:h-80 w-full bg-zinc-900">
-              {formData.backgroundImage ? (
-                <>
-                  <Image
-                    src={formData.backgroundImage}
-                    alt={formData.backgroundImageAlt || 'Hero background preview'}
-                    fill
-                    className="object-cover object-center"
-                    unoptimized={true}
+                  <input
+                    type="file"
+                    id="hero-file-upload"
+                    accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
+                    className="hidden"
+                    onChange={(e) => handleFileUpload(e, 'hero')}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent flex items-center p-8">
-                    <div className="text-white max-w-xs">
-                      <span className="text-[9px] tracking-[0.25em] text-[var(--color-gold)] uppercase font-semibold block mb-1">
-                        Preview Simulation
-                      </span>
-                      <h4 className="font-serif text-2xl font-normal leading-tight mb-2">
-                        {formData.headline} <span className="italic">{formData.headlineHighlight}</span>
-                      </h4>
-                      <p className="text-xs text-white/80 line-clamp-2">
-                        {formData.subtitle}
-                      </p>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="h-full flex items-center justify-center text-xs text-zinc-500">
-                  No image URL specified
+                  <label
+                    htmlFor="hero-file-upload"
+                    className={cn(
+                      'inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold cursor-pointer transition-all shadow-xs',
+                      uploadingTarget === 'hero'
+                        ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed'
+                        : 'bg-[var(--color-gold)] text-[var(--color-ink)] hover:brightness-105 active:scale-95'
+                    )}
+                  >
+                    {uploadingTarget === 'hero' ? (
+                      <>
+                        <span className="w-3.5 h-3.5 border-2 border-zinc-600 border-t-transparent rounded-full animate-spin" />
+                        <span>Uploading Image...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Choose File from Device</span>
+                        <span>↑</span>
+                      </>
+                    )}
+                  </label>
                 </div>
+              </div>
+
+              {uploadMessage?.target === 'hero' && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={cn(
+                    'mt-3 text-xs p-2.5 rounded-md border flex items-center gap-2',
+                    uploadMessage.error
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  )}
+                >
+                  <span>{uploadMessage.text}</span>
+                </motion.div>
               )}
             </div>
+
+            {/* Configured Image Slides List */}
+            <div className="space-y-4">
+              {heroImagesList.map((img, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-white)] shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="gold">Slide {idx + 1}</Badge>
+                      {idx === 0 && (
+                        <span className="text-[11px] text-[var(--color-slate)] font-medium">
+                          (Primary Hero Image)
+                        </span>
+                      )}
+                    </div>
+                    {heroImagesList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSlide(idx)}
+                        className="text-xs text-rose-600 hover:text-rose-700 flex items-center gap-1 p-1 hover:bg-rose-50 rounded"
+                        title="Remove this slide"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid sm:grid-cols-12 gap-3 items-start">
+                    <div className="sm:col-span-3">
+                      <div className="relative h-24 sm:h-28 rounded-lg overflow-hidden border border-[var(--color-whisper)] bg-zinc-900">
+                        {img.url ? (
+                          <Image
+                            src={img.url}
+                            alt={img.alt || `Slide ${idx + 1}`}
+                            fill
+                            className="object-cover object-center"
+                            unoptimized
+                          />
+                        ) : (
+                          <div className="h-full flex items-center justify-center text-[10px] text-zinc-500">
+                            No image
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-9 space-y-2.5">
+                      <Input
+                        label={`Slide ${idx + 1} Image URL`}
+                        value={img.url}
+                        onChange={(e) => handleUpdateSlide(idx, 'url', e.target.value)}
+                        placeholder="/images/hero-new-couture.jpg"
+                      />
+                      <Input
+                        label={`Slide ${idx + 1} Alt Text (SEO)`}
+                        value={img.alt || ''}
+                        onChange={(e) => handleUpdateSlide(idx, 'alt', e.target.value)}
+                        placeholder={`Angelika Fashions Slide ${idx + 1}`}
+                      />
+
+                      <div>
+                        <span className="text-[10px] text-[var(--color-slate)] block mb-1">
+                          Apply Preset to Slide {idx + 1}:
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {PRESET_BACKGROUND_IMAGES.map((preset) => (
+                            <button
+                              key={preset.url}
+                              type="button"
+                              onClick={() => {
+                                handleUpdateSlide(idx, 'url', preset.url);
+                                handleUpdateSlide(idx, 'alt', preset.label);
+                              }}
+                              className={cn(
+                                'px-2 py-0.5 text-[11px] rounded border transition-all',
+                                img.url === preset.url
+                                  ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] font-semibold text-[var(--color-ink)]'
+                                  : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:border-gray-400'
+                              )}
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-center pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleAddSlide('/images/hero-banner-luxury.jpg', 'Angelika Couture Collection')}
+                className="gap-2 w-full sm:w-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Another Hero Slide ({heroImagesList.length + 1})</span>
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Tab 4: Header Navigation Menu */}
       {activeSubTab === 'navigation' && (
