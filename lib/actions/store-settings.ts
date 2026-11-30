@@ -455,13 +455,20 @@ export async function getExtendedStoreSettings(): Promise<{
     };
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('store_settings')
-    .select('id, free_shipping_threshold, cod_max_amount, extended_settings')
-    .limit(1)
-    .maybeSingle();
+  const [settingsRes, contentBlockRes] = await Promise.all([
+    supabaseAdmin
+      .from('store_settings')
+      .select('id, free_shipping_threshold, cod_max_amount')
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from('content_blocks')
+      .select('content')
+      .eq('key', 'extended_store_settings')
+      .maybeSingle(),
+  ]);
 
-  if (error || !data) {
+  if (settingsRes.error || !settingsRes.data) {
     return {
       success: false,
       settingsId: null,
@@ -469,12 +476,13 @@ export async function getExtendedStoreSettings(): Promise<{
       codMaxAmount: 10000,
       extended: DEFAULT_EXTENDED_CONFIG,
       serviceHealth,
-      error: error?.message,
+      error: settingsRes.error?.message,
     };
   }
 
-  const ext = (data.extended_settings && typeof data.extended_settings === 'object'
-    ? data.extended_settings
+  const data = settingsRes.data;
+  const ext = (contentBlockRes.data?.content && typeof contentBlockRes.data.content === 'object'
+    ? contentBlockRes.data.content
     : {}) as Record<string, any>;
 
   return {
@@ -536,19 +544,27 @@ export async function saveExtendedStoreSettings(
     };
   }
 
-  const { data: row, error: fetchErr } = await supabaseAdmin
-    .from('store_settings')
-    .select('id, extended_settings')
-    .limit(1)
-    .maybeSingle();
+  const [rowRes, blockRes] = await Promise.all([
+    supabaseAdmin
+      .from('store_settings')
+      .select('id')
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from('content_blocks')
+      .select('id, content')
+      .eq('key', 'extended_store_settings')
+      .maybeSingle(),
+  ]);
 
-  if (fetchErr || !row) {
-    return { success: false, error: fetchErr?.message || 'Store settings record not found.' };
+  if (rowRes.error || !rowRes.data) {
+    return { success: false, error: rowRes.error?.message || 'Store settings record not found.' };
   }
 
+  const row = rowRes.data;
   const currentExt =
-    row.extended_settings && typeof row.extended_settings === 'object'
-      ? (row.extended_settings as Record<string, any>)
+    blockRes.data?.content && typeof blockRes.data.content === 'object'
+      ? (blockRes.data.content as Record<string, any>)
       : {};
 
   const { freeShippingThreshold, codMaxAmount, ...sectionFields } = payload;
@@ -562,8 +578,35 @@ export async function saveExtendedStoreSettings(
     },
   };
 
+  // 1. Save extended config to content_blocks
+  if (blockRes.data?.id) {
+    const { error: blockUpdateErr } = await supabaseAdmin
+      .from('content_blocks')
+      .update({
+        content: mergedExt as unknown as Json,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', blockRes.data.id);
+    if (blockUpdateErr) {
+      console.warn('Failed to update extended_store_settings content block:', blockUpdateErr.message);
+    }
+  } else {
+    const { error: blockInsertErr } = await supabaseAdmin
+      .from('content_blocks')
+      .insert({
+        key: 'extended_store_settings',
+        type: 'settings',
+        title: 'Extended Store Settings',
+        content: mergedExt as unknown as Json,
+        is_active: true,
+      });
+    if (blockInsertErr) {
+      console.warn('Failed to insert extended_store_settings content block:', blockInsertErr.message);
+    }
+  }
+
+  // 2. Update store_settings table flat columns
   const updateFields: Record<string, unknown> = {
-    extended_settings: mergedExt as unknown as Json,
     updated_at: new Date().toISOString(),
   };
 
