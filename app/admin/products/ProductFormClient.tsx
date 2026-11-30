@@ -73,6 +73,7 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
   const [name, setName] = useState(initialProduct?.name || '');
   const [slug, setSlug] = useState(initialProduct?.slug || '');
   const [sku, setSku] = useState(initialProduct?.sku || '');
+  const [isAutoSku, setIsAutoSku] = useState(isNew && !initialProduct?.sku);
   const [categoryId, setCategoryId] = useState(
     initialProduct?.category_id || categories[0]?.id || ''
   );
@@ -172,6 +173,16 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  function buildAutoSku(productName: string): string {
+    const prefix = productName
+      .split(' ')
+      .slice(0, 2)
+      .map((w: string) => w.substring(0, 2).toUpperCase())
+      .join('')
+      .replace(/[^A-Z]/g, '') || 'GAR';
+    return `AF-${prefix}-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+
   function handleNameChange(val: string) {
     setName(val);
     if (isNew) {
@@ -180,26 +191,16 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
       setSlug(generatedSlug);
-      if (!sku) {
-        const prefix = val
-          .split(' ')
-          .slice(0, 2)
-          .map((w: string) => w.substring(0, 2).toUpperCase())
-          .join('')
-          .replace(/[^A-Z]/g, '') || 'GAR';
-        setSku(`AF-${prefix}-${Math.floor(1000 + Math.random() * 9000)}`);
+      if (isAutoSku || !sku) {
+        setIsAutoSku(true);
+        setSku(buildAutoSku(val));
       }
     }
   }
 
   function handleAutoSKU() {
-    const prefix = name
-      .split(' ')
-      .slice(0, 2)
-      .map((w: string) => w.substring(0, 2).toUpperCase())
-      .join('')
-      .replace(/[^A-Z]/g, '') || 'GAR';
-    setSku(`AF-${prefix}-${Math.floor(1000 + Math.random() * 9000)}`);
+    setIsAutoSku(true);
+    setSku(buildAutoSku(name));
   }
 
   function toggleSize(sz: string) {
@@ -468,6 +469,7 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
             name: name.trim(),
             slug: slug.trim(),
             sku: sku.trim() || undefined,
+            auto_generated_sku: isAutoSku,
             category_id: categoryId,
             description: description.trim(),
             price: minPrice,
@@ -683,7 +685,10 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
                 <input
                   type="text"
                   value={sku}
-                  onChange={(e) => setSku(e.target.value)}
+                  onChange={(e) => {
+                    setIsAutoSku(false);
+                    setSku(e.target.value);
+                  }}
                   placeholder="AF-RAW-2041"
                   required
                   className="w-full border border-[var(--color-whisper,#E5E5E5)] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[var(--color-gold,#C9A84C)]/30 focus:border-[var(--color-gold,#C9A84C)]"

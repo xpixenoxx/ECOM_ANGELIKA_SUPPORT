@@ -216,21 +216,64 @@ export async function getProductById(id: string) {
 }
 
 // Helper to generate SKU
-function generateSKU(name: string, categoryId?: string): string {
+function generateSKU(name: string, _categoryId?: string, extended = false): string {
   const prefix = name
     .split(' ')
     .slice(0, 2)
     .map((w) => w.substring(0, 2).toUpperCase())
     .join('')
     .replace(/[^A-Z]/g, '') || 'GAR';
+  if (extended) {
+    const ts = Date.now().toString(36).slice(-4).toUpperCase();
+    const rand = Math.floor(10 + Math.random() * 90);
+    return `AF-${prefix}-${ts}${rand}`;
+  }
   const num = Math.floor(1000 + Math.random() * 9000);
   return `AF-${prefix}-${num}`;
+}
+
+async function generateUniqueSKU(
+  supabase: Awaited<ReturnType<typeof getAdminClient>>['supabase'],
+  name: string,
+  categoryId?: string
+): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = generateSKU(name, categoryId, attempt >= 3);
+    const { data: existing } = await supabase
+      .from('products')
+      .select('id')
+      .eq('sku', candidate)
+      .maybeSingle();
+    if (!existing) return candidate;
+  }
+  return generateSKU(name, categoryId, true);
+}
+
+function formatProductConstraintError(
+  err: { code?: string; message?: string },
+  context: { sku?: string; slug?: string }
+): string {
+  const msg = err.message || 'Database error';
+  if (err.code === '23505' || msg.toLowerCase().includes('duplicate key')) {
+    if (msg.includes('products_sku_key') || msg.toLowerCase().includes('sku')) {
+      return context.sku
+        ? `SKU "${context.sku}" is already in use by another product. Please enter a unique SKU or click Auto to generate one.`
+        : 'This SKU is already in use by another product. Please enter a unique SKU or click Auto to generate one.';
+    }
+    if (msg.includes('products_slug_key') || msg.toLowerCase().includes('slug')) {
+      return context.slug
+        ? `URL slug "${context.slug}" is already in use by another product. Please choose a unique slug.`
+        : 'This URL slug is already in use by another product. Please choose a unique slug.';
+    }
+  }
+  return msg;
 }
 
 export async function createProduct(payload: {
   name: string;
   slug: string;
   sku?: string;
+  auto_generated_sku?: boolean;
   category_id: string;
   description?: string;
   price: number;
@@ -258,32 +301,69 @@ export async function createProduct(payload: {
   }
 
   const cleanSlug = payload.slug.toLowerCase().trim().replace(/[^a-z0-9-]/g, '-').replace(/(^-|-$)/g, '');
-  const sku = (payload.sku && payload.sku.trim()) || generateSKU(payload.name, payload.category_id);
+  const requestedSku = payload.sku?.trim() || '';
+  const isAutoSku = !requestedSku || Boolean(payload.auto_generated_sku);
+
+  let sku = requestedSku;
+  if (!sku) {
+    sku = await generateUniqueSKU(supabase, payload.name, payload.category_id);
+  } else {
+    const { data: existingSku } = await supabase
+      .from('products')
+      .select('id, name')
+      .eq('sku', sku)
+      .maybeSingle();
+
+    if (existingSku) {
+      if (isAutoSku) {
+        sku = await generateUniqueSKU(supabase, payload.name, payload.category_id);
+      } else {
+        return {
+          success: false,
+          error: `SKU "${sku}" is already in use by "${existingSku.name}". Please enter a unique SKU or click Auto to generate one.`,
+        };
+      }
+    }
+  }
 
   const rawTags = (payload.tags || []).filter((t: string) => !t.startsWith('return-days:'));
   const returnDays = payload.return_window_days !== undefined ? payload.return_window_days : 7;
   const finalTags = [...rawTags, `return-days:${returnDays}`];
 
-  // 1. Insert product
-  const { data: newProd, error: prodErr } = await supabase
-    .from('products')
-    .insert({
-      name: payload.name.trim(),
-      slug: cleanSlug,
-      sku: sku,
-      category_id: payload.category_id,
-      description: payload.description || '',
-      is_active: payload.is_active ?? true,
-      is_featured: payload.is_featured ?? false,
-      is_vidyas_pick: payload.is_vidyas_pick ?? false,
-      tags: finalTags,
-    })
-    .select()
-    .single();
+  const insertProduct = (targetSku: string) =>
+    supabase
+      .from('products')
+      .insert({
+        name: payload.name.trim(),
+        slug: cleanSlug,
+        sku: targetSku,
+        category_id: payload.category_id,
+        description: payload.description || '',
+        is_active: payload.is_active ?? true,
+        is_featured: payload.is_featured ?? false,
+        is_vidyas_pick: payload.is_vidyas_pick ?? false,
+        tags: finalTags,
+      })
+      .select()
+      .single();
 
-  if (prodErr) {
+  // 1. Insert product (retry once with a fresh SKU if an auto-generated SKU raced)
+  let { data: newProd, error: prodErr } = await insertProduct(sku);
+  if (
+    prodErr &&
+    isAutoSku &&
+    (prodErr.code === '23505' || prodErr.message?.includes('products_sku_key'))
+  ) {
+    sku = await generateUniqueSKU(supabase, payload.name, payload.category_id);
+    ({ data: newProd, error: prodErr } = await insertProduct(sku));
+  }
+
+  if (prodErr || !newProd) {
     console.error('createProduct error:', prodErr);
-    return { success: false, error: prodErr.message };
+    return {
+      success: false,
+      error: prodErr ? formatProductConstraintError(prodErr, { sku, slug: cleanSlug }) : 'Failed to create product',
+    };
   }
 
   // Also store return policy in content_blocks
@@ -451,7 +531,13 @@ export async function updateProduct(
   const { error: prodErr } = await supabase.from('products').update(prodUpdates).eq('id', id);
   if (prodErr) {
     console.error('updateProduct error:', prodErr);
-    return { success: false, error: prodErr.message };
+    return {
+      success: false,
+      error: formatProductConstraintError(prodErr, {
+        sku: prodUpdates.sku,
+        slug: prodUpdates.slug,
+      }),
+    };
   }
 
   // 2. Update variants (customized prices per size or fallback)
