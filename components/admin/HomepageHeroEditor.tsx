@@ -367,20 +367,77 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
             </label>
           </div>
 
+          {/* Hero Text Position on Screen: Left vs Center vs Right */}
+          <div className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[var(--color-gold)]" />
+                <span>Hero Text Position on Screen</span>
+              </label>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white border border-[var(--color-whisper)] text-[var(--color-ink)] shadow-2xs">
+                {(formData.textAlignment || 'left') === 'left' ? '← Text on Left' : formData.textAlignment === 'center' ? '↔ Centered' : 'Text on Right →'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 max-w-md pt-1">
+              <button
+                type="button"
+                onClick={() => handleChange('textAlignment', 'left')}
+                className={cn(
+                  'px-3.5 py-2.5 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+                  (formData.textAlignment || 'left') === 'left'
+                    ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                    : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+                )}
+              >
+                <span>←</span>
+                <span>Text on Left</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChange('textAlignment', 'center')}
+                className={cn(
+                  'px-3.5 py-2.5 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+                  formData.textAlignment === 'center'
+                    ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                    : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+                )}
+              >
+                <span>↔</span>
+                <span>Center</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChange('textAlignment', 'right')}
+                className={cn(
+                  'px-3.5 py-2.5 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+                  formData.textAlignment === 'right'
+                    ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                    : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+                )}
+              >
+                <span>Text on Right</span>
+                <span>→</span>
+              </button>
+            </div>
+            <p className="text-[10px] text-[var(--color-slate)]">
+              Move the entire headline, description, and buttons to the left, center, or right of the screen. Individual slides can also override this in the Slides tab.
+            </p>
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <Input
               label="Main Headline (Line 1)"
               value={formData.headline}
               onChange={(e) => handleChange('headline', e.target.value)}
-              placeholder="Grace in"
-              hint="First part of the headline serif"
+              placeholder="Leave empty for no text"
+              hint="Leave blank if you want an unobstructed, clean photo with no headline text"
             />
             <Input
               label="Highlighted / Italic Headline (Line 2)"
               value={formData.headlineHighlight}
               onChange={(e) => handleChange('headlineHighlight', e.target.value)}
-              placeholder="Every Drape"
-              hint="Renders in elegant italic serif"
+              placeholder="Leave empty for no text"
+              hint="Leave blank if no italic headline is desired"
             />
           </div>
 
@@ -389,8 +446,8 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
             value={formData.subtitle}
             onChange={(e) => handleChange('subtitle', e.target.value)}
             rows={3}
-            placeholder="Timeless traditional wear for the modern woman.&#10;Rooted in heritage, designed for your today."
-            hint="Supports line breaks. Keep concise (1-2 sentences) for best aesthetic."
+            placeholder="Leave empty if you do not want any description text..."
+            hint="Leave blank if you want no subtitle text shown over the hero image."
           />
         </div>
       )}

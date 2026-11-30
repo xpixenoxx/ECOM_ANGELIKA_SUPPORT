@@ -32,10 +32,11 @@ export interface HomepageHeroData {
   badgeTagline: string;
   showBadge: boolean;
 
-  // Hero Headlines
+  // Hero Headlines & Alignment
   headline: string;
   headlineHighlight: string;
   subtitle: string;
+  textAlignment?: 'left' | 'right' | 'center';
 
   // Hero CTAs
   primaryCtaText: string;
@@ -74,6 +75,7 @@ export const defaultHeroData: HomepageHeroData = {
   headline: 'Grace in',
   headlineHighlight: 'Every Drape',
   subtitle: 'Timeless traditional wear for the modern woman.\nRooted in heritage, designed for your today.',
+  textAlignment: 'left',
   primaryCtaText: 'Explore Collection',
   primaryCtaLink: '/shop',
   secondaryCtaText: "Vidhya's Picks",
@@ -87,7 +89,7 @@ export const defaultHeroData: HomepageHeroData = {
       headline: 'Grace in',
       headlineHighlight: 'Every Drape',
       subtitle: 'Timeless traditional wear for the modern woman.\nRooted in heritage, designed for your today.',
-      textAlignment: 'right',
+      textAlignment: 'left',
       primaryCtaText: 'Explore Collection',
       primaryCtaLink: '/shop',
     },
@@ -107,7 +109,7 @@ export const defaultHeroData: HomepageHeroData = {
       headline: 'Handcrafted',
       headlineHighlight: 'Heritage Couture',
       subtitle: 'Pure mulberry silks, hand-embroidered borders, and bespoke silhouettes.',
-      textAlignment: 'right',
+      textAlignment: 'left',
       primaryCtaText: "Vidhya's Picks",
       primaryCtaLink: '/vidhyas-picks',
     },
