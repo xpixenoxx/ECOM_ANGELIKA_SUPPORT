@@ -183,12 +183,11 @@ export function ExploreCollections({
 
   // Use items from categoriesContent if available, falling back to DEFAULT_COLLECTIONS
   const rawItems = categoriesContent?.items && categoriesContent.items.length > 0
-    ? categoriesContent.items
+    ? categoriesContent.items.slice(0, 8)
     : DEFAULT_COLLECTIONS;
 
-  // Build 8-element list by merging with defaults and overlaying exact DB category updates
-  const items: CategoryCollectionItem[] = Array.from({ length: 8 }, (_, idx) => {
-    const raw = rawItems[idx];
+  // Build items list up to length of rawItems (up to 8 max)
+  const items: CategoryCollectionItem[] = rawItems.map((raw, idx) => {
     const fallback = DEFAULT_COLLECTIONS[idx] || DEFAULT_COLLECTIONS[0]!;
     const resolvedHref = raw?.href || fallback.href;
     const exactMatch = resolvedHref?.match(/^\/shop\/([^/?#]+)$/);
@@ -196,13 +195,14 @@ export function ExploreCollections({
 
     return {
       id: raw?.id || fallback.id || `card-${idx + 1}`,
-      title: dbCat?.name || raw?.title || fallback.title,
-      subtitle: dbCat?.description || raw?.subtitle || fallback.subtitle,
+      // Custom CMS title and image take top priority over database category defaults
+      title: raw?.title || dbCat?.name || fallback.title,
+      subtitle: raw?.subtitle || dbCat?.description || fallback.subtitle,
       href: resolvedHref,
       image: raw?.image || dbCat?.image_url || fallback.image,
       cta: raw?.cta || fallback.cta,
       imagePosition: raw?.imagePosition || fallback.imagePosition || 'object-center',
-      row: raw?.row || fallback.row,
+      row: raw?.row || (idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5),
     };
   });
 

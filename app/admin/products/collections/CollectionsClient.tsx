@@ -17,8 +17,12 @@ import {
   Check,
   AlertTriangle,
   Sliders,
+  Sparkles,
+  Tag,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
+import { cn } from '@/lib/utils/cn';
+import { CategoryShowcaseEditor } from '@/components/admin/CategoryShowcaseEditor';
 import {
   AdminImageInputWithUpload,
   uploadAdminImageWithFallback,
@@ -39,6 +43,7 @@ interface Props {
 export default function CollectionsClient({ initialCollections }: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
+  const [activeTab, setActiveTab] = useState<'home_cards' | 'hotspot_looks'>('home_cards');
   const [collections, setCollections] = useState(initialCollections);
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -226,48 +231,102 @@ export default function CollectionsClient({ initialCollections }: Props) {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-medium text-[var(--color-ink,#111111)]" style={{ fontFamily: 'var(--font-display)' }}>
-              Collections &amp; Looks
+              Collections Management
             </h1>
             <AdminSectionInfo
-              title="Shop The Look Collections"
-              purpose="Curate high-fashion styled ensembles that showcase multiple matching ethnic pieces (Kurtis, dupattas, jewelry) together in a single lifestyle shoot."
-              storefrontImpact="Powers the interactive 'Shop The Look' hotspot widget on the Homepage, where customers click interactive tags on models to add entire matching sets to cart."
+              title="Collections &amp; Showcase"
+              purpose="Manage both the 8 curated home screen collection cards (Party Wear, Sarees, Lehengas) and the interactive Shop The Look hotspot ensembles."
+              storefrontImpact="Directly controls the visual banners and interactive lookbooks on the homepage."
               targets={[
-                { name: 'Homepage Lookbook', path: '/', description: 'Interactive Shop-The-Look widget with tagged product hotspots' },
-                { name: 'Shop Catalog', path: '/shop', description: 'Curated seasonal collection filters' },
+                { name: 'Home Screen Collection Cards', path: '/', description: 'The 8 visual editorial cards on the homepage' },
+                { name: 'Shop The Look', path: '/#shop-the-look', description: 'Interactive model lookbooks with tagged product hotspots' },
               ]}
             />
           </div>
-          <p className="text-sm text-[var(--color-slate,#666666)] mt-1">
-            {collections.length} editorial looks registered in Supabase
+          <p className="text-xs text-[var(--color-slate,#666666)] mt-1">
+            Choose between the 8 Home Screen Collection Cards or the interactive Shop The Look hotspot looks.
           </p>
         </div>
 
-        <Link
-          href="/admin/looks/new"
-          className="flex items-center gap-2 bg-[var(--color-gold,#C9A84C)] text-white rounded-xl px-5 py-2.5 font-medium text-sm hover:opacity-90 shadow-sm transition-opacity self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" /> New Look / Collection
-        </Link>
+        {activeTab === 'hotspot_looks' && (
+          <Link
+            href="/admin/looks/new"
+            className="flex items-center gap-2 bg-[var(--color-gold,#C9A84C)] text-white rounded-xl px-5 py-2.5 font-medium text-sm hover:opacity-90 shadow-sm transition-opacity self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" /> New Look / Collection
+          </Link>
+        )}
       </div>
 
-      {/* Search */}
-      <div className="bg-white rounded-2xl border border-[var(--color-whisper,#E5E5E5)] p-4 shadow-sm">
-        <div className="relative max-w-md">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-mist,#999999)]" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search collections..."
-            className="w-full pl-10 pr-4 py-2 text-sm border border-[var(--color-whisper,#E5E5E5)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--color-gold,#C9A84C)]/30 focus:border-[var(--color-gold,#C9A84C)]"
+      {/* Tabs Navigation */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-whisper,#E5E5E5)] pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('home_cards')}
+          className={cn(
+            'px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2',
+            activeTab === 'home_cards'
+              ? 'bg-[var(--color-ink,#111111)] text-white shadow-xs'
+              : 'bg-white text-[var(--color-slate,#666666)] hover:text-[var(--color-ink,#111111)] border border-[var(--color-whisper,#E5E5E5)]'
+          )}
+        >
+          <Tag className="w-4 h-4 text-[var(--color-gold,#C9A84C)]" />
+          <span>Home Screen Collection Cards (8 Cards)</span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--color-gold,#C9A84C)] text-white font-mono">
+            Live on Home
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('hotspot_looks')}
+          className={cn(
+            'px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer flex items-center gap-2',
+            activeTab === 'hotspot_looks'
+              ? 'bg-[var(--color-ink,#111111)] text-white shadow-xs'
+              : 'bg-white text-[var(--color-slate,#666666)] hover:text-[var(--color-ink,#111111)] border border-[var(--color-whisper,#E5E5E5)]'
+          )}
+        >
+          <Sparkles className="w-4 h-4 text-[var(--color-gold,#C9A84C)]" />
+          <span>Shop The Look Outfits (Interactive Hotspots)</span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-black/10 text-[var(--color-ink,#111111)] font-mono">
+            {collections.length} Looks
+          </span>
+        </button>
+      </div>
+
+      {/* TAB 1: Home Screen Collection Cards (8 Cards) */}
+      {activeTab === 'home_cards' && (
+        <div className="bg-white rounded-2xl border border-[var(--color-whisper,#E5E5E5)] p-5 sm:p-6 shadow-xs">
+          <CategoryShowcaseEditor
+            onSaved={() => {
+              showToast('Home Screen Collection Cards saved successfully!');
+              router.refresh();
+            }}
           />
         </div>
-      </div>
+      )}
 
-      {/* Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <AnimatePresence>
+      {/* TAB 2: Shop The Look (Interactive Hotspots) */}
+      {activeTab === 'hotspot_looks' && (
+        <>
+          {/* Search */}
+          <div className="bg-white rounded-2xl border border-[var(--color-whisper,#E5E5E5)] p-4 shadow-sm">
+            <div className="relative max-w-md">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-mist,#999999)]" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search collections..."
+                className="w-full pl-10 pr-4 py-2 text-sm border border-[var(--color-whisper,#E5E5E5)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--color-gold,#C9A84C)]/30 focus:border-[var(--color-gold,#C9A84C)]"
+              />
+            </div>
+          </div>
+
+          {/* Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <AnimatePresence>
           {filtered.map((look) => (
             <motion.div
               key={look.id}
@@ -386,6 +445,8 @@ export default function CollectionsClient({ initialCollections }: Props) {
             + Create New Collection Look
           </Link>
         </div>
+      )}
+        </>
       )}
 
       {/* Quick Edit & Local Upload Modal */}

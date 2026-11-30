@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowUp, ArrowDown, Trash2, Plus, Upload, Check, AlertTriangle, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
@@ -79,38 +80,46 @@ export const DEFAULT_CATEGORIES: CategoriesContent = {
   ],
 };
 
-const ROWS_CONFIG = [
-  {
-    row: 1,
-    title: 'Row 1 — 3 Column Grid',
-    indices: [0, 1, 2],
-    aspect: 'aspect-[507/658]',
-  },
-  {
-    row: 2,
-    title: 'Row 2 — Full-Width Banner',
-    indices: [3],
-    aspect: 'aspect-[1521/658]',
-  },
-  {
-    row: 3,
-    title: 'Row 3 — 2 Column Grid',
-    indices: [4, 5],
-    aspect: 'aspect-[760/658]',
-  },
-  {
-    row: 4,
-    title: 'Row 4 — Full-Width Banner',
-    indices: [6],
-    aspect: 'aspect-[1521/658]',
-  },
-  {
+function getCardLayoutInfo(index: number) {
+  if (index < 3) {
+    return {
+      row: 1,
+      role: 'Row 1 — 3-Column Top Grid',
+      aspect: 'aspect-[507/658]',
+      badge: '3-Col Top Grid',
+    };
+  }
+  if (index === 3) {
+    return {
+      row: 2,
+      role: 'Row 2 — Full-Width Grand Banner',
+      aspect: 'aspect-[1521/658]',
+      badge: 'Full Width Banner',
+    };
+  }
+  if (index < 6) {
+    return {
+      row: 3,
+      role: 'Row 3 — 2-Column Side-by-Side Grid',
+      aspect: 'aspect-[760/658]',
+      badge: '2-Col Grid',
+    };
+  }
+  if (index === 6) {
+    return {
+      row: 4,
+      role: 'Row 4 — Full-Width Grand Banner',
+      aspect: 'aspect-[1521/658]',
+      badge: 'Full Width Banner',
+    };
+  }
+  return {
     row: 5,
-    title: 'Row 5 — Full-Width Banner',
-    indices: [7],
+    role: 'Row 5 — Full-Width Grand Banner',
     aspect: 'aspect-[1521/658]',
-  },
-];
+    badge: 'Full Width Banner',
+  };
+}
 
 function CategoryImagePicker({
   imageUrl,
@@ -166,13 +175,13 @@ function CategoryImagePicker({
 
   return (
     <div className="space-y-2">
-      <label className="text-xs font-semibold text-[var(--color-ink)] block">
-        Category Image
+      <label className="text-xs font-semibold text-[var(--color-ink,#111111)] block">
+        Card Photography
       </label>
 
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
         {/* Image Preview Thumbnail */}
-        <div className={cn('relative w-32 shrink-0 rounded-lg overflow-hidden border border-[var(--color-whisper)] bg-black/10', aspectRatio)}>
+        <div className={cn('relative w-32 shrink-0 rounded-xl overflow-hidden border border-[var(--color-whisper,#E5E5E5)] bg-black/5 shadow-2xs', aspectRatio)}>
           {imageUrl ? (
             <Image
               src={imageUrl}
@@ -182,7 +191,7 @@ function CategoryImagePicker({
               className="object-cover"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-[10px] text-[var(--color-slate)]">
+            <div className="w-full h-full flex items-center justify-center text-[10px] text-[var(--color-slate,#666666)]">
               No Image
             </div>
           )}
@@ -195,9 +204,10 @@ function CategoryImagePicker({
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--color-ink)] hover:bg-[var(--color-gold)] text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--color-ink,#111111)] hover:bg-[var(--color-gold,#C9A84C)] text-white transition-colors cursor-pointer disabled:opacity-50"
             >
-              {isUploading ? 'Uploading...' : '📁 Upload New Image'}
+              <Upload className="w-3.5 h-3.5" />
+              <span>{isUploading ? 'Uploading...' : 'Upload From Device'}</span>
             </button>
             <input
               ref={fileInputRef}
@@ -237,16 +247,22 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
           const json = await res.json();
           if (json.success && json.content?.categories) {
             const raw = json.content.categories;
-            const items = Array.from({ length: 8 }, (_, idx) => {
-              const defaultItem = DEFAULT_CATEGORIES.items[idx]!;
-              const existingItem = Array.isArray(raw.items) && raw.items[idx] ? raw.items[idx] : null;
-              const isOldLegacy = idx === 0 && existingItem?.title === 'Kurtis';
-              if (isOldLegacy || !existingItem) {
+            const rawItems = Array.isArray(raw.items) && raw.items.length > 0
+              ? raw.items.slice(0, 8)
+              : DEFAULT_CATEGORIES.items;
+
+            const items = rawItems.map((item: any, idx: number) => {
+              const defaultItem = DEFAULT_CATEGORIES.items[idx] || DEFAULT_CATEGORIES.items[0]!;
+              const isOldLegacy = idx === 0 && item?.title === 'Kurtis';
+              if (isOldLegacy) {
                 return defaultItem;
               }
               return {
-                ...defaultItem,
-                ...existingItem,
+                id: item.id || defaultItem.id || `card-${idx + 1}`,
+                title: item.title ?? defaultItem.title,
+                image: item.image || defaultItem.image,
+                href: item.href || defaultItem.href,
+                row: item.row ?? (idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5),
               };
             });
 
@@ -285,6 +301,74 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
     });
   };
 
+  const handleMoveUp = (index: number) => {
+    if (index <= 0) return;
+    setData((prev) => {
+      const items = [...prev.items];
+      const temp = items[index - 1]!;
+      items[index - 1] = items[index]!;
+      items[index] = temp;
+      // Re-assign row indices
+      items.forEach((item, idx) => {
+        item.row = idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5;
+      });
+      return { ...prev, items };
+    });
+  };
+
+  const handleMoveDown = (index: number) => {
+    if (index >= data.items.length - 1) return;
+    setData((prev) => {
+      const items = [...prev.items];
+      const temp = items[index + 1]!;
+      items[index + 1] = items[index]!;
+      items[index] = temp;
+      // Re-assign row indices
+      items.forEach((item, idx) => {
+        item.row = idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5;
+      });
+      return { ...prev, items };
+    });
+  };
+
+  const handleDeleteCard = (index: number) => {
+    if (data.items.length <= 1) {
+      alert('You must keep at least 1 collection card on the homepage.');
+      return;
+    }
+    const itemTitle = data.items[index]?.title || `Card #${index + 1}`;
+    if (!confirm(`Are you sure you want to remove "${itemTitle}"? You can re-add it anytime up to 8 cards total.`)) {
+      return;
+    }
+    setData((prev) => {
+      const items = prev.items.filter((_, idx) => idx !== index);
+      items.forEach((item, idx) => {
+        item.row = idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5;
+      });
+      return { ...prev, items };
+    });
+  };
+
+  const handleAddCard = () => {
+    if (data.items.length >= 8) {
+      alert('Maximum 8 collection cards are supported for the editorial layout.');
+      return;
+    }
+    const nextIdx = data.items.length;
+    const defaultTemplate = DEFAULT_CATEGORIES.items[nextIdx] || DEFAULT_CATEGORIES.items[0]!;
+    const newCard: CategoryCollectionItem = {
+      id: `collection-${Date.now()}`,
+      title: `Collection ${nextIdx + 1}`,
+      image: defaultTemplate.image || '/images/placeholder.jpg',
+      href: defaultTemplate.href || '/shop',
+      row: nextIdx < 3 ? 1 : nextIdx === 3 ? 2 : nextIdx < 6 ? 3 : nextIdx === 6 ? 4 : 5,
+    };
+    setData((prev) => ({
+      ...prev,
+      items: [...prev.items, newCard],
+    }));
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     setSaveStatus(null);
@@ -303,7 +387,7 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
       if (result.success) {
         setSaveStatus({
           type: 'success',
-          message: 'Categories saved successfully! Your changes are live on the homepage.',
+          message: 'Collection cards saved successfully! Your changes are live on the homepage.',
         });
         if (onSaved) onSaved(data);
       } else {
@@ -325,40 +409,60 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
   if (isLoading) {
     return (
       <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
-        <div className="w-8 h-8 rounded-full border-2 border-[var(--color-gold)] border-t-transparent animate-spin" />
-        <p className="text-xs text-[var(--color-slate)] font-medium">Loading Categories...</p>
+        <div className="w-8 h-8 rounded-full border-2 border-[var(--color-gold,#C9A84C)] border-t-transparent animate-spin" />
+        <p className="text-xs text-[var(--color-slate,#666666)] font-medium">Loading Collection Cards...</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Header bar with Save Button */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-[var(--color-whisper)]">
+      {/* Header bar with Save Button & Add Button */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-[var(--color-whisper,#E5E5E5)]">
         <div>
-          <h2 className="text-lg font-semibold text-[var(--color-ink)]">
-            Category Showcase (8 Categories)
-          </h2>
-          <p className="text-xs text-[var(--color-slate)]">
-            Edit the Category Name and Image for each banner. Changes appear immediately on the storefront.
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-lg font-semibold text-[var(--color-ink,#111111)]">
+              Home Screen Collection Cards
+            </h2>
+            <Badge variant="gold" size="sm">
+              {data.items.length} of 8 Cards
+            </Badge>
+          </div>
+          <p className="text-xs text-[var(--color-slate,#666666)] mt-0.5">
+            Manage the large visual collection cards on the homepage. Use Move Up/Down to reorder, upload fresh photography, or add/delete up to 8 cards total.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
+          {data.items.length < 8 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleAddCard}
+              className="flex items-center gap-1.5 text-xs text-[var(--color-ink,#111111)] border-[var(--color-gold,#C9A84C)] hover:bg-[var(--color-gold,#C9A84C)]/10"
+            >
+              <Plus className="w-3.5 h-3.5 text-[var(--color-gold,#C9A84C)]" />
+              <span>Add Card ({data.items.length}/8)</span>
+            </Button>
+          )}
+          {onCancel && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+          )}
           <Button
             type="button"
             variant="primary"
             size="sm"
             onClick={handleSave}
             disabled={isSaving}
+            className="min-w-[120px]"
           >
             {isSaving ? 'Saving...' : 'Save Changes'}
           </Button>
@@ -389,114 +493,152 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
                 target="_blank"
                 className="font-semibold text-emerald-800 underline hover:text-emerald-950 inline-flex items-center gap-1 shrink-0"
               >
-                <span>View Storefront ↗</span>
+                <span>View Live Homepage ↗</span>
               </Link>
             )}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* 5 Rows of Categories */}
-      <div className="space-y-6">
-        {ROWS_CONFIG.map((rowCfg) => (
-          <div
-            key={rowCfg.row}
-            className="p-4 sm:p-5 rounded-2xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/40 space-y-4"
-          >
-            {/* Row Title */}
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--color-whisper)]">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)]">
-                {rowCfg.title}
-              </span>
-              <span className="text-[11px] text-[var(--color-slate)] font-mono">
-                {rowCfg.indices.length} {rowCfg.indices.length === 1 ? 'Banner' : 'Cards'}
-              </span>
-            </div>
+      {/* Cards List with Up/Down/Delete Controls */}
+      <div className="space-y-4">
+        {data.items.map((item, idx) => {
+          const layoutInfo = getCardLayoutInfo(idx);
+          const isFirst = idx === 0;
+          const isLast = idx === data.items.length - 1;
 
-            {/* Cards in this Row */}
+          return (
             <div
-              className={cn(
-                'grid gap-4',
-                rowCfg.indices.length === 3
-                  ? 'grid-cols-1 md:grid-cols-3'
-                  : rowCfg.indices.length === 2
-                  ? 'grid-cols-1 md:grid-cols-2'
-                  : 'grid-cols-1'
-              )}
+              key={item.id || idx}
+              className="p-4 sm:p-5 bg-white rounded-2xl border border-[var(--color-whisper,#E5E5E5)] shadow-xs space-y-4 transition-all hover:border-[var(--color-gold,#C9A84C)]/50"
             >
-              {rowCfg.indices.map((idx) => {
-                const item = data.items[idx] || DEFAULT_CATEGORIES.items[idx]!;
-                return (
-                  <div
-                    key={idx}
-                    className="p-4 bg-white rounded-xl border border-[var(--color-whisper)] shadow-2xs space-y-3.5"
+              {/* Card Header with Order # and Action Buttons */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-whisper,#E5E5E5)]">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="w-6 h-6 rounded-full bg-[var(--color-ink,#111111)] text-white text-xs font-bold flex items-center justify-center">
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm font-semibold text-[var(--color-ink,#111111)]">
+                    {item.title || `Collection Card #${idx + 1}`}
+                  </span>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--color-snow,#F5F5F0)] text-[var(--color-gold,#C9A84C)] border border-[var(--color-gold,#C9A84C)]/30">
+                    {layoutInfo.role}
+                  </span>
+                </div>
+
+                {/* Reorder and Delete Actions */}
+                <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleMoveUp(idx)}
+                    disabled={isFirst}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--color-snow,#F5F5F0)] hover:bg-[var(--color-whisper,#E5E5E5)] text-[var(--color-ink,#111111)] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    title="Move this card up"
                   >
-                    <div className="flex items-center justify-between border-b border-[var(--color-whisper)]/60 pb-2">
-                      <span className="text-xs font-semibold text-[var(--color-ink)]">
-                        #{idx + 1}. {item.title || 'Category'}
-                      </span>
-                      <span className="text-[10px] text-[var(--color-slate)] font-mono">
-                        {item.href}
-                      </span>
-                    </div>
+                    <ArrowUp className="w-3.5 h-3.5" />
+                    <span>Up</span>
+                  </button>
 
-                    {/* LABEL 1: Category Name */}
-                    <div>
-                      <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1">
-                        Category Name
-                      </label>
-                      <Input
-                        value={item.title || ''}
-                        placeholder="e.g. Party Wear Dresses"
-                        onChange={(e) => handleCardFieldChange(idx, 'title', e.target.value)}
-                      />
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => handleMoveDown(idx)}
+                    disabled={isLast}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--color-snow,#F5F5F0)] hover:bg-[var(--color-whisper,#E5E5E5)] text-[var(--color-ink,#111111)] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+                    title="Move this card down"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                    <span>Down</span>
+                  </button>
 
-                    {/* LABEL 2: Category Image */}
-                    <CategoryImagePicker
-                      imageUrl={item.image || ''}
-                      onChange={(url) => handleCardFieldChange(idx, 'image', url)}
-                      cardTitle={item.title}
-                      index={idx}
-                      aspectRatio={rowCfg.aspect}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCard(idx)}
+                    disabled={data.items.length <= 1}
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-30 disabled:pointer-events-none transition-colors ml-1"
+                    title="Delete this card"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Form Fields: Title, Link, Photo */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-xs font-semibold text-[var(--color-ink,#111111)] block mb-1">
+                      Collection Card Title (Visible on Image)
+                    </label>
+                    <Input
+                      value={item.title || ''}
+                      placeholder="e.g. Party Wear Dresses"
+                      onChange={(e) => handleCardFieldChange(idx, 'title', e.target.value)}
                     />
-
-                    {/* Link / URL (Compact) */}
-                    <div>
-                      <label className="text-xs font-medium text-[var(--color-slate)] block mb-1">
-                        Link URL (Page path)
-                      </label>
-                      <Input
-                        value={item.href || ''}
-                        placeholder="/shop/salwars"
-                        onChange={(e) => handleCardFieldChange(idx, 'href', e.target.value)}
-                      />
-                    </div>
                   </div>
-                );
-              })}
+
+                  <div>
+                    <label className="text-xs font-semibold text-[var(--color-ink,#111111)] block mb-1">
+                      Destination Link URL
+                    </label>
+                    <Input
+                      value={item.href || ''}
+                      placeholder="/shop?occasion=party"
+                      onChange={(e) => handleCardFieldChange(idx, 'href', e.target.value)}
+                    />
+                    <span className="text-[10px] text-[var(--color-slate,#666666)] mt-0.5 block">
+                      Target page path when customer clicks this card (e.g. /shop/sarees, /shop?occasion=party)
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <CategoryImagePicker
+                    imageUrl={item.image || ''}
+                    onChange={(url) => handleCardFieldChange(idx, 'image', url)}
+                    cardTitle={item.title || 'Collection'}
+                    index={idx}
+                    aspectRatio={layoutInfo.aspect}
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Footer Save Button */}
-      <div className="flex items-center justify-between pt-4 border-t border-[var(--color-whisper)]">
-        <Button
+      {/* Add Card Footer Button */}
+      {data.items.length < 8 && (
+        <button
           type="button"
-          variant="outline"
-          onClick={onCancel}
+          onClick={handleAddCard}
+          className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[var(--color-gold,#C9A84C)]/40 hover:border-[var(--color-gold,#C9A84C)] bg-[var(--color-snow,#F5F5F0)]/40 hover:bg-[var(--color-gold,#C9A84C)]/5 text-[var(--color-ink,#111111)] text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
         >
-          Cancel
-        </Button>
+          <Plus className="w-4 h-4 text-[var(--color-gold,#C9A84C)]" />
+          <span>Add New Collection Card ({data.items.length} of 8 Total)</span>
+        </button>
+      )}
 
-        <div className="flex items-center gap-3">
+      {/* Footer Save Button */}
+      <div className="flex items-center justify-between pt-4 border-t border-[var(--color-whisper,#E5E5E5)]">
+        {onCancel && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+        )}
+
+        <div className="flex items-center gap-3 ml-auto">
           <Link
             href="/"
             target="_blank"
-            className="text-xs text-[var(--color-slate)] hover:text-[var(--color-ink)] underline"
+            className="text-xs text-[var(--color-slate,#666666)] hover:text-[var(--color-ink,#111111)] underline flex items-center gap-1"
           >
-            View Live Storefront ↗
+            <span>View Live Storefront</span>
+            <ExternalLink className="w-3 h-3" />
           </Link>
           <Button
             type="button"

@@ -462,10 +462,11 @@ export default function HomePageClient({
                     {currentSecondaryCtaText && (
                       <Link
                         href={currentSecondaryCtaLink}
-                        style={{ color: '#FAF6F0' }}
-                        className="inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-medium text-white border-2 border-white hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
+                        className="group inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-white border-2 border-white bg-transparent hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
                       >
-                        {currentSecondaryCtaText}
+                        <span className="transition-colors duration-300 group-hover:text-[#111111]">
+                          {currentSecondaryCtaText}
+                        </span>
                       </Link>
                     )}
                   </div>
