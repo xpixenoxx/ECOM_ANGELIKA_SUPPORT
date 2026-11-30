@@ -6,7 +6,7 @@ import { hasValidSupabaseConfig, hasValidServiceRoleKey, isCloudServerlessEnv } 
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { SafeUrlOrPathSchema } from '@/lib/validators/commerce';
 import type { Json } from '@/types/database';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { safeRevalidatePath, safeRevalidateTag } from '@/lib/utils/revalidate';
 import {
   HomepageHeroData,
   defaultHeroData,
@@ -342,12 +342,12 @@ export async function saveHomepageHeroData(
       entityId: 'homepage_hero',
     });
 
-    revalidateTag('homepage-hero');
-    revalidateTag('site-content');
-    revalidateTag('store-settings');
-    revalidatePath('/');
-    revalidatePath('/admin/content');
-    revalidatePath('/admin');
+    safeRevalidateTag('homepage-hero');
+    safeRevalidateTag('site-content');
+    safeRevalidateTag('store-settings');
+    safeRevalidatePath('/');
+    safeRevalidatePath('/admin/content');
+    safeRevalidatePath('/admin');
 
     return { success: true, data };
   } catch (err: any) {

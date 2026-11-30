@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { DesignTokensSaveSchema } from '@/lib/validators/commerce';
@@ -104,8 +104,8 @@ export async function saveDesignTokens(input: {
       metadata: { version },
     });
 
-    revalidatePath('/admin/content/tokens');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/content/tokens');
+    safeRevalidatePath('/');
     return { success: true, version };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to persist design tokens' };

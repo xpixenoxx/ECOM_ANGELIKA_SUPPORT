@@ -3,7 +3,7 @@
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import type { Json } from '@/types/database';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import {
   WhatsAppTemplateItem,
   WhatsAppLogRecord,
@@ -90,8 +90,8 @@ export async function logWhatsAppMessage(data: {
       return { success: false, error: error.message };
     }
 
-    revalidatePath('/admin/whatsapp/templates');
-    revalidatePath('/admin/whatsapp');
+    safeRevalidatePath('/admin/whatsapp/templates');
+    safeRevalidatePath('/admin/whatsapp');
     const enrichedRecord: WhatsAppLogRecord = {
       ...record,
       metadata: (record.metadata && typeof record.metadata === 'object' && !Array.isArray(record.metadata))
@@ -387,8 +387,8 @@ export async function sendWhatsAppConciergeMessage(data: {
       return { success: false, error: error.message };
     }
 
-    revalidatePath('/admin/whatsapp');
-    revalidatePath('/admin/whatsapp/templates');
+    safeRevalidatePath('/admin/whatsapp');
+    safeRevalidatePath('/admin/whatsapp/templates');
     return { success: true, record };
   } catch (err: any) {
     console.error('sendWhatsAppConciergeMessage unexpected error:', err);
@@ -496,7 +496,7 @@ export async function saveWhatsAppFlowsConfig(
       entityId: 'whatsapp_flows_config',
     });
 
-    revalidatePath('/admin/whatsapp/flows');
+    safeRevalidatePath('/admin/whatsapp/flows');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save flows configuration' };

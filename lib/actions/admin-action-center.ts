@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import {
   ALL_ADMIN_ROLES,
@@ -314,7 +314,7 @@ export async function markNotificationReadAction(
     .eq('role_target', 'admin');
 
   if (error) return { success: false, error: error.message };
-  revalidatePath('/admin/actions');
+  safeRevalidatePath('/admin/actions');
   return { success: true };
 }
 
@@ -334,7 +334,7 @@ export async function markAllNotificationsReadAction(): Promise<{ success: boole
     action: 'mark_all_notifications_read',
     entityType: 'notifications',
   });
-  revalidatePath('/admin/actions');
+  safeRevalidatePath('/admin/actions');
   return { success: true };
 }
 
@@ -394,7 +394,7 @@ export async function updateInquiryStatusAction(
     afterState: { status: nextStatus },
   });
 
-  revalidatePath('/admin/actions');
+  safeRevalidatePath('/admin/actions');
   return { success: true };
 }
 
@@ -444,8 +444,8 @@ export async function quickUpdateOrderStatusAction(
     afterState: { status: nextStatus },
   });
 
-  revalidatePath('/admin/actions');
-  revalidatePath('/admin/orders');
-  revalidatePath('/admin');
+  safeRevalidatePath('/admin/actions');
+  safeRevalidatePath('/admin/orders');
+  safeRevalidatePath('/admin');
   return { success: true };
 }

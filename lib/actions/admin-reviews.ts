@@ -2,7 +2,7 @@
 
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 
 export interface AdminProductReview {
   id: string;
@@ -296,11 +296,11 @@ export async function updateAdminReview(
     }
 
     // Revalidate storefront and admin paths immediately
-    revalidatePath('/admin/products/reviews');
+    safeRevalidatePath('/admin/products/reviews');
     if (data.product_slug) {
-      revalidatePath(`/product/${data.product_slug}`);
+      safeRevalidatePath(`/product/${data.product_slug}`);
     }
-    revalidatePath('/shop');
+    safeRevalidatePath('/shop');
 
     const formatted: AdminProductReview = {
       id: updated.id,
@@ -374,11 +374,11 @@ export async function createAdminReview(
       return { success: false, error: error.message };
     }
 
-    revalidatePath('/admin/products/reviews');
+    safeRevalidatePath('/admin/products/reviews');
     if (data.product_slug) {
-      revalidatePath(`/product/${data.product_slug}`);
+      safeRevalidatePath(`/product/${data.product_slug}`);
     }
-    revalidatePath('/shop');
+    safeRevalidatePath('/shop');
 
     const formatted: AdminProductReview = {
       id: created.id,
@@ -432,11 +432,11 @@ export async function toggleReviewPublished(
       afterState: { is_published },
     });
 
-    revalidatePath('/admin/products/reviews');
+    safeRevalidatePath('/admin/products/reviews');
     if (product_slug) {
-      revalidatePath(`/product/${product_slug}`);
+      safeRevalidatePath(`/product/${product_slug}`);
     }
-    revalidatePath('/shop');
+    safeRevalidatePath('/shop');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to toggle status' };
@@ -468,11 +468,11 @@ export async function deleteAdminReview(
       entityId: reviewId,
     });
 
-    revalidatePath('/admin/products/reviews');
+    safeRevalidatePath('/admin/products/reviews');
     if (product_slug) {
-      revalidatePath(`/product/${product_slug}`);
+      safeRevalidatePath(`/product/${product_slug}`);
     }
-    revalidatePath('/shop');
+    safeRevalidatePath('/shop');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to delete review' };

@@ -3,7 +3,7 @@
 import { OPS_ADMIN_ROLES, OWNER_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { UUID_REGEX, sanitizePostgrestSearchTerm, stripHtmlTags } from '@/lib/validators/commerce';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 
 function getAdminDb() {
   return supabaseAdmin;
@@ -227,10 +227,10 @@ export async function updateCustomerRole(id: string, role: string): Promise<{
     afterState: { role },
   });
 
-  revalidatePath('/admin/customers');
-  revalidatePath(`/admin/customers/${id}`);
-  revalidatePath('/admin/users');
-  revalidatePath('/admin');
+  safeRevalidatePath('/admin/customers');
+  safeRevalidatePath(`/admin/customers/${id}`);
+  safeRevalidatePath('/admin/users');
+  safeRevalidatePath('/admin');
   return { success: true, error: null };
 }
 
@@ -268,9 +268,9 @@ export async function updateLoyaltyPoints(id: string, points: number): Promise<{
     afterState: { loyalty_points: Math.floor(points) },
   });
 
-  revalidatePath('/admin/customers');
-  revalidatePath(`/admin/customers/${id}`);
-  revalidatePath('/admin/customers/loyalty');
+  safeRevalidatePath('/admin/customers');
+  safeRevalidatePath(`/admin/customers/${id}`);
+  safeRevalidatePath('/admin/customers/loyalty');
   return { success: true, error: null };
 }
 
@@ -310,9 +310,9 @@ export async function updateCustomerTier(id: string, tier: string): Promise<{
     afterState: { loyalty_tier: normalized },
   });
 
-  revalidatePath('/admin/customers');
-  revalidatePath(`/admin/customers/${id}`);
-  revalidatePath('/admin/customers/loyalty');
+  safeRevalidatePath('/admin/customers');
+  safeRevalidatePath(`/admin/customers/${id}`);
+  safeRevalidatePath('/admin/customers/loyalty');
   return { success: true, error: null };
 }
 
@@ -366,7 +366,7 @@ export async function inviteAdminUser(input: {
       afterState: { email, role: input.role },
     });
 
-    revalidatePath('/admin/users');
+    safeRevalidatePath('/admin/users');
     return { success: true, error: null };
   }
 
@@ -397,7 +397,7 @@ export async function inviteAdminUser(input: {
       afterState: { email, role: input.role },
     });
 
-    revalidatePath('/admin/users');
+    safeRevalidatePath('/admin/users');
     return { success: true, error: null };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to invite team member.' };

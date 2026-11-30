@@ -7,7 +7,7 @@ import {
   getAdminClient,
   logAdminAction,
 } from '@/lib/supabase/admin-auth';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { syncDbCategoryToCmsSection, syncLooksToSiteContent } from './product-cms-sync';
 
 async function syncCategoriesForIds(
@@ -439,12 +439,12 @@ export async function createProduct(payload: {
 
   await syncCategoriesForIds(supabase, [newProd.category_id]);
 
-  revalidatePath('/admin/products');
-  revalidatePath('/admin/content');
-  revalidatePath('/shop');
-  revalidatePath('/');
-  revalidatePath('/new-arrivals');
-  revalidatePath('/vidhyas-picks');
+  safeRevalidatePath('/admin/products');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath('/');
+  safeRevalidatePath('/new-arrivals');
+  safeRevalidatePath('/vidhyas-picks');
   return { success: true, data: newProd };
 }
 
@@ -671,13 +671,13 @@ export async function updateProduct(
 
   await syncCategoriesForIds(supabase, [prevProd?.category_id, payload.category_id]);
 
-  revalidatePath('/admin/products');
-  revalidatePath(`/admin/products/${id}/edit`);
-  revalidatePath('/admin/content');
-  revalidatePath('/shop');
-  revalidatePath('/');
-  revalidatePath('/new-arrivals');
-  revalidatePath('/vidhyas-picks');
+  safeRevalidatePath('/admin/products');
+  safeRevalidatePath(`/admin/products/${id}/edit`);
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath('/');
+  safeRevalidatePath('/new-arrivals');
+  safeRevalidatePath('/vidhyas-picks');
   return { success: true };
 }
 
@@ -696,12 +696,12 @@ export async function toggleProductActive(id: string, is_active: boolean) {
   }
   await logAdminAction({ actorId: userId, action: 'toggle_product_active', entityType: 'product', entityId: id, afterState: { is_active } });
   await syncCategoriesForIds(supabase, [updatedRow?.category_id]);
-  revalidatePath('/admin/products');
-  revalidatePath('/admin/content');
-  revalidatePath('/shop');
-  revalidatePath('/');
-  revalidatePath('/new-arrivals');
-  revalidatePath('/vidhyas-picks');
+  safeRevalidatePath('/admin/products');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath('/');
+  safeRevalidatePath('/new-arrivals');
+  safeRevalidatePath('/vidhyas-picks');
   return { error: null };
 }
 
@@ -720,11 +720,11 @@ export async function toggleProductFeatured(id: string, is_featured: boolean) {
   }
   await logAdminAction({ actorId: userId, action: 'toggle_product_featured', entityType: 'product', entityId: id, afterState: { is_featured } });
   await syncCategoriesForIds(supabase, [updatedRow?.category_id]);
-  revalidatePath('/admin/products');
-  revalidatePath('/admin/content');
-  revalidatePath('/shop');
-  revalidatePath('/');
-  revalidatePath('/new-arrivals');
+  safeRevalidatePath('/admin/products');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath('/');
+  safeRevalidatePath('/new-arrivals');
   return { error: null };
 }
 
@@ -743,11 +743,11 @@ export async function toggleProductVidyasPick(id: string, is_vidyas_pick: boolea
   }
   await logAdminAction({ actorId: userId, action: 'toggle_product_vidyas_pick', entityType: 'product', entityId: id, afterState: { is_vidyas_pick } });
   await syncCategoriesForIds(supabase, [updatedRow?.category_id]);
-  revalidatePath('/admin/products');
-  revalidatePath('/admin/content');
-  revalidatePath('/shop');
-  revalidatePath('/');
-  revalidatePath('/vidhyas-picks');
+  safeRevalidatePath('/admin/products');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath('/');
+  safeRevalidatePath('/vidhyas-picks');
   return { error: null };
 }
 
@@ -768,12 +768,12 @@ export async function deleteProduct(id: string) {
 
     await logAdminAction({ actorId: userId, action: 'delete_product', entityType: 'product', entityId: id });
     await syncCategoriesForIds(supabase, [existingProd?.category_id]);
-    revalidatePath('/admin/products');
-    revalidatePath('/admin/content');
-    revalidatePath('/shop');
-    revalidatePath('/');
-    revalidatePath('/new-arrivals');
-    revalidatePath('/vidhyas-picks');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin/content');
+    safeRevalidatePath('/shop');
+    safeRevalidatePath('/');
+    safeRevalidatePath('/new-arrivals');
+    safeRevalidatePath('/vidhyas-picks');
     return { success: true, error: null };
   } catch (err: any) {
     console.error('deleteProduct error:', err);
@@ -798,12 +798,12 @@ export async function bulkDeleteProducts(ids: string[]) {
 
     await logAdminAction({ actorId: userId, action: 'bulk_delete_products', entityType: 'product', afterState: { ids, count: ids.length } });
     await syncCategoriesForIds(supabase, (affectedRows || []).map((r: any) => r.category_id));
-    revalidatePath('/admin/products');
-    revalidatePath('/admin/content');
-    revalidatePath('/shop');
-    revalidatePath('/');
-    revalidatePath('/new-arrivals');
-    revalidatePath('/vidhyas-picks');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin/content');
+    safeRevalidatePath('/shop');
+    safeRevalidatePath('/');
+    safeRevalidatePath('/new-arrivals');
+    safeRevalidatePath('/vidhyas-picks');
     return { success: true, count: ids.length };
   } catch (err: any) {
     console.error('bulkDeleteProducts error:', err);
@@ -833,12 +833,12 @@ export async function bulkUpdateProducts(
 
     await logAdminAction({ actorId: userId, action: 'bulk_update_products', entityType: 'product', afterState: { ids, updates } });
     await syncCategoriesForIds(supabase, (updatedRows || []).map((r: any) => r.category_id));
-    revalidatePath('/admin/products');
-    revalidatePath('/admin/content');
-    revalidatePath('/shop');
-    revalidatePath('/');
-    revalidatePath('/new-arrivals');
-    revalidatePath('/vidhyas-picks');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin/content');
+    safeRevalidatePath('/shop');
+    safeRevalidatePath('/');
+    safeRevalidatePath('/new-arrivals');
+    safeRevalidatePath('/vidhyas-picks');
     return { success: true, count: ids.length };
   } catch (err: any) {
     console.error('bulkUpdateProducts error:', err);
@@ -907,8 +907,8 @@ export async function duplicateProduct(id: string) {
     });
 
     await syncCategoriesForIds(supabase, [newProd.category_id]);
-    revalidatePath('/admin/products');
-    revalidatePath('/admin/content');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin/content');
     return { success: true, data: newProd };
   } catch (err: any) {
     console.error('duplicateProduct error:', err);
@@ -1037,12 +1037,12 @@ export async function bulkCreateProducts(products: BulkProductInput[]) {
     }
 
     await syncCategoriesForIds(supabase, Array.from(insertedCatIds));
-    revalidatePath('/admin/products');
-    revalidatePath('/admin/content');
-    revalidatePath('/shop');
-    revalidatePath('/');
-    revalidatePath('/new-arrivals');
-    revalidatePath('/vidhyas-picks');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin/content');
+    safeRevalidatePath('/shop');
+    safeRevalidatePath('/');
+    safeRevalidatePath('/new-arrivals');
+    safeRevalidatePath('/vidhyas-picks');
     return { success: true, count: totalInserted };
   } catch (err: any) {
     console.error('bulkCreateProducts error:', err);
@@ -1180,11 +1180,11 @@ export async function createCategory(payload: {
 
   if (error) return { success: false, error: error.message };
   await logAdminAction({ actorId: userId, action: 'create_category', entityType: 'category', entityId: data.id, afterState: { name: data.name, slug: data.slug } });
-  revalidatePath('/admin/products/categories');
-  revalidatePath('/shop');
-  revalidatePath(`/shop/${data.slug}`);
-  revalidatePath('/shop/[category]', 'page');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/categories');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath(`/shop/${data.slug}`);
+  safeRevalidatePath('/shop/[category]', 'page');
+  safeRevalidatePath('/');
   return { success: true, data };
 }
 
@@ -1222,12 +1222,12 @@ export async function updateCategory(
     .single();
   if (error) return { success: false, error: error.message };
   await logAdminAction({ actorId: userId, action: 'update_category', entityType: 'category', entityId: id, afterState: updates });
-  revalidatePath('/admin/products/categories');
-  revalidatePath('/shop');
-  if (existingCat?.slug) revalidatePath(`/shop/${existingCat.slug}`);
-  if (updatedCat?.slug) revalidatePath(`/shop/${updatedCat.slug}`);
-  revalidatePath('/shop/[category]', 'page');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/categories');
+  safeRevalidatePath('/shop');
+  if (existingCat?.slug) safeRevalidatePath(`/shop/${existingCat.slug}`);
+  if (updatedCat?.slug) safeRevalidatePath(`/shop/${updatedCat.slug}`);
+  safeRevalidatePath('/shop/[category]', 'page');
+  safeRevalidatePath('/');
   return { success: true, data: updatedCat };
 }
 
@@ -1242,11 +1242,11 @@ export async function toggleCategoryActive(id: string, is_active: boolean) {
     .maybeSingle();
   if (error) return { error: error.message };
   await logAdminAction({ actorId: userId, action: 'toggle_category_active', entityType: 'category', entityId: id, afterState: { is_active } });
-  revalidatePath('/admin/products/categories');
-  revalidatePath('/shop');
-  if (toggled?.slug) revalidatePath(`/shop/${toggled.slug}`);
-  revalidatePath('/shop/[category]', 'page');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/categories');
+  safeRevalidatePath('/shop');
+  if (toggled?.slug) safeRevalidatePath(`/shop/${toggled.slug}`);
+  safeRevalidatePath('/shop/[category]', 'page');
+  safeRevalidatePath('/');
   return { error: null };
 }
 
@@ -1261,11 +1261,11 @@ export async function deleteCategory(id: string) {
   const { error } = await supabase.from('categories').delete().eq('id', id);
   if (error) return { error: error.message };
   await logAdminAction({ actorId: userId, action: 'delete_category', entityType: 'category', entityId: id });
-  revalidatePath('/admin/products/categories');
-  revalidatePath('/shop');
-  if (existingCat?.slug) revalidatePath(`/shop/${existingCat.slug}`);
-  revalidatePath('/shop/[category]', 'page');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/categories');
+  safeRevalidatePath('/shop');
+  if (existingCat?.slug) safeRevalidatePath(`/shop/${existingCat.slug}`);
+  safeRevalidatePath('/shop/[category]', 'page');
+  safeRevalidatePath('/');
   return { error: null };
 }
 
@@ -1340,11 +1340,11 @@ export async function updateCollectionDetails(
   });
 
   await syncLooksToSiteContent();
-  revalidatePath('/admin/products/collections');
-  revalidatePath('/admin/looks');
-  revalidatePath('/admin/content');
-  revalidatePath(`/admin/looks/${id}/edit`);
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/collections');
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath(`/admin/looks/${id}/edit`);
+  safeRevalidatePath('/');
   return {
     success: true,
     data: {
@@ -1370,10 +1370,10 @@ export async function toggleCollectionActive(id: string, is_active: boolean) {
   if (error) return { error: error.message };
   await logAdminAction({ actorId: userId, action: 'toggle_collection_active', entityType: 'look', entityId: id, afterState: { is_active } });
   await syncLooksToSiteContent();
-  revalidatePath('/admin/products/collections');
-  revalidatePath('/admin/looks');
-  revalidatePath('/admin/content');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/collections');
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/');
   return { error: null };
 }
 
@@ -1385,10 +1385,10 @@ export async function deleteCollection(id: string) {
   if (error) return { error: error.message };
   await logAdminAction({ actorId: userId, action: 'delete_collection', entityType: 'look', entityId: id });
   await syncLooksToSiteContent();
-  revalidatePath('/admin/products/collections');
-  revalidatePath('/admin/looks');
-  revalidatePath('/admin/content');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/collections');
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/');
   return { error: null };
 }
 
@@ -1529,11 +1529,11 @@ export async function updateVariantInventory(variantId: string, quantity: number
   }
 
   await logAdminAction({ actorId: userId, action: 'update_variant_inventory', entityType: 'product_variant', entityId: variantId, afterState: { inventory_quantity: cleanQuantity } });
-  revalidatePath('/admin/products/inventory');
-  revalidatePath('/admin/products');
-  revalidatePath('/admin');
-  revalidatePath('/shop');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/products/inventory');
+  safeRevalidatePath('/admin/products');
+  safeRevalidatePath('/admin');
+  safeRevalidatePath('/shop');
+  safeRevalidatePath('/');
 
   return { success: true, updated: data, error: null };
 }
@@ -1566,11 +1566,11 @@ export async function bulkUpdateVariantInventory(
 
     await logAdminAction({ actorId: userId, action: 'bulk_update_inventory', entityType: 'product_variant', afterState: { count: validUpdates.length } });
 
-    revalidatePath('/admin/products/inventory');
-    revalidatePath('/admin/products');
-    revalidatePath('/admin');
-    revalidatePath('/shop');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/products/inventory');
+    safeRevalidatePath('/admin/products');
+    safeRevalidatePath('/admin');
+    safeRevalidatePath('/shop');
+    safeRevalidatePath('/');
 
     return { success: true, count: validUpdates.length, error: null };
   } catch (err: any) {

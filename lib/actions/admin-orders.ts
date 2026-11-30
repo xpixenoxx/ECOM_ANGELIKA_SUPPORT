@@ -24,7 +24,7 @@ import {
   sendShipmentLifecycleNotification,
 } from '@/lib/actions/notifications';
 import type { Database, Json } from '@/types/database';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 
 export type OrderShipmentRow = Database['public']['Tables']['shipments']['Row'];
 export type OrderRefundRow = Database['public']['Tables']['order_refunds']['Row'];
@@ -84,11 +84,11 @@ export interface AdminOrder {
 
 function revalidateOrderPaths(orderId: string) {
   try {
-    revalidatePath('/admin');
-    revalidatePath('/admin/orders');
-    revalidatePath('/admin/orders/shipments');
-    revalidatePath(`/admin/orders/${orderId}`);
-    revalidatePath('/account/orders');
+    safeRevalidatePath('/admin');
+    safeRevalidatePath('/admin/orders');
+    safeRevalidatePath('/admin/orders/shipments');
+    safeRevalidatePath(`/admin/orders/${orderId}`);
+    safeRevalidatePath('/account/orders');
   } catch {
     // Non-fatal outside Next.js request lifecycle (e.g. unit tests)
   }

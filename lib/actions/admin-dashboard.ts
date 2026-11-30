@@ -2,7 +2,7 @@
 
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 
 export type DashboardTimeRange = '7d' | '30d' | '90d' | 'all';
 
@@ -303,7 +303,7 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
       afterState: { code: created.code, type: created.type, value: created.value },
     });
 
-    revalidatePath('/admin/products/coupons');
+    safeRevalidatePath('/admin/products/coupons');
     return { success: true, data: created as Coupon };
   } catch (err: any) {
     console.error('createCoupon unexpected error:', err);
@@ -372,7 +372,7 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       afterState: { code: updated.code, is_active: updated.is_active },
     });
 
-    revalidatePath('/admin/products/coupons');
+    safeRevalidatePath('/admin/products/coupons');
     return { success: true, data: updated as Coupon };
   } catch (err: any) {
     console.error('updateCoupon unexpected error:', err);
@@ -404,7 +404,7 @@ export async function deleteCoupon(id: string): Promise<{ success: boolean; erro
       entityId: id,
     });
 
-    revalidatePath('/admin/products/coupons');
+    safeRevalidatePath('/admin/products/coupons');
     return { success: true };
   } catch (err: any) {
     console.error('deleteCoupon unexpected error:', err);
@@ -437,7 +437,7 @@ export async function toggleCouponActive(id: string, is_active: boolean): Promis
       afterState: { is_active },
     });
 
-    revalidatePath('/admin/products/coupons');
+    safeRevalidatePath('/admin/products/coupons');
     return { success: true };
   } catch (err: any) {
     console.error('toggleCouponActive unexpected error:', err);

@@ -11,7 +11,8 @@ import {
   TaxSettingsSchema,
 } from '@/lib/validators/commerce';
 import type { Json } from '@/types/database';
-import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
+import { unstable_cache } from 'next/cache';
+import { safeRevalidatePath, safeRevalidateTag } from '@/lib/utils/revalidate';
 import { defaultHeroData, type HomepageHeroData } from './homepage-hero-types';
 import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
 import type { FooterContent } from './site-content-types';
@@ -221,10 +222,10 @@ export async function updateStoreSettings(
     afterState: updates,
   });
   invalidateStoreShellCache();
-  revalidateTag('store-settings');
-  revalidatePath('/admin/settings');
-  revalidatePath('/contact');
-  revalidatePath('/');
+  safeRevalidateTag('store-settings');
+  safeRevalidatePath('/admin/settings');
+  safeRevalidatePath('/contact');
+  safeRevalidatePath('/');
   return { success: true };
 }
 
@@ -263,10 +264,10 @@ export async function createNavbarItem(
     afterState: item,
   });
   invalidateStoreShellCache();
-  revalidateTag('navbar-items');
-  revalidatePath('/admin/settings');
-  revalidatePath('/contact');
-  revalidatePath('/');
+  safeRevalidateTag('navbar-items');
+  safeRevalidatePath('/admin/settings');
+  safeRevalidatePath('/contact');
+  safeRevalidatePath('/');
   return { success: true, data };
 }
 
@@ -298,10 +299,10 @@ export async function updateNavbarItem(
     afterState: updates,
   });
   invalidateStoreShellCache();
-  revalidateTag('navbar-items');
-  revalidatePath('/admin/settings');
-  revalidatePath('/contact');
-  revalidatePath('/');
+  safeRevalidateTag('navbar-items');
+  safeRevalidatePath('/admin/settings');
+  safeRevalidatePath('/contact');
+  safeRevalidatePath('/');
   return { success: true };
 }
 
@@ -319,10 +320,10 @@ export async function deleteNavbarItem(id: string): Promise<{ success: boolean; 
     entityId: id,
   });
   invalidateStoreShellCache();
-  revalidateTag('navbar-items');
-  revalidatePath('/admin/settings');
-  revalidatePath('/contact');
-  revalidatePath('/');
+  safeRevalidateTag('navbar-items');
+  safeRevalidatePath('/admin/settings');
+  safeRevalidatePath('/contact');
+  safeRevalidatePath('/');
   return { success: true };
 }
 
@@ -344,10 +345,10 @@ export async function reorderNavbarItems(
     afterState: { items },
   });
   invalidateStoreShellCache();
-  revalidateTag('navbar-items');
-  revalidatePath('/admin/settings');
-  revalidatePath('/contact');
-  revalidatePath('/');
+  safeRevalidateTag('navbar-items');
+  safeRevalidatePath('/admin/settings');
+  safeRevalidatePath('/contact');
+  safeRevalidatePath('/');
   return { success: true };
 }
 
@@ -635,9 +636,9 @@ export async function saveExtendedStoreSettings(
   });
 
   invalidateStoreShellCache();
-  revalidateTag('store-settings');
-  revalidatePath('/admin/settings');
-  revalidatePath(`/admin/settings/${section}`);
-  revalidatePath('/checkout');
+  safeRevalidateTag('store-settings');
+  safeRevalidatePath('/admin/settings');
+  safeRevalidatePath(`/admin/settings/${section}`);
+  safeRevalidatePath('/checkout');
   return { success: true };
 }

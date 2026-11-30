@@ -1,4 +1,4 @@
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { safeRevalidatePath, safeRevalidateTag } from '@/lib/utils/revalidate';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { CONTENT_ADMIN_ROLES, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { hasValidSupabaseConfig, isCloudServerlessEnv } from '@/lib/env';
@@ -282,14 +282,14 @@ export async function syncDbCategoryToCmsSection(categorySlug: string | null | u
     await writeLocalSiteJson(localData);
 
     try {
-      revalidateTag('site-content');
-      revalidatePath('/');
-      revalidatePath('/shop');
-      revalidatePath(`/shop/${slug}`);
-      revalidatePath('/admin/content');
-      revalidatePath('/admin/products');
-      revalidatePath('/new-arrivals');
-      revalidatePath('/vidhyas-picks');
+      safeRevalidateTag('site-content');
+      safeRevalidatePath('/');
+      safeRevalidatePath('/shop');
+      safeRevalidatePath(`/shop/${slug}`);
+      safeRevalidatePath('/admin/content');
+      safeRevalidatePath('/admin/products');
+      safeRevalidatePath('/new-arrivals');
+      safeRevalidatePath('/vidhyas-picks');
     } catch {
       // Non-blocking outside request context
     }
@@ -622,12 +622,12 @@ export async function syncCmsCategoryToDb(
     }
 
     try {
-      revalidatePath('/admin/products');
-      revalidatePath('/');
-      revalidatePath('/shop');
-      revalidatePath(`/shop/${categorySlug}`);
-      revalidatePath('/new-arrivals');
-      revalidatePath('/vidhyas-picks');
+      safeRevalidatePath('/admin/products');
+      safeRevalidatePath('/');
+      safeRevalidatePath('/shop');
+      safeRevalidatePath(`/shop/${categorySlug}`);
+      safeRevalidatePath('/new-arrivals');
+      safeRevalidatePath('/vidhyas-picks');
     } catch {
       // Non-blocking
     }
@@ -759,11 +759,11 @@ export async function syncLooksToSiteContent(): Promise<void> {
     await writeLocalSiteJson(localData);
 
     try {
-      revalidateTag('site-content');
-      revalidatePath('/');
-      revalidatePath('/admin/content');
-      revalidatePath('/admin/products/collections');
-      revalidatePath('/admin/looks');
+      safeRevalidateTag('site-content');
+      safeRevalidatePath('/');
+      safeRevalidatePath('/admin/content');
+      safeRevalidatePath('/admin/products/collections');
+      safeRevalidatePath('/admin/looks');
     } catch {
       // Non-blocking outside request context
     }

@@ -162,6 +162,42 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
     cleanInitialTags || (initialProduct ? '' : 'festive, handcrafted, luxury')
   );
 
+  const [showcaseSection, setShowcaseSection] = useState<string>(() => {
+    const initialTagArr = (initialProduct?.tags || []).map((t: string) => String(t).toLowerCase().trim());
+    const hasNew = initialTagArr.includes('new-arrival') || initialTagArr.includes('new-arrivals') || initialTagArr.includes('new arrival');
+    const hasBest = initialIsBestseller || initialTagArr.includes('bestseller') || initialTagArr.includes('best-seller');
+    const hasSale = initialTagArr.includes('sale');
+    const parts: string[] = [];
+    if (hasNew) parts.push('new-arrivals');
+    if (hasBest) parts.push('best-sellers');
+    if (hasSale) parts.push('sale');
+    return parts.join(',');
+  });
+
+  function handleShowcaseSectionChange(val: string) {
+    setShowcaseSection(val);
+    const selected = val ? val.split(',').filter(Boolean) : [];
+    const hasNew = selected.includes('new-arrivals');
+    const hasBest = selected.includes('best-sellers');
+    const hasSale = selected.includes('sale');
+
+    setIsBestseller(hasBest);
+
+    const existing = tags
+      .split(',')
+      .map((t: string) => t.trim())
+      .filter(Boolean)
+      .filter((t: string) => {
+        const l = t.toLowerCase();
+        return l !== 'new-arrival' && l !== 'new-arrivals' && l !== 'new arrival' && l !== 'bestseller' && l !== 'best-seller' && l !== 'sale';
+      });
+
+    if (hasNew) existing.push('new-arrival');
+    if (hasBest) existing.push('bestseller');
+    if (hasSale) existing.push('sale');
+    setTags(existing.join(', '));
+  }
+
   const [returnDays, setReturnDays] = useState<number>(() => {
     if (initialProduct?.return_window_days !== undefined) {
       return Number(initialProduct.return_window_days);
@@ -1288,6 +1324,29 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-slate,#666666)] mb-1">
+                Storefront Showcase Section
+              </label>
+              <select
+                value={showcaseSection}
+                onChange={(e) => handleShowcaseSectionChange(e.target.value)}
+                className="w-full border border-[var(--color-whisper,#E5E5E5)] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold,#C9A84C)]/30 focus:border-[var(--color-gold,#C9A84C)] bg-white text-[var(--color-ink,#111111)]"
+              >
+                <option value="">Standard Category Only</option>
+                <option value="new-arrivals">New Arrivals</option>
+                <option value="best-sellers">Best Sellers</option>
+                <option value="sale">Sale &amp; Festive Offers</option>
+                <option value="new-arrivals,best-sellers">New Arrivals + Best Sellers</option>
+                <option value="new-arrivals,sale">New Arrivals + Sale</option>
+                <option value="best-sellers,sale">Best Sellers + Sale</option>
+                <option value="new-arrivals,best-sellers,sale">New Arrivals + Best Sellers + Sale</option>
+              </select>
+              <p className="text-[11px] text-[var(--color-slate,#666666)] mt-1">
+                Directly routes this product into New Arrivals, Best Sellers, or Sale in addition to its category.
+              </p>
             </div>
 
             <div>

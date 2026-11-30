@@ -112,56 +112,61 @@ export default function CategoriesClient({ initialCategories }: Props) {
     setModalError(null);
 
     startTransition(async () => {
-      if (editingCategory) {
-        const res = await updateCategory(editingCategory.id, {
-          name: cleanName,
-          slug: cleanSlug,
-          description: form.description.trim(),
-          image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
-          is_active: form.is_active,
-        });
-        setSaving(false);
-        if (!res.success) {
-          setModalError(res.error || 'Failed to save category changes.');
-          return;
+      try {
+        if (editingCategory) {
+          const res = await updateCategory(editingCategory.id, {
+            name: cleanName,
+            slug: cleanSlug,
+            description: form.description.trim(),
+            image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
+            is_active: form.is_active,
+          });
+          setSaving(false);
+          if (!res.success) {
+            setModalError(res.error || 'Failed to save category changes.');
+            return;
+          }
+          setCategories((prev) =>
+            prev.map((c) =>
+              c.id === editingCategory.id
+                ? {
+                    ...c,
+                    ...(res.data || {}),
+                    name: cleanName,
+                    slug: cleanSlug,
+                    description: form.description.trim(),
+                    image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
+                    is_active: form.is_active,
+                  }
+                : c
+            )
+          );
+          setShowModal(false);
+          setStatusMessage({ type: 'success', text: `Category "${cleanName}" updated and synced to storefront.` });
+          setTimeout(() => setStatusMessage(null), 4000);
+          router.refresh();
+        } else {
+          const res = await createCategory({
+            name: cleanName,
+            slug: cleanSlug,
+            description: form.description.trim(),
+            image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
+            is_active: form.is_active,
+          });
+          setSaving(false);
+          if (!res.success || !res.data) {
+            setModalError(res.error || 'Failed to create category.');
+            return;
+          }
+          setCategories((prev) => [...prev, { ...res.data, product_count: 0 }]);
+          setShowModal(false);
+          setStatusMessage({ type: 'success', text: `Category "${cleanName}" created and published to storefront.` });
+          setTimeout(() => setStatusMessage(null), 4000);
+          router.refresh();
         }
-        setCategories((prev) =>
-          prev.map((c) =>
-            c.id === editingCategory.id
-              ? {
-                  ...c,
-                  ...(res.data || {}),
-                  name: cleanName,
-                  slug: cleanSlug,
-                  description: form.description.trim(),
-                  image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
-                  is_active: form.is_active,
-                }
-              : c
-          )
-        );
-        setShowModal(false);
-        setStatusMessage({ type: 'success', text: `Category "${cleanName}" updated and synced to storefront.` });
-        setTimeout(() => setStatusMessage(null), 4000);
-        router.refresh();
-      } else {
-        const res = await createCategory({
-          name: cleanName,
-          slug: cleanSlug,
-          description: form.description.trim(),
-          image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
-          is_active: form.is_active,
-        });
+      } catch (err: any) {
         setSaving(false);
-        if (!res.success || !res.data) {
-          setModalError(res.error || 'Failed to create category.');
-          return;
-        }
-        setCategories((prev) => [...prev, { ...res.data, product_count: 0 }]);
-        setShowModal(false);
-        setStatusMessage({ type: 'success', text: `Category "${cleanName}" created and published to storefront.` });
-        setTimeout(() => setStatusMessage(null), 4000);
-        router.refresh();
+        setModalError(err?.message || 'Unexpected error while saving category.');
       }
     });
   }
@@ -172,21 +177,28 @@ export default function CategoriesClient({ initialCategories }: Props) {
       prev.map((c) => (c.id === id ? { ...c, is_active: !current } : c))
     );
     startTransition(async () => {
-      const res = await toggleCategoryActive(id, !current);
-      if (res.error) {
-        // Revert optimistic update on failure
+      try {
+        const res = await toggleCategoryActive(id, !current);
+        if (res.error) {
+          // Revert optimistic update on failure
+          setCategories((prev) =>
+            prev.map((c) => (c.id === id ? { ...c, is_active: current } : c))
+          );
+          setStatusMessage({ type: 'error', text: `Failed to update visibility: ${res.error}` });
+          return;
+        }
+        setStatusMessage({
+          type: 'success',
+          text: !current ? 'Category published to storefront.' : 'Category hidden from storefront.',
+        });
+        setTimeout(() => setStatusMessage(null), 3500);
+        router.refresh();
+      } catch (err: any) {
         setCategories((prev) =>
           prev.map((c) => (c.id === id ? { ...c, is_active: current } : c))
         );
-        setStatusMessage({ type: 'error', text: `Failed to update visibility: ${res.error}` });
-        return;
+        setStatusMessage({ type: 'error', text: err?.message || 'Failed to update visibility.' });
       }
-      setStatusMessage({
-        type: 'success',
-        text: !current ? 'Category published to storefront.' : 'Category hidden from storefront.',
-      });
-      setTimeout(() => setStatusMessage(null), 3500);
-      router.refresh();
     });
   }
 
@@ -203,16 +215,21 @@ export default function CategoriesClient({ initialCategories }: Props) {
     setDeletingId(c.id);
     setStatusMessage(null);
     startTransition(async () => {
-      const res = await deleteCategory(c.id);
-      if (res.error) {
-        setStatusMessage({ type: 'error', text: `Error deleting category: ${res.error}` });
-      } else {
-        setCategories((prev) => prev.filter((cat) => cat.id !== c.id));
-        setStatusMessage({ type: 'success', text: `Category "${c.name}" deleted.` });
-        setTimeout(() => setStatusMessage(null), 3500);
-        router.refresh();
+      try {
+        const res = await deleteCategory(c.id);
+        if (res.error) {
+          setStatusMessage({ type: 'error', text: `Error deleting category: ${res.error}` });
+        } else {
+          setCategories((prev) => prev.filter((cat) => cat.id !== c.id));
+          setStatusMessage({ type: 'success', text: `Category "${c.name}" deleted.` });
+          setTimeout(() => setStatusMessage(null), 3500);
+          router.refresh();
+        }
+      } catch (err: any) {
+        setStatusMessage({ type: 'error', text: err?.message || 'Error deleting category.' });
+      } finally {
+        setDeletingId(null);
       }
-      setDeletingId(null);
     });
   }
 

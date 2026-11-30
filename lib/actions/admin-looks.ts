@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { hasValidSupabaseConfig } from '@/lib/env';
@@ -77,10 +77,10 @@ export async function createAdminLook(
   });
 
   await syncLooksToSiteContent();
-  revalidatePath('/admin/looks');
-  revalidatePath('/admin/products/collections');
-  revalidatePath('/admin/content');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/products/collections');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/');
   return { success: true, lookId: newLook.id };
 }
 
@@ -145,11 +145,11 @@ export async function updateAdminLook(
   });
 
   await syncLooksToSiteContent();
-  revalidatePath('/admin/looks');
-  revalidatePath('/admin/products/collections');
-  revalidatePath('/admin/content');
-  revalidatePath(`/admin/looks/${input.id}/edit`);
-  revalidatePath('/');
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/products/collections');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath(`/admin/looks/${input.id}/edit`);
+  safeRevalidatePath('/');
   return { success: true };
 }
 
@@ -184,9 +184,9 @@ export async function deleteAdminLook(
   });
 
   await syncLooksToSiteContent();
-  revalidatePath('/admin/looks');
-  revalidatePath('/admin/products/collections');
-  revalidatePath('/admin/content');
-  revalidatePath('/');
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/products/collections');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/');
   return { success: true };
 }

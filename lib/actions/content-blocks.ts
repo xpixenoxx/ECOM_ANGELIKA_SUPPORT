@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { CONTENT_ADMIN_ROLES, getAdminClient, logAdminAction } from '@/lib/supabase/admin-auth';
 import { isReservedSystemBlockKey } from '@/lib/utils/content-block-guard';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import {
   ContentBlockInput,
   ContentBlockListResult,
@@ -167,8 +167,8 @@ export async function createContentBlock(input: ContentBlockInput): Promise<Cont
       afterState: { key: block.key, type: block.type },
     });
 
-    revalidatePath('/admin/content/blocks');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/content/blocks');
+    safeRevalidatePath('/');
 
     return { success: true, block };
   } catch (error: any) {
@@ -239,8 +239,8 @@ export async function updateContentBlock(id: string, input: Partial<ContentBlock
       afterState: { key: block.key, type: block.type },
     });
 
-    revalidatePath('/admin/content/blocks');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/content/blocks');
+    safeRevalidatePath('/');
 
     return { success: true, block };
   } catch (error: any) {
@@ -287,8 +287,8 @@ export async function deleteContentBlock(id: string): Promise<{ success: boolean
       entityId: id,
     });
 
-    revalidatePath('/admin/content/blocks');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/content/blocks');
+    safeRevalidatePath('/');
 
     return { success: true };
   } catch (error: any) {
@@ -340,8 +340,8 @@ export async function reorderContentBlocks(blockIds: string[]): Promise<{ succes
       afterState: { blockIds },
     });
 
-    revalidatePath('/admin/content/blocks');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/content/blocks');
+    safeRevalidatePath('/');
 
     return { success: true };
   } catch (error: any) {
@@ -405,8 +405,8 @@ export async function toggleContentBlockStatus(id: string, isActive: boolean, pu
       afterState: { key: block.key, isActive, publish },
     });
 
-    revalidatePath('/admin/content/blocks');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/content/blocks');
+    safeRevalidatePath('/');
 
     return { success: true, block };
   } catch (error: any) {
@@ -476,7 +476,7 @@ export async function duplicateContentBlock(id: string): Promise<ContentBlockMut
       return { success: false, error: error.message };
     }
 
-    revalidatePath('/admin/content/blocks');
+    safeRevalidatePath('/admin/content/blocks');
 
     return { success: true, block };
   } catch (error: any) {

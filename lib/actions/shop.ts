@@ -247,105 +247,102 @@ export async function getProductsByCategory(
       }
 
       if (categorySlug === 'new-arrivals') {
-        // First try products explicitly assigned to new-arrivals
-        let res = await query.order('created_at', { ascending: false });
-        if (!res.error && res.data && res.data.length > 0) {
-          rawProducts = res.data;
-        } else {
-          // Fallback to all active products ordered by newest
-          const allNewRes = await supabase
-            .from('products')
-            .select(`
-              id,
-              slug,
-              name,
-              fabric,
-              occasion,
-              tags,
-              is_featured,
-              is_vidyas_pick,
-              created_at,
-              category_id,
-              category:categories!products_category_id_fkey(id, name, slug),
-              product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
-              product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
-              reviews!reviews_product_id_fkey(rating, is_published)
-            `, { count: 'exact' })
-            .eq('is_active', true)
-            .order('created_at', { ascending: false })
-            .limit(48);
-          if (!allNewRes.error && allNewRes.data && allNewRes.data.length > 0) {
-            rawProducts = allNewRes.data;
-          }
+        const allNewRes = await supabase
+          .from('products')
+          .select(`
+            id,
+            slug,
+            name,
+            fabric,
+            occasion,
+            tags,
+            is_featured,
+            is_vidyas_pick,
+            created_at,
+            category_id,
+            category:categories!products_category_id_fkey(id, name, slug),
+            product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
+            product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
+            reviews!reviews_product_id_fkey(rating, is_published)
+          `, { count: 'exact' })
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .limit(60);
+        if (!allNewRes.error && allNewRes.data && allNewRes.data.length > 0) {
+          const explicitNew = allNewRes.data.filter((p: any) =>
+            p.category_id === categoryId ||
+            (p.tags || []).some((t: string) => {
+              const lower = t.toLowerCase();
+              return lower === 'new-arrival' || lower === 'new-arrivals' || lower === 'new arrival';
+            })
+          );
+          rawProducts = explicitNew.length > 0 ? explicitNew : allNewRes.data;
         }
       } else if (categorySlug === 'best-sellers') {
-        // First try products explicitly assigned to best-sellers
-        let res = await query.order('created_at', { ascending: false });
-        if (!res.error && res.data && res.data.length > 0) {
-          rawProducts = res.data;
-        } else {
-          // Query products flagged as featured, vidyas pick, or tagged bestseller
-          const bestRes = await supabase
-            .from('products')
-            .select(`
-              id,
-              slug,
-              name,
-              fabric,
-              occasion,
-              tags,
-              is_featured,
-              is_vidyas_pick,
-              created_at,
-              category_id,
-              category:categories!products_category_id_fkey(id, name, slug),
-              product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
-              product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
-              reviews!reviews_product_id_fkey(rating, is_published)
-            `, { count: 'exact' })
-            .eq('is_active', true)
-            .or('is_featured.eq.true,is_vidyas_pick.eq.true')
-            .order('created_at', { ascending: false })
-            .limit(48);
-          if (!bestRes.error && bestRes.data && bestRes.data.length > 0) {
-            rawProducts = bestRes.data;
+        const bestRes = await supabase
+          .from('products')
+          .select(`
+            id,
+            slug,
+            name,
+            fabric,
+            occasion,
+            tags,
+            is_featured,
+            is_vidyas_pick,
+            created_at,
+            category_id,
+            category:categories!products_category_id_fkey(id, name, slug),
+            product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
+            product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
+            reviews!reviews_product_id_fkey(rating, is_published)
+          `, { count: 'exact' })
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .limit(60);
+        if (!bestRes.error && bestRes.data && bestRes.data.length > 0) {
+          const matched = bestRes.data.filter((p: any) =>
+            p.category_id === categoryId ||
+            p.is_featured === true ||
+            p.is_vidyas_pick === true ||
+            (p.tags || []).some((t: string) => {
+              const lower = t.toLowerCase();
+              return lower === 'bestseller' || lower === 'best-seller' || lower === 'best-sellers';
+            })
+          );
+          if (matched.length > 0) {
+            rawProducts = matched;
           }
         }
       } else if (categorySlug === 'sale') {
-        // First try products explicitly assigned to sale category
-        let res = await query.order('created_at', { ascending: false });
-        if (!res.error && res.data && res.data.length > 0) {
-          rawProducts = res.data;
-        } else {
-          // Query active products that have a discount on variants
-          const allRes = await supabase
-            .from('products')
-            .select(`
-              id,
-              slug,
-              name,
-              fabric,
-              occasion,
-              tags,
-              is_featured,
-              is_vidyas_pick,
-              created_at,
-              category_id,
-              category:categories!products_category_id_fkey(id, name, slug),
-              product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
-              product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
-              reviews!reviews_product_id_fkey(rating, is_published)
-            `, { count: 'exact' })
-            .eq('is_active', true)
-            .order('created_at', { ascending: false })
-            .limit(48);
-          if (!allRes.error && allRes.data && allRes.data.length > 0) {
-            const onSale = allRes.data.filter((p: any) =>
-              (p.product_variants || []).some((v: any) => v.compare_at_price && v.compare_at_price > v.price) ||
-              (p.tags || []).some((t: string) => t.toLowerCase().includes('sale'))
-            );
-            rawProducts = onSale.length > 0 ? onSale : allRes.data;
-          }
+        const allRes = await supabase
+          .from('products')
+          .select(`
+            id,
+            slug,
+            name,
+            fabric,
+            occasion,
+            tags,
+            is_featured,
+            is_vidyas_pick,
+            created_at,
+            category_id,
+            category:categories!products_category_id_fkey(id, name, slug),
+            product_images!product_images_product_id_fkey(id, url, alt_text, sort_order, is_primary),
+            product_variants!product_variants_product_id_fkey(id, size, price, compare_at_price, inventory_quantity),
+            reviews!reviews_product_id_fkey(rating, is_published)
+          `, { count: 'exact' })
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .limit(60);
+        if (!allRes.error && allRes.data && allRes.data.length > 0) {
+          const onSale = allRes.data.filter((p: any) =>
+            p.category_id === categoryId ||
+            (p.product_variants || []).some((v: any) => v.compare_at_price && v.compare_at_price > v.price) ||
+            (p.tags || []).some((t: string) => t.toLowerCase().includes('sale'))
+          );
+          rawProducts = onSale.length > 0 ? onSale : allRes.data;
         }
       } else {
         const res = await query.order('created_at', { ascending: false });
