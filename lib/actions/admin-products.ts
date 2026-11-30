@@ -1275,7 +1275,7 @@ export async function getAdminCollections(): Promise<AdminCollection[]> {
   if (!isAdmin) return [];
   const { data: looks, error } = await supabase
     .from('looks')
-    .select('*, look_hotspots(id)')
+    .select('*, look_hotspots!look_hotspots_look_id_fkey(id)')
     .order('display_order', { ascending: true });
 
   if (error) {
@@ -1326,7 +1326,7 @@ export async function updateCollectionDetails(
     .from('looks')
     .update(updates)
     .eq('id', id)
-    .select('*, look_hotspots(id)')
+    .select('*, look_hotspots!look_hotspots_look_id_fkey(id)')
     .single();
 
   if (error) return { success: false, error: error.message };

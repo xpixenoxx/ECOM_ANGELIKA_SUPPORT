@@ -158,7 +158,7 @@ function DraggableHotspotPin({
   );
 }
 
-export default function LookEditPage({ params }: { params: { id: string } }) {
+function LookEditPageInner({ params }: { params: { id: string } }) {
   const router = useRouter();
   const supabase = createClient();
   const { addToast } = useToast();
@@ -385,7 +385,6 @@ export default function LookEditPage({ params }: { params: { id: string } }) {
   }
 
   return (
-    <ToastProvider>
       <div className="min-h-screen bg-gray-50">
         <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
           <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
@@ -622,6 +621,13 @@ export default function LookEditPage({ params }: { params: { id: string } }) {
           </Tabs>
         </main>
       </div>
+  );
+}
+
+export default function LookEditPage({ params }: { params: { id: string } }) {
+  return (
+    <ToastProvider>
+      <LookEditPageInner params={params} />
     </ToastProvider>
   );
 }
