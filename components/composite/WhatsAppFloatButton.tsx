@@ -115,8 +115,8 @@ export function WhatsAppFloatButton({
   const effectiveActions = actions || getDefaultActions(normalizedDigits);
 
   const positionClasses = {
-    'bottom-right': 'bottom-20 md:bottom-6 right-4 sm:right-6',
-    'bottom-left': 'bottom-20 md:bottom-6 left-4 sm:left-6',
+    'bottom-right': 'bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:bottom-6 right-4 sm:right-6',
+    'bottom-left': 'bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:bottom-6 left-4 sm:left-6',
     'top-right': 'top-6 right-4 sm:right-6',
     'top-left': 'top-6 left-4 sm:left-6',
   };
@@ -168,11 +168,12 @@ export function WhatsAppFloatButton({
     if (isExpanded) {
       document.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
+      return () => {
+        document.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = '';
+      };
     }
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
-    };
+    return undefined;
   }, [isExpanded]);
 
   if (!mounted || !isConfigured) return null;
@@ -285,6 +286,7 @@ export function WhatsAppFloatButton({
             {/* Floating WhatsApp Action Button */}
             <motion.button
               ref={buttonRef}
+              type="button"
               onClick={handleMainClick}
               className={cn(
                 'group relative flex items-center justify-center rounded-full transition-all duration-300 cursor-pointer',
@@ -296,9 +298,8 @@ export function WhatsAppFloatButton({
               )}
               whileHover={{ scale: 1.08 }}
               whileTap={{ scale: 0.94 }}
+              title={`Chat with ${businessName} on WhatsApp`}
               aria-label={`Chat with ${businessName} Concierge on WhatsApp`}
-              aria-expanded={isExpanded}
-              aria-haspopup="true"
             >
               {isExpanded ? (
                 <svg className="h-6 w-6 text-[var(--color-gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">

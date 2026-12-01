@@ -57,7 +57,7 @@ export function StoreChrome({
         {children}
       </main>
       {!isDistractionFreeRoute && <div className="print:hidden">{footer}</div>}
-      {!isDistractionFreeRoute && <div className="print:hidden">{whatsapp}</div>}
+      {whatsapp && <div className="print:hidden">{whatsapp}</div>}
     </div>
   );
 }

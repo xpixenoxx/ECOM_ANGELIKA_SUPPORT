@@ -1,6 +1,7 @@
 import { Header } from '@/components/composite/Header';
 import { Footer } from '@/components/composite/Footer';
 import { AnnouncementBar } from '@/components/composite/AnnouncementBar';
+import { WhatsAppFloatButton } from '@/components/composite/WhatsAppFloatButton';
 import { StoreChrome } from '@/components/composite/StoreChrome';
 import { getStoreShellData } from '@/lib/actions/store-settings';
 import { defaultNavigation } from '@/components/composite/header/header-navigation';
@@ -71,7 +72,8 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     heroData?.conciergeWhatsApp?.replace(/[^0-9]/g, '') ||
     settings?.contact_whatsapp?.replace(/[^0-9]/g, '') ||
     '919704644780';
-  const whatsappNumber = rawWhatsapp && rawWhatsapp !== '919876543210' ? rawWhatsapp : (rawWhatsapp || '919704644780');
+  const cleanedWhatsapp = rawWhatsapp && rawWhatsapp !== '919876543210' ? rawWhatsapp : '919704644780';
+  const whatsappNumber = cleanedWhatsapp.length === 10 ? `91${cleanedWhatsapp}` : cleanedWhatsapp;
 
   return (
     <StoreChrome
@@ -109,6 +111,26 @@ export default async function StoreLayout({ children }: { children: ReactNode })
           socialWhatsapp={settings?.social_whatsapp || undefined}
           socialYoutube={settings?.social_youtube || undefined}
         />
+      }
+      whatsapp={
+        whatsappNumber ? (
+          <WhatsAppFloatButton
+            phoneNumber={whatsappNumber}
+            businessName={brandName}
+            conciergeTitle={
+              (heroData?.conciergeTitle || "Vidhya's Concierge")
+                .replace(/conciergesss/gi, 'Concierge')
+                .replace(/sss$/gi, '')
+                .trim() || "Vidhya's Concierge"
+            }
+            conciergeSubtitle={
+              (heroData?.conciergeSubtitle || 'Bespoke Styling Chat')
+                .replace(/chatsss/gi, 'Chat')
+                .replace(/sss$/gi, '')
+                .trim() || 'Bespoke Styling Chat'
+            }
+          />
+        ) : undefined
       }
     >
       {children}
