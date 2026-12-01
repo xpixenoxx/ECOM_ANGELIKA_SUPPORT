@@ -170,21 +170,6 @@ export interface ProductCardProps {
   [key: string]: any;
 }
 
-function getColorHex(colorName?: string): string {
-  if (!colorName) return '#C5A059';
-  const c = colorName.toLowerCase();
-  if (c.includes('red') || c.includes('crimson') || c.includes('ruby') || c.includes('maroon')) return '#8B1E28';
-  if (c.includes('green') || c.includes('emerald') || c.includes('olive') || c.includes('sage')) return '#2E4A3E';
-  if (c.includes('blue') || c.includes('navy') || c.includes('indigo') || c.includes('teal')) return '#1E3A5F';
-  if (c.includes('purple') || c.includes('plum') || c.includes('violet') || c.includes('mauve')) return '#5C2D50';
-  if (c.includes('pink') || c.includes('rose') || c.includes('blush') || c.includes('peach')) return '#D98282';
-  if (c.includes('yellow') || c.includes('mustard') || c.includes('haldi')) return '#D4A017';
-  if (c.includes('gold') || c.includes('zari') || c.includes('champagne')) return '#C5A059';
-  if (c.includes('white') || c.includes('ivory') || c.includes('cream')) return '#F4F0EA';
-  if (c.includes('black') || c.includes('noir') || c.includes('charcoal')) return '#1A1A1A';
-  return '#B8977E';
-}
-
 export function ProductCard({
   id,
   image,
@@ -332,16 +317,6 @@ export function ProductCard({
         ? `${effectiveDiscount}% OFF`
         : 'New';
 
-  // Derive 3 circular swatches matching the exact inspect-element specs
-  const rawColors = Array.isArray(colors) && colors.length > 0 ? colors : (rest['color'] ? [rest['color']] : []);
-  const baseColorHex = getColorHex(rawColors[0] || rest['color'] || name);
-  const displaySwatches = [
-    baseColorHex,
-    baseColorHex === '#F4F0EA' ? '#2E4A3E' : '#F4F0EA',
-    baseColorHex === '#1A1A1A' ? '#C5A059' : '#1A1A1A',
-  ];
-  const extraColorsCount = 2;
-
   const cardContent = (
     <div
       className={cn(
@@ -488,23 +463,6 @@ export function ProductCard({
               </span>
             )}
           </div>
-        </div>
-
-        {/* ── 3. Color Swatch List (div.ProductItem__ColorSwatchList: 368.95 x 19.8, margin: 5px 0px 0px) ── */}
-        <div className="ProductItem__ColorSwatchList mt-[5px] flex items-center gap-[6px]">
-          {displaySwatches.map((colorVal, idx) => (
-            <span
-              key={idx}
-              className="ColorSwatch ColorSwatch--small w-[14px] h-[14px] rounded-full border border-black/15 shadow-2xs inline-block transition-transform hover:scale-110 cursor-pointer"
-              style={{ backgroundColor: colorVal }}
-              title={`Color tone ${idx + 1}`}
-            />
-          ))}
-          {extraColorsCount > 0 && (
-            <span className="text-[11px] text-[#666] leading-none ml-0.5">
-              +{extraColorsCount} more
-            </span>
-          )}
         </div>
       </div>
     </div>
