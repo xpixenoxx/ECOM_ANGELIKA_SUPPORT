@@ -251,8 +251,12 @@ export async function POST(request: NextRequest) {
         }
       } else {
         if (courierName) orderUpdates['courier_partner'] = courierName;
-        if (awb && !orderRow.tracking_number) orderUpdates['tracking_number'] = awb;
-        if (trackingUrl && !orderRow.tracking_url) orderUpdates['tracking_url'] = trackingUrl;
+        if (awb && (!orderRow.tracking_number || (shipmentRow && awb !== orderRow.tracking_number))) {
+          orderUpdates['tracking_number'] = awb;
+        }
+        if (trackingUrl && (!orderRow.tracking_url || (shipmentRow && awb !== orderRow.tracking_number))) {
+          orderUpdates['tracking_url'] = trackingUrl;
+        }
       }
 
       let statusAdvancedTo: string | null = null;

@@ -7,8 +7,6 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { getOrderById, convertGuestToAccount } from '@/lib/actions/checkout';
-import { reconcileCustomerOrderPayment } from '@/lib/actions/payments';
 import { formatINR } from '@/lib/utils/currency';
 
 function formatPaymentMethodLabel(method?: string | null): string {
@@ -54,6 +52,15 @@ function OrderSuccessContent() {
   const [accountSubmitting, setAccountSubmitting] = useState(false);
   const [accountStatus, setAccountStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  // Post-payment item review state
+  const [reviewItem, setReviewItem] = useState<any | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewBody, setReviewBody] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewedItems, setReviewedItems] = useState<Record<string, { rating: number; title?: string | null }>>({});
+  const [reviewFeedback, setReviewFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
   const clearGuestCart = useCallback(() => {
     try {
       localStorage.removeItem('guest_cart');
@@ -72,8 +79,15 @@ function OrderSuccessContent() {
       return null;
     }
     try {
-      const data = await getOrderById(orderId, receiptToken);
-      setOrder(data || null);
+      const params = new URLSearchParams({ orderId });
+      if (receiptToken) params.set('receiptToken', receiptToken);
+      const resp = await fetch(`/api/orders?${params.toString()}`, {
+        method: 'GET',
+        headers: { 'Cache-Control': 'no-store' },
+      });
+      const json = await resp.json().catch(() => ({}));
+      const data = resp.ok && json?.success ? json.order : null;
+      setOrder(data);
       if (data) {
         const isConfirmed =
           data.payment_method === 'cod'
@@ -97,7 +111,16 @@ function OrderSuccessContent() {
     setReconciling(true);
     setReconcileNotice(null);
     try {
-      const res = await reconcileCustomerOrderPayment(orderId, receiptToken);
+      const resp = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reconcile_payment',
+          orderId,
+          receiptToken,
+        }),
+      });
+      const res = await resp.json().catch(() => ({}));
       if (res.message) {
         setReconcileNotice(res.message);
       } else if (res.error) {
@@ -129,7 +152,16 @@ function OrderSuccessContent() {
           attempts += 1;
           setReconciling(true);
           try {
-            const res = await reconcileCustomerOrderPayment(orderId, receiptToken);
+            const resp = await fetch('/api/orders', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'reconcile_payment',
+                orderId,
+                receiptToken,
+              }),
+            });
+            const res = await resp.json().catch(() => ({}));
             const refreshed = await loadOrder();
             if (!active) return;
             if (
@@ -184,14 +216,20 @@ function OrderSuccessContent() {
     setAccountSubmitting(true);
     setAccountStatus(null);
     try {
-      const res = await convertGuestToAccount({
-        orderId,
-        email: emailToUse,
-        password: accountPassword,
-        receiptToken,
+      const resp = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'convert_guest',
+          orderId,
+          email: emailToUse,
+          password: accountPassword,
+          receiptToken,
+        }),
       });
+      const res = await resp.json().catch(() => ({}));
 
-      if (res.success) {
+      if (resp.ok && res.success) {
         setAccountStatus({
           type: 'success',
           message: 'Your Angelika Fashions account is active and linked to this order. You can sign in anytime to track orders.',
@@ -203,6 +241,56 @@ function OrderSuccessContent() {
       setAccountStatus({ type: 'error', message: 'An unexpected error occurred.' });
     } finally {
       setAccountSubmitting(false);
+    }
+  };
+
+  const handleSubmitOrderReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewItem || !order) return;
+    if (!reviewBody.trim()) {
+      setReviewFeedback({ type: 'error', message: 'Please write a short note about your experience.' });
+      return;
+    }
+    setReviewSubmitting(true);
+    setReviewFeedback(null);
+    try {
+      const addrName = order.shipping_address?.firstName
+        ? `${order.shipping_address.firstName} ${order.shipping_address.lastName || ''}`.trim()
+        : 'Verified Patron';
+      const resp = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submit_review',
+          orderId: order.id,
+          orderItemId: reviewItem.id,
+          productId: reviewItem.product_id || reviewItem.product_name,
+          productName: reviewItem.product_name,
+          rating: reviewRating,
+          title: reviewTitle.trim(),
+          body: reviewBody.trim(),
+          reviewerName: addrName,
+          receiptToken,
+        }),
+      });
+      const res = await resp.json().catch(() => ({}));
+      if (resp.ok && res.success && res.review) {
+        setReviewedItems((prev) => ({
+          ...prev,
+          [reviewItem.id]: { rating: res.review.rating, title: res.review.title },
+        }));
+        setReviewFeedback({ type: 'success', message: 'Thank you! Your verified review has been saved.' });
+        setReviewItem(null);
+        setReviewTitle('');
+        setReviewBody('');
+        setReviewRating(5);
+      } else {
+        setReviewFeedback({ type: 'error', message: res.error || 'Could not save review right now.' });
+      }
+    } catch {
+      setReviewFeedback({ type: 'error', message: 'Unable to submit review right now.' });
+    } finally {
+      setReviewSubmitting(false);
     }
   };
 
@@ -656,8 +744,11 @@ function OrderSuccessContent() {
                       const size = item.variant_details?.size || item.size;
                       const color = item.variant_details?.color || item.color;
                       const price = item.total_price || item.unit_price * item.quantity;
+                      const productSlug = Array.isArray(item.product) ? item.product[0]?.slug : item.product?.slug;
+                      const canReviewNow = !isCod && order.payment_status === 'paid' && order.status !== 'cancelled';
+                      const submittedReview = reviewedItems[item.id];
                       return (
-                        <div key={item.id} className="py-3 flex items-center justify-between text-sm gap-4">
+                        <div key={item.id} className="py-3 flex flex-wrap items-center justify-between text-sm gap-4">
                           <div className="flex items-center gap-3">
                             {image && (
                               <img
@@ -667,7 +758,16 @@ function OrderSuccessContent() {
                               />
                             )}
                             <div>
-                              <p className="font-semibold text-[var(--color-ink)]">{item.product_name}</p>
+                              {productSlug ? (
+                                <Link
+                                  href={`/product/${productSlug}`}
+                                  className="font-semibold text-[var(--color-ink)] hover:text-[var(--color-gold-hover)] hover:underline"
+                                >
+                                  {item.product_name}
+                                </Link>
+                              ) : (
+                                <p className="font-semibold text-[var(--color-ink)]">{item.product_name}</p>
+                              )}
                               <div className="flex items-center gap-2 text-xs text-[var(--color-slate)] mt-0.5">
                                 <span>Qty: {item.quantity}</span>
                                 {size && <span>• Size: {size}</span>}
@@ -675,14 +775,117 @@ function OrderSuccessContent() {
                               </div>
                             </div>
                           </div>
-                          <span className="font-bold text-[var(--color-ink)]">
-                            {formatINR(price)}
-                          </span>
+                          <div className="flex items-center gap-3 ml-auto">
+                            {canReviewNow && (
+                              submittedReview ? (
+                                <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  ★ {submittedReview.rating}/5 Reviewed
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReviewItem(item);
+                                    setReviewFeedback(null);
+                                  }}
+                                  className="print:hidden text-[11px] font-semibold uppercase tracking-wider px-3 py-1.5 rounded-full border border-[var(--color-gold)] text-[var(--color-ink)] bg-[var(--color-gold-light)]/40 hover:bg-[var(--color-gold)] transition-colors cursor-pointer"
+                                >
+                                  Rate &amp; Review
+                                </button>
+                              )
+                            )}
+                            <span className="font-bold text-[var(--color-ink)]">
+                              {formatINR(price)}
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
                   </div>
                 </div>
+              )}
+
+              {reviewFeedback && (
+                <div
+                  className={`p-3 rounded-[var(--radius-md)] text-xs font-medium border ${
+                    reviewFeedback.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-red-50 border-red-200 text-red-700'
+                  }`}
+                >
+                  {reviewFeedback.message}
+                </div>
+              )}
+
+              {reviewItem && (
+                <form
+                  onSubmit={handleSubmitOrderReview}
+                  className="print:hidden p-4 rounded-xl border border-[var(--color-gold)]/50 bg-[var(--color-snow)] space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
+                      Review: {reviewItem.product_name}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setReviewItem(null)}
+                      className="text-xs text-[var(--color-slate)] hover:text-[var(--color-ink)]"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        className={`text-lg leading-none cursor-pointer ${
+                          star <= reviewRating ? 'text-[var(--color-gold)]' : 'text-gray-300'
+                        }`}
+                        aria-label={`Rate ${star} stars`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                    <span className="text-xs text-[var(--color-slate)] ml-1">{reviewRating}/5</span>
+                  </div>
+                  <Input
+                    type="text"
+                    value={reviewTitle}
+                    onChange={(e) => setReviewTitle(e.target.value)}
+                    placeholder="Headline (e.g. Exquisite drape and finishing)"
+                    maxLength={120}
+                  />
+                  <textarea
+                    rows={3}
+                    value={reviewBody}
+                    onChange={(e) => setReviewBody(e.target.value)}
+                    placeholder="Share your thoughts on this purchase..."
+                    required
+                    maxLength={2000}
+                    className="w-full px-3 py-2 rounded-[var(--radius-md)] border border-[var(--color-whisper)] bg-white text-xs text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setReviewItem(null)}
+                      disabled={reviewSubmitting}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={reviewSubmitting}
+                    >
+                      {reviewSubmitting ? 'Saving...' : 'Submit Review'}
+                    </Button>
+                  </div>
+                </form>
               )}
 
               {/* Summary line (accurate verified statuses only) */}
@@ -704,10 +907,15 @@ function OrderSuccessContent() {
           </Card>
 
           {/* CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 print:hidden">
+          <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 print:hidden">
             <Button variant="primary" asChild className="w-full sm:w-auto px-8 shadow-md">
               <Link href={directTrackPath}>Track Order Live</Link>
             </Button>
+            {(order.user_id || accountStatus?.type === 'success') && (
+              <Button variant="outline" asChild className="w-full sm:w-auto px-6 text-xs border-[var(--color-gold)] text-[var(--color-ink)]">
+                <Link href={`/account/orders/${order.id}`}>View Order &amp; Reviews</Link>
+              </Button>
+            )}
             <Button variant="outline" asChild className="w-full sm:w-auto px-6 text-xs">
               <Link href="/shop">Continue Shopping</Link>
             </Button>

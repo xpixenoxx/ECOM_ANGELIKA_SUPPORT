@@ -524,17 +524,87 @@ export async function checkShiprocketServiceability(params: {
   };
 }
 
+export async function getShiprocketPickupLocations(): Promise<{
+  success: boolean;
+  locations: Array<{
+    pickupLocation: string;
+    pincode: string;
+    city: string;
+    isPrimary: boolean;
+  }>;
+  error?: string;
+}> {
+  const res = await shiprocketRequest<any>('/settings/company/pickup', {
+    method: 'GET',
+  });
+  if (!res.success || !res.data) {
+    return { success: false, locations: [], error: res.error };
+  }
+
+  const rawList = Array.isArray(res.data?.data?.shipping_address)
+    ? res.data.data.shipping_address
+    : [];
+
+  const locations = rawList
+    .filter((loc: any) => loc?.pickup_location && Number(loc?.status ?? 1) !== 0)
+    .map((loc: any) => ({
+      pickupLocation: String(loc.pickup_location).trim(),
+      pincode: String(loc.pin_code || '').trim(),
+      city: String(loc.city || '').trim(),
+      isPrimary: Boolean(loc.is_primary_location),
+    }));
+
+  return { success: true, locations };
+}
+
 export async function createShiprocketOrder(payload: Record<string, unknown>): Promise<{
   success: boolean;
   shiprocketOrderId?: string;
   shiprocketShipmentId?: string;
   status?: string;
+  resolvedPickupLocation?: string;
   error?: string;
 }> {
-  const res = await shiprocketRequest<any>('/orders/create/adhoc', {
+  let res = await shiprocketRequest<any>('/orders/create/adhoc', {
     method: 'POST',
     body: payload,
   });
+
+  // Self-heal if configured pickup_location nickname differs from Shiprocket dashboard pickup location
+  if (
+    (!res.success || !res.data) &&
+    typeof res.error === 'string' &&
+    res.error.toLowerCase().includes('pickup')
+  ) {
+    const pickupList = await getShiprocketPickupLocations();
+    if (pickupList.success && pickupList.locations.length > 0) {
+      const configuredName = String(payload['pickup_location'] || '').toLowerCase();
+      const matched =
+        pickupList.locations.find((l) => l.pickupLocation.toLowerCase() === configuredName) ||
+        pickupList.locations.find((l) => l.isPrimary) ||
+        pickupList.locations[0];
+
+      if (matched && matched.pickupLocation !== payload['pickup_location']) {
+        const retryPayload = {
+          ...payload,
+          pickup_location: matched.pickupLocation,
+        };
+        res = await shiprocketRequest<any>('/orders/create/adhoc', {
+          method: 'POST',
+          body: retryPayload,
+        });
+        if (res.success && res.data?.order_id && res.data?.shipment_id) {
+          return {
+            success: true,
+            shiprocketOrderId: String(res.data.order_id),
+            shiprocketShipmentId: String(res.data.shipment_id),
+            status: String(res.data?.status || 'NEW'),
+            resolvedPickupLocation: matched.pickupLocation,
+          };
+        }
+      }
+    }
+  }
 
   if (!res.success || !res.data) {
     return { success: false, error: res.error || 'Shiprocket order creation failed' };

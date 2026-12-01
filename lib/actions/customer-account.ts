@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { normalizeAddress } from '@/lib/utils/address';
@@ -323,7 +323,7 @@ export async function updateCustomerProfileAction(input: {
       // Non-blocking
     }
 
-    revalidatePath('/account');
+    safeRevalidatePath('/account');
     return { success: true, full_name: cleanName, phone: cleanPhone };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Unexpected error saving profile.' };
@@ -414,9 +414,9 @@ export async function saveCustomerAddressesAction(
       return { success: false, error: error.message || 'Could not save addresses.' };
     }
 
-    revalidatePath('/account');
-    revalidatePath('/account/addresses');
-    revalidatePath('/checkout');
+    safeRevalidatePath('/account');
+    safeRevalidatePath('/account/addresses');
+    safeRevalidatePath('/checkout');
 
     return { success: true, addresses: sanitized };
   } catch (err: any) {
@@ -557,8 +557,8 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
       .select('*')
       .single();
 
-    revalidatePath('/account');
-    revalidatePath('/account/loyalty');
+    safeRevalidatePath('/account');
+    safeRevalidatePath('/account/loyalty');
 
     const discountLabel =
       couponType === 'free_shipping'

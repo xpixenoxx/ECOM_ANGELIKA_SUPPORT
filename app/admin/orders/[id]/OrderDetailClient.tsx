@@ -3,23 +3,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import {
-  autoDispatchShipmentAwb,
-  cancelOrderShipment,
-  generateOrderManifest,
-  generateOrderShippingLabel,
-  getOrderById,
-  scheduleOrderPickup,
-  syncOrderShipmentTracking,
-  updateOrderStatus,
-  updatePaymentStatus,
-  updateVidyasNote,
-  type AdminOrder,
-  type OrderItem,
-  type OrderRefundRow,
-  type OrderShipmentRow,
+import type {
+  AdminOrder,
+  OrderItem,
+  OrderRefundRow,
+  OrderShipmentRow,
 } from '@/lib/actions/admin-orders';
-import { processRefund, reconcileRazorpayOrder } from '@/lib/actions/payments';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import { evaluateShipmentEligibility } from '@/lib/orders/state-machine';
 import {
   ArrowLeft,
@@ -123,12 +113,23 @@ export default function OrderDetailClient({
   const [restoreInventoryOnRefund, setRestoreInventoryOnRefund] = useState(false);
   const [refunding, setRefunding] = useState(false);
 
-  // Shiprocket action loading states
+  // Shiprocket action loading & serviceability states
   const [srBusy, setSrBusy] = useState<string | null>(null);
+  const [checkingRates, setCheckingRates] = useState(false);
+  const [serviceableCouriers, setServiceableCouriers] = useState<
+    Array<{ courierCompanyId: number; courierName: string; rate: number; etd: string }>
+  >([]);
+  const [selectedCourierId, setSelectedCourierId] = useState<string>('');
 
   async function refreshOrderState() {
-    const fresh = await getOrderById(order.id);
-    if (fresh.order) {
+    const res = await adminApiFetch<{
+      order: AdminOrder | null;
+      items: OrderItem[];
+      shipments: OrderShipmentRow[];
+      refunds: OrderRefundRow[];
+    }>(`/api/admin/orders?orderId=${encodeURIComponent(order.id)}`, { method: 'GET' });
+    const fresh = res.data;
+    if (res.success && fresh?.order) {
       setOrder(fresh.order);
       setStatus(fresh.order.status);
       setPaymentStatus(fresh.order.payment_status);
@@ -180,7 +181,16 @@ export default function OrderDetailClient({
   async function handleSaveStatus() {
     setStatusSave('saving');
     try {
-      const res = await updateOrderStatus(order.id, status, tracking, courier);
+      const res = await adminApiFetch('/api/admin/orders', {
+        method: 'PATCH',
+        body: {
+          action: 'update_status',
+          orderId: order.id,
+          status,
+          trackingNumber: tracking,
+          courierPartner: courier,
+        },
+      });
       if (res.success) {
         setStatusSave('saved');
         toast.success(`Fulfillment updated to ${status}`);
@@ -200,7 +210,14 @@ export default function OrderDetailClient({
   async function handleSavePayment() {
     setPaymentSave('saving');
     try {
-      const res = await updatePaymentStatus(order.id, paymentStatus);
+      const res = await adminApiFetch('/api/admin/orders', {
+        method: 'PATCH',
+        body: {
+          action: 'update_payment',
+          orderId: order.id,
+          paymentStatus,
+        },
+      });
       if (res.success) {
         setPaymentSave('saved');
         toast.success(`Payment status marked as ${paymentStatus}`);
@@ -220,12 +237,15 @@ export default function OrderDetailClient({
   async function handleReconcileRazorpay() {
     setReconcilingPay(true);
     try {
-      const res = await reconcileRazorpayOrder(order.id);
-      if (res.success) {
-        toast.success(res.message || 'Razorpay status synced.');
+      const apiRes = await adminApiFetch<any>('/api/admin/orders', {
+        method: 'PATCH',
+        body: { action: 'reconcile_razorpay', orderId: order.id },
+      });
+      if (apiRes.success) {
+        toast.success(apiRes.data?.message || 'Razorpay status synced.');
         await refreshOrderState();
       } else {
-        toast.error(res.error || 'Could not reconcile with Razorpay.');
+        toast.error(apiRes.error || 'Could not reconcile with Razorpay.');
       }
     } finally {
       setReconcilingPay(false);
@@ -241,32 +261,46 @@ export default function OrderDetailClient({
     }
     setRefunding(true);
     try {
-      const res = await processRefund(order.id, parsedAmt, refundReason.trim() || 'Admin initiated refund', {
-        restoreInventory: restoreInventoryOnRefund,
+      const apiRes = await adminApiFetch<any>('/api/admin/orders', {
+        method: 'PATCH',
+        body: {
+          action: 'process_refund',
+          orderId: order.id,
+          amount: parsedAmt,
+          reason: refundReason.trim() || 'Admin initiated refund',
+          restoreInventory: restoreInventoryOnRefund,
+        },
       });
-      if (res.success) {
-        toast.success(`Razorpay refund initiated (Ref: ${res.refundId || 'pending'})`);
+      if (apiRes.success) {
+        toast.success(`Razorpay refund initiated (Ref: ${apiRes.data?.refundId || 'pending'})`);
         setRefundAmount('');
         setRefundReason('');
         setRestoreInventoryOnRefund(false);
         await refreshOrderState();
       } else {
-        toast.error(res.error || 'Refund initiation failed.');
+        toast.error(apiRes.error || 'Refund initiation failed.');
       }
     } finally {
       setRefunding(false);
     }
   }
 
-  async function runShiprocketAction(actionKey: string, fn: () => Promise<{ success: boolean; error?: string; [k: string]: any }>, successMsg: (r: any) => string) {
+  async function runShiprocketAction(
+    actionKey: string,
+    payload: Record<string, any>,
+    successMsg: (r: any) => string
+  ) {
     setSrBusy(actionKey);
     try {
-      const res = await fn();
-      if (res.success) {
-        toast.success(successMsg(res));
+      const apiRes = await adminApiFetch<any>('/api/admin/orders', {
+        method: 'PATCH',
+        body: { orderId: order.id, ...payload },
+      });
+      if (apiRes.success) {
+        toast.success(successMsg(apiRes.data || {}));
         await refreshOrderState();
       } else {
-        toast.error(res.error || 'Shiprocket operation failed.');
+        toast.error(apiRes.error || 'Shiprocket operation failed.');
         await refreshOrderState();
       }
     } finally {
@@ -274,10 +308,36 @@ export default function OrderDetailClient({
     }
   }
 
+  async function handleCheckCourierServiceability() {
+    setCheckingRates(true);
+    try {
+      const apiRes = await adminApiFetch<any>('/api/admin/orders', {
+        method: 'PATCH',
+        body: { action: 'check_serviceability', orderId: order.id },
+      });
+      const data = apiRes.data;
+      if (apiRes.success && Array.isArray(data?.couriers) && data.couriers.length > 0) {
+        setServiceableCouriers(data.couriers);
+        if (data.recommendedCourierId) {
+          setSelectedCourierId(String(data.recommendedCourierId));
+        }
+        toast.success(`Found ${data.couriers.length} serviceable courier(s)`);
+      } else {
+        setServiceableCouriers([]);
+        toast.error(apiRes.error || data?.error || 'No serviceable couriers found for this pincode.');
+      }
+    } finally {
+      setCheckingRates(false);
+    }
+  }
+
   async function handleSaveNote() {
     setNoteSave('saving');
     try {
-      const res = await updateVidyasNote(order.id, note);
+      const res = await adminApiFetch('/api/admin/orders', {
+        method: 'PATCH',
+        body: { action: 'update_note', orderId: order.id, note },
+      });
       if (res.success) {
         setNoteSave('saved');
         toast.success('Internal note saved successfully');
@@ -544,7 +604,10 @@ export default function OrderDetailClient({
                       onClick={() =>
                         runShiprocketAction(
                           'retry_awb',
-                          () => autoDispatchShipmentAwb(order.id),
+                          {
+                            action: 'auto_dispatch',
+                            ...(selectedCourierId ? { courierCompanyId: Number(selectedCourierId) } : {}),
+                          },
                           (r) => `AWB assigned · ${r.awbNumber} (${r.courierPartner})`
                         )
                       }
@@ -562,7 +625,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         runShiprocketAction(
                           'pickup',
-                          () => scheduleOrderPickup(order.id),
+                          { action: 'schedule_pickup' },
                           (r) =>
                             `Pickup scheduled${r.pickupScheduledDate ? ` for ${r.pickupScheduledDate}` : ''}`
                         )
@@ -581,7 +644,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         runShiprocketAction(
                           'label',
-                          () => generateOrderShippingLabel(order.id),
+                          { action: 'generate_label' },
                           () => 'Shipping label generated'
                         )
                       }
@@ -599,7 +662,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         runShiprocketAction(
                           'manifest',
-                          () => generateOrderManifest(order.id),
+                          { action: 'generate_manifest' },
                           () => 'Manifest generated'
                         )
                       }
@@ -617,7 +680,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         runShiprocketAction(
                           'track',
-                          () => syncOrderShipmentTracking(order.id),
+                          { action: 'sync_tracking' },
                           (r) => `Tracking synced (${r.shipmentStatus || 'updated'})`
                         )
                       }
@@ -635,7 +698,7 @@ export default function OrderDetailClient({
                       onClick={() =>
                         runShiprocketAction(
                           'cancel',
-                          () => cancelOrderShipment(order.id),
+                          { action: 'cancel_shipment' },
                           () => 'Shiprocket shipment cancelled'
                         )
                       }
@@ -682,24 +745,61 @@ export default function OrderDetailClient({
                 </div>
               </div>
             ) : (
-              <div>
-                <button
-                  type="button"
-                  disabled={!shipmentEligibility.eligible || srBusy !== null}
-                  onClick={() =>
-                    runShiprocketAction(
-                      'create',
-                      () => autoDispatchShipmentAwb(order.id),
-                      (r) => `Shiprocket shipment created · AWB ${r.awbNumber} (${r.courierPartner})`
-                    )
-                  }
-                  className="inline-flex items-center gap-2 bg-[var(--color-ink)] text-white rounded-xl px-4 py-2.5 text-xs font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
-                >
-                  <Truck className="w-4 h-4 text-[var(--color-gold)]" />
-                  {srBusy === 'create'
-                    ? 'Creating Shiprocket Shipment & AWB...'
-                    : 'Create Shiprocket Shipment & Assign AWB'}
-                </button>
+              <div className="space-y-3">
+                {serviceableCouriers.length > 0 && (
+                  <div className="p-3 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-slate)]">
+                      Select Courier Partner (Optional)
+                    </label>
+                    <select
+                      value={selectedCourierId}
+                      onChange={(e) => setSelectedCourierId(e.target.value)}
+                      className="w-full border border-[var(--color-whisper)] rounded-lg px-3 py-2 text-xs bg-white"
+                    >
+                      <option value="">Auto-assign best courier (Shiprocket default)</option>
+                      {serviceableCouriers.map((c) => (
+                        <option key={c.courierCompanyId} value={String(c.courierCompanyId)}>
+                          {c.courierName} — ₹{c.rate.toFixed(0)} {c.etd ? `(ETD: ${c.etd})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!shipmentEligibility.eligible || srBusy !== null}
+                    onClick={() =>
+                      runShiprocketAction(
+                        'create',
+                        {
+                          action: 'auto_dispatch',
+                          ...(selectedCourierId ? { courierCompanyId: Number(selectedCourierId) } : {}),
+                        },
+                        (r) => `Shiprocket shipment created · AWB ${r.awbNumber} (${r.courierPartner})`
+                      )
+                    }
+                    className="inline-flex items-center gap-2 bg-[var(--color-ink)] text-white rounded-xl px-4 py-2.5 text-xs font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                  >
+                    <Truck className="w-4 h-4 text-[var(--color-gold)]" />
+                    {srBusy === 'create'
+                      ? 'Creating Shiprocket Shipment & AWB...'
+                      : 'Create Shiprocket Shipment & Assign AWB'}
+                  </button>
+
+                  {shipmentEligibility.eligible && (
+                    <button
+                      type="button"
+                      disabled={checkingRates || srBusy !== null}
+                      onClick={handleCheckCourierServiceability}
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-[var(--color-whisper)] bg-white text-xs font-medium text-[var(--color-ink)] hover:border-[var(--color-gold)] disabled:opacity-40"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${checkingRates ? 'animate-spin' : ''}`} />
+                      {checkingRates ? 'Checking Rates...' : 'Check Courier Rates'}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 

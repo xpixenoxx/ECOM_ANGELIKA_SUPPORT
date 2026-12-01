@@ -27,12 +27,8 @@ import {
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { downloadCsv } from '@/lib/utils/csv-export';
-import {
-  getOrders,
-  updateShipmentFulfillment,
-  autoDispatchShipmentAwb,
-  AdminOrder,
-} from '@/lib/actions/admin-orders';
+import type { AdminOrder } from '@/lib/actions/admin-orders';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import { evaluateShipmentEligibility } from '@/lib/orders/state-machine';
 
 const COURIER_OPTIONS = [
@@ -120,11 +116,13 @@ export default function ShipmentsClient({ initialOrders }: Props) {
   const handleManualRefresh = useCallback(async (showNotice = true) => {
     setIsRefreshing(true);
     try {
-      const fresh = await getOrders();
-      if (fresh) {
-        setOrders(fresh);
+      const res = await adminApiFetch<AdminOrder[]>('/api/admin/orders', { method: 'GET' });
+      if (res.success && Array.isArray(res.data)) {
+        setOrders(res.data);
         setLastSyncedAt(new Date());
         if (showNotice) showToast('Shipments synced with Supabase', 'success');
+      } else if (showNotice) {
+        showToast(res.error || 'Failed to sync shipments', 'error');
       }
     } catch {
       if (showNotice) showToast('Failed to sync shipments', 'error');
@@ -236,10 +234,15 @@ export default function ShipmentsClient({ initialOrders }: Props) {
       )
     );
 
-    const res = await updateShipmentFulfillment(orderId, {
-      courierPartner: courier,
-      trackingNumber: awb,
-      status: targetStatus,
+    const res = await adminApiFetch('/api/admin/orders', {
+      method: 'PATCH',
+      body: {
+        action: 'update_fulfillment',
+        orderId,
+        courierPartner: courier,
+        trackingNumber: awb,
+        status: targetStatus,
+      },
     });
 
     setIsSaving(false);
@@ -275,10 +278,15 @@ export default function ShipmentsClient({ initialOrders }: Props) {
       )
     );
 
-    const res = await updateShipmentFulfillment(order.id, {
-      courierPartner: courier,
-      trackingNumber: awb,
-      status: 'delivered',
+    const res = await adminApiFetch('/api/admin/orders', {
+      method: 'PATCH',
+      body: {
+        action: 'update_fulfillment',
+        orderId: order.id,
+        courierPartner: courier,
+        trackingNumber: awb,
+        status: 'delivered',
+      },
     });
 
     if (res.error) {
@@ -1125,10 +1133,14 @@ export default function ShipmentsClient({ initialOrders }: Props) {
                         if (!activeModalOrder) return;
                         setIsGeneratingAwb(true);
                         try {
-                          const res = await autoDispatchShipmentAwb(activeModalOrder.id);
-                          if (!res.success || !res.awbNumber) {
+                          const apiRes = await adminApiFetch<any>('/api/admin/orders', {
+                            method: 'PATCH',
+                            body: { action: 'auto_dispatch', orderId: activeModalOrder.id },
+                          });
+                          const res = apiRes.data || {};
+                          if (!apiRes.success || !res.awbNumber) {
                             showToast(
-                              res.error || 'Carrier API is not configured. Enter AWB manually.',
+                              apiRes.error || res.error || 'Carrier API is not configured. Enter AWB manually.',
                               'error'
                             );
                             return;

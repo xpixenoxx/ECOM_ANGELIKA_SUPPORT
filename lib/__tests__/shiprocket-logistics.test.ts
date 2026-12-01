@@ -649,4 +649,63 @@ describe('Shiprocket API v2 Logistics & /api/webhooks/logistics', () => {
     expect(emptyJsonPing.status).toBe(200);
     expect(await emptyJsonPing.json()).toEqual({ received: true, ping: true });
   });
+
+  it('auto-resolves Shiprocket pickup location via /settings/company/pickup when configured nickname fails', async () => {
+    let adhocCalls = 0;
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/auth/login')) {
+          return new Response(JSON.stringify({ token: 'jwt_pickup_test' }), { status: 200 });
+        }
+        if (url.endsWith('/orders/create/adhoc')) {
+          adhocCalls++;
+          const body = JSON.parse(String(init?.body || '{}'));
+          if (adhocCalls === 1) {
+            expect(body.pickup_location).toBe('Primary');
+            return new Response(
+              JSON.stringify({ message: 'Wrong pickup location added. Please verify pickup_location.' }),
+              { status: 422 }
+            );
+          }
+          expect(body.pickup_location).toBe('Hyderabad_Boutique');
+          return new Response(
+            JSON.stringify({ order_id: 91011, shipment_id: 82022, status: 'NEW' }),
+            { status: 200 }
+          );
+        }
+        if (url.endsWith('/settings/company/pickup')) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                shipping_address: [
+                  {
+                    pickup_location: 'Hyderabad_Boutique',
+                    pin_code: '500069',
+                    city: 'Hyderabad',
+                    is_primary_location: 1,
+                    status: 1,
+                  },
+                ],
+              },
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({}), { status: 404 });
+      })
+    );
+
+    const created = await createShiprocketOrder({
+      order_id: 'AF-PICKUP-1',
+      pickup_location: 'Primary',
+    });
+
+    expect(created.success).toBe(true);
+    expect(created.shiprocketOrderId).toBe('91011');
+    expect(created.shiprocketShipmentId).toBe('82022');
+    expect(created.resolvedPickupLocation).toBe('Hyderabad_Boutique');
+    expect(adhocCalls).toBe(2);
+  });
 });

@@ -4,14 +4,11 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import {
+import type {
   CustomerOrder,
   CustomerOrderItem,
   CustomerOrderItemReview,
   CustomerOrderItemReturn,
-  submitCustomerOrderReview,
-  submitCustomerReturnRequest,
-  cancelCustomerOrder,
 } from '@/lib/actions/customer-orders';
 import { canCustomerCancelOrder } from '@/lib/orders/state-machine';
 import { useCart } from '@/lib/hooks/useCart';
@@ -63,6 +60,12 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
   const [currentStatus, setCurrentStatus] = useState((order.status || 'confirmed').toLowerCase());
   const statusKey = currentStatus;
   const statusBadgeClass = statusStyles[statusKey] || 'bg-slate-100 text-slate-700';
+  const isPaidOrder = (order.payment_status || '').toLowerCase() === 'paid';
+  const canReturnItems = statusKey === 'delivered';
+  const canReviewItems =
+    statusKey !== 'cancelled' &&
+    statusKey !== 'returned' &&
+    (statusKey === 'delivered' || isPaidOrder);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const cancelDialogRef = useRef<HTMLDialogElement>(null);
   const cancelDialogPressedOutsideRef = useRef(false);
@@ -246,18 +249,24 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
 
     setIsSubmitting(true);
     try {
-      const res = await submitCustomerOrderReview({
-        orderId: order.id,
-        orderItemId: activeReviewItem.id,
-        productId: activeReviewItem.product_id || activeReviewItem.product_name,
-        productName: activeReviewItem.product_name,
-        rating,
-        title: title.trim(),
-        body: body.trim(),
-        reviewerName: reviewerName.trim() || order.customer_name || 'Verified Customer',
-        qualityRating,
-        fitRating,
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submit_review',
+          orderId: order.id,
+          orderItemId: activeReviewItem.id,
+          productId: activeReviewItem.product_id || activeReviewItem.product_name,
+          productName: activeReviewItem.product_name,
+          rating,
+          title: title.trim(),
+          body: body.trim(),
+          reviewerName: reviewerName.trim() || order.customer_name || 'Verified Customer',
+          qualityRating,
+          fitRating,
+        }),
       });
+      const res = await response.json();
 
       if (res.success && res.review) {
         toast.success('Thank you! Your verified review has been published.', { icon: '✨' });
@@ -309,23 +318,29 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
     setIsSubmittingReturn(true);
     try {
       const refundAmount = activeReturnItem.total_price || (activeReturnItem.unit_price * activeReturnItem.quantity);
-      const res = await submitCustomerReturnRequest({
-        orderId: order.id,
-        orderItemId: activeReturnItem.id,
-        type: returnType,
-        reason: returnReason,
-        reasonDetail: returnReasonDetail,
-        pickupAddress: {
-          name: pickupName.trim(),
-          phone: pickupPhone.trim(),
-          address: pickupAddress.trim(),
-          city: pickupCity.trim(),
-          state: pickupState.trim(),
-          pincode: pickupPincode.trim(),
-        },
-        exchangeSize: returnType === 'exchange' ? exchangeSize : undefined,
-        refundAmount,
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'submit_return',
+          orderId: order.id,
+          orderItemId: activeReturnItem.id,
+          type: returnType,
+          reason: returnReason,
+          reasonDetail: returnReasonDetail,
+          pickupAddress: {
+            name: pickupName.trim(),
+            phone: pickupPhone.trim(),
+            address: pickupAddress.trim(),
+            city: pickupCity.trim(),
+            state: pickupState.trim(),
+            pincode: pickupPincode.trim(),
+          },
+          exchangeSize: returnType === 'exchange' ? exchangeSize : undefined,
+          refundAmount,
+        }),
       });
+      const res = await response.json();
 
       if (res.success && res.returnRecord) {
         toast.success(
@@ -686,8 +701,8 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                             </div>
                           )}
 
-                          {/* Delivered: Actions Section */}
-                          {statusKey === 'delivered' && (
+                          {/* Review & Post-Delivery Actions Section */}
+                          {(canReviewItems || canReturnItems) && (
                             <div className="mt-4 pt-3 border-t border-[var(--color-whisper)] flex items-center justify-between flex-wrap gap-2">
                               {existingRev ? (
                                 <div className="flex items-center gap-2 flex-wrap">
@@ -720,7 +735,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                               )}
 
                               <div className="flex items-center gap-2">
-                                {!existingRet && (
+                                {canReturnItems && !existingRet && (
                                   (item.is_return_eligible ?? true) ? (
                                     <button
                                       type="button"
@@ -745,28 +760,30 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                                   )
                                 )}
 
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenReviewModal(item)}
-                                  className={cn(
-                                    "px-4 py-2 text-xs font-semibold rounded-full uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 shadow-xs",
-                                    existingRev
-                                      ? "bg-white hover:bg-[var(--color-gold-light)] text-[var(--color-ink)] hover:text-[var(--color-gold)] border border-[var(--color-whisper)]"
-                                      : "bg-[var(--color-gold)] hover:bg-[var(--color-gold-hover)] text-[var(--color-ink)]"
-                                  )}
-                                >
-                                  {existingRev ? (
-                                    <>
-                                      <Edit3 className="w-3.5 h-3.5" />
-                                      <span>Edit Review</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Star className="w-3.5 h-3.5 fill-current" />
-                                      <span>Rate &amp; Review</span>
-                                    </>
-                                  )}
-                                </button>
+                                {canReviewItems && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenReviewModal(item)}
+                                    className={cn(
+                                      "px-4 py-2 text-xs font-semibold rounded-full uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 shadow-xs",
+                                      existingRev
+                                        ? "bg-white hover:bg-[var(--color-gold-light)] text-[var(--color-ink)] hover:text-[var(--color-gold)] border border-[var(--color-whisper)]"
+                                        : "bg-[var(--color-gold)] hover:bg-[var(--color-gold-hover)] text-[var(--color-ink)]"
+                                    )}
+                                  >
+                                    {existingRev ? (
+                                      <>
+                                        <Edit3 className="w-3.5 h-3.5" />
+                                        <span>Edit Review</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Star className="w-3.5 h-3.5 fill-current" />
+                                        <span>Rate &amp; Review</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
                               </div>
                             </div>
                           )}
@@ -1625,7 +1642,16 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
               onClick={async () => {
                 setIsCancelling(true);
                 try {
-                  const res = await cancelCustomerOrder(order.id, cancelReason.trim() || undefined);
+                  const response = await fetch('/api/orders', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'cancel_order',
+                      orderId: order.id,
+                      reason: cancelReason.trim() || undefined,
+                    }),
+                  });
+                  const res = await response.json();
                   if (res.success) {
                     setCurrentStatus('cancelled');
                     setShowCancelModal(false);

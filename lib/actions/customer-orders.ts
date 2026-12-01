@@ -9,7 +9,7 @@ import { normalizeIndianPhone, sanitizePostgrestSearchTerm, stripHtmlTags } from
 import { checkRateLimitAsync } from '@/lib/utils/rate-limit';
 import { createOrderReceiptToken, verifyOrderReceiptToken } from '@/lib/utils/order-access-token';
 import { sendOrderCancelledNotification } from '@/lib/actions/notifications';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import type { Json } from '@/types/database';
 
 export interface CustomerOrderItemReview {
@@ -526,7 +526,8 @@ export async function getCustomerOrderById(
 }
 
 /**
- * Allows verified customer to submit or edit their review for a delivered ensemble product.
+ * Allows verified customer (signed-in owner OR valid signed receipt token) to submit
+ * or edit their review once payment is received or the order has been delivered.
  */
 export async function submitCustomerOrderReview(data: {
   orderId: string;
@@ -539,12 +540,15 @@ export async function submitCustomerOrderReview(data: {
   reviewerName?: string;
   qualityRating?: number;
   fitRating?: number;
+  receiptToken?: string | null;
 }): Promise<{ success: boolean; error?: string; review?: CustomerOrderItemReview }> {
   try {
     const serverSupabase = createServerClient();
     const { data: { user } } = await serverSupabase.auth.getUser();
-    if (!user) {
-      return { success: false, error: 'Please sign in to submit a verified review' };
+
+    const rl = await checkRateLimitAsync(`order_review:${data.orderId}`, 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return { success: false, error: 'Too many review submissions. Please wait a few minutes.' };
     }
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.orderId);
@@ -560,11 +564,22 @@ export async function submitCustomerOrderReview(data: {
       return { success: false, error: 'Order not found' };
     }
 
-    const isOwner =
-      (order.user_id && order.user_id === user.id) ||
-      (user.email && order.email.toLowerCase() === user.email.toLowerCase());
-    if (!isOwner) {
-      return { success: false, error: 'Unauthorized: you do not own this order' };
+    const isSignedInOwner = Boolean(
+      user &&
+        ((order.user_id && order.user_id === user.id) ||
+          (user.email && order.email.toLowerCase() === user.email.toLowerCase()))
+    );
+    const hasValidReceiptToken = Boolean(
+      data.receiptToken && verifyOrderReceiptToken(order.id, order.email, data.receiptToken)
+    );
+
+    if (!isSignedInOwner && !hasValidReceiptToken) {
+      return {
+        success: false,
+        error: user
+          ? 'Unauthorized: you do not own this order'
+          : 'Please sign in or use your verified order receipt link to submit a review',
+      };
     }
 
     const matchingItem = (order.order_items || []).find((i: any) => i.id === data.orderItemId);
@@ -573,8 +588,16 @@ export async function submitCustomerOrderReview(data: {
     }
 
     const orderStatus = (order.status || '').toLowerCase();
-    if (orderStatus !== 'delivered') {
-      return { success: false, error: 'Reviews can only be submitted after your order is delivered' };
+    const paymentStatus = (order.payment_status || '').toLowerCase();
+    const isReviewable =
+      orderStatus !== 'cancelled' &&
+      orderStatus !== 'returned' &&
+      (orderStatus === 'delivered' || paymentStatus === 'paid');
+    if (!isReviewable) {
+      return {
+        success: false,
+        error: 'Reviews can be submitted once payment is received or after delivery',
+      };
     }
 
     // Resolve true product id
@@ -681,13 +704,13 @@ export async function submitCustomerOrderReview(data: {
     }
 
     // Revalidate paths so storefront & admin immediately reflect new review
-    revalidatePath(`/account/orders/${order.id}`);
-    revalidatePath(`/account/orders/${order.order_number}`);
-    revalidatePath('/admin/products/reviews');
+    safeRevalidatePath(`/account/orders/${order.id}`);
+    safeRevalidatePath(`/account/orders/${order.order_number}`);
+    safeRevalidatePath('/admin/products/reviews');
     if (resolvedSlug) {
-      revalidatePath(`/product/${resolvedSlug}`);
+      safeRevalidatePath(`/product/${resolvedSlug}`);
     }
-    revalidatePath('/shop');
+    safeRevalidatePath('/shop');
 
     return {
       success: true,
@@ -860,9 +883,9 @@ export async function submitCustomerReturnRequest(data: {
       return { success: false, error: cErr.message || 'Failed to submit return request' };
     }
 
-    revalidatePath(`/account/orders/${order.id}`);
-    revalidatePath(`/account/orders/${order.order_number}`);
-    revalidatePath('/admin/orders/returns');
+    safeRevalidatePath(`/account/orders/${order.id}`);
+    safeRevalidatePath(`/account/orders/${order.order_number}`);
+    safeRevalidatePath('/admin/orders/returns');
 
     return {
       success: true,
@@ -1066,14 +1089,10 @@ export async function cancelCustomerOrder(
 
     await sendOrderCancelledNotification(order.id, cleanReason);
 
-    try {
-      revalidatePath('/account/orders');
-      revalidatePath(`/account/orders/${order.id}`);
-      revalidatePath(`/account/orders/${order.order_number}`);
-      revalidatePath('/admin/orders');
-    } catch {
-      // Non-blocking outside request context
-    }
+    safeRevalidatePath('/account/orders');
+    safeRevalidatePath(`/account/orders/${order.id}`);
+    safeRevalidatePath(`/account/orders/${order.order_number}`);
+    safeRevalidatePath('/admin/orders');
 
     return { success: true };
   } catch (err: any) {

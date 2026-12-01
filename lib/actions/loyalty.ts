@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import {
   LoyaltyTransaction,
   LoyaltyTier,
@@ -339,8 +339,8 @@ export async function addLoyaltyPoints(
       afterState: { points, type, description, newPoints },
     });
 
-    revalidatePath('/admin/customers/loyalty');
-    revalidatePath('/account/loyalty');
+    safeRevalidatePath('/admin/customers/loyalty');
+    safeRevalidatePath('/account/loyalty');
 
     return { success: true };
   } catch (error) {
@@ -619,8 +619,8 @@ export async function redeemLoyaltyPoints(
       return { success: false, error: txError.message };
     }
 
-    revalidatePath('/account/loyalty');
-    revalidatePath('/admin/customers/loyalty');
+    safeRevalidatePath('/account/loyalty');
+    safeRevalidatePath('/admin/customers/loyalty');
 
     return { success: true };
   } catch (error) {

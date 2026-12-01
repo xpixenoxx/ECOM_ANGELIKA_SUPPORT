@@ -4,7 +4,7 @@ import { randomInt } from '@/lib/utils/edge-crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { executeGatewayRefund } from '@/lib/actions/payments';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import {
   Return,
   ReturnWithDetails,
@@ -330,9 +330,9 @@ export async function updateReturnStatus(
       afterState: { status, adminNotes },
     });
 
-    revalidatePath('/admin/orders/returns');
-    revalidatePath(`/admin/orders/returns/${id}`);
-    revalidatePath('/account/orders');
+    safeRevalidatePath('/admin/orders/returns');
+    safeRevalidatePath(`/admin/orders/returns/${id}`);
+    safeRevalidatePath('/account/orders');
 
     return { success: true, return: updatedReturn as ReturnWithDetails };
   } catch (error) {
@@ -373,9 +373,9 @@ export async function inspectReturn(
       afterState: { passed, notes },
     });
 
-    revalidatePath('/admin/orders/returns');
-    revalidatePath('/admin/products/inventory');
-    revalidatePath('/account/orders');
+    safeRevalidatePath('/admin/orders/returns');
+    safeRevalidatePath('/admin/products/inventory');
+    safeRevalidatePath('/account/orders');
 
     const refreshed = await getReturn(returnId);
     return { success: true, return: refreshed.return };
@@ -437,10 +437,10 @@ export async function schedulePickup(input: SchedulePickupInput): Promise<Return
       afterState: { courierPartner: input.courierPartner, scheduledAt: input.scheduledAt },
     });
 
-    revalidatePath('/admin/orders/returns');
-    revalidatePath(`/admin/orders/returns/${input.returnId}`);
-    revalidatePath('/admin/products/inventory');
-    revalidatePath('/account/orders');
+    safeRevalidatePath('/admin/orders/returns');
+    safeRevalidatePath(`/admin/orders/returns/${input.returnId}`);
+    safeRevalidatePath('/admin/products/inventory');
+    safeRevalidatePath('/account/orders');
 
     return { success: true, return: updatedReturn as ReturnWithDetails };
   } catch (error) {
@@ -543,10 +543,10 @@ export async function processRefund(input: ProcessRefundInput): Promise<ReturnMu
       afterState: { refundAmount: boundedAmount, paymentMethod: input.paymentMethod, refundReference },
     });
 
-    revalidatePath('/admin/orders/returns');
-    revalidatePath(`/admin/orders/returns/${input.returnId}`);
-    revalidatePath('/admin/products/inventory');
-    revalidatePath('/account/orders');
+    safeRevalidatePath('/admin/orders/returns');
+    safeRevalidatePath(`/admin/orders/returns/${input.returnId}`);
+    safeRevalidatePath('/admin/products/inventory');
+    safeRevalidatePath('/account/orders');
 
     return { success: true, return: updatedReturn as ReturnWithDetails };
   } catch (error) {
@@ -648,10 +648,10 @@ export async function processExchange(input: ProcessExchangeInput): Promise<Retu
       afterState: { exchangeVariantId: input.exchangeVariantId, size: variant.size },
     });
 
-    revalidatePath('/admin/orders/returns');
-    revalidatePath(`/admin/orders/returns/${input.returnId}`);
-    revalidatePath('/admin/products/inventory');
-    revalidatePath('/account/orders');
+    safeRevalidatePath('/admin/orders/returns');
+    safeRevalidatePath(`/admin/orders/returns/${input.returnId}`);
+    safeRevalidatePath('/admin/products/inventory');
+    safeRevalidatePath('/account/orders');
 
     return { success: true, return: updatedReturn as ReturnWithDetails };
   } catch (error) {

@@ -13,6 +13,7 @@ import { sanitizePostgrestSearchTerm, stripHtmlTags } from '@/lib/validators/com
 import {
   assignShiprocketAwb,
   cancelShiprocketShipment,
+  checkShiprocketServiceability,
   createShipmentWithRealOrderData,
   generateShiprocketLabel,
   generateShiprocketManifest,
@@ -1265,4 +1266,63 @@ export async function updateVidyasNote(
     console.error('updateVidyasNote error:', err);
     return { success: false, error: err?.message || 'Failed to update note' };
   }
+}
+
+/**
+ * Inspect live Shiprocket courier serviceability & shipping rates for an order's destination pincode.
+ */
+export async function checkOrderCourierServiceability(orderId: string): Promise<{
+  success: boolean;
+  serviceable?: boolean;
+  recommendedCourierId?: number;
+  couriers?: Array<{ courierCompanyId: number; courierName: string; rate: number; etd: string }>;
+  error?: string;
+}> {
+  const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+  if (!auth.authorized) {
+    return { success: false, error: auth.error || 'Unauthorized' };
+  }
+
+  const { data: order } = await supabaseAdmin
+    .from('orders')
+    .select(`
+      id,
+      payment_method,
+      shipping_address,
+      order_items (
+        quantity,
+        variant_details,
+        variant:product_variants!order_items_variant_id_fkey (weight_grams)
+      )
+    `)
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (!order) {
+    return { success: false, error: 'Order not found' };
+  }
+
+  const shipAddr = normalizeAddress(order.shipping_address);
+  if (!shipAddr.postalCode) {
+    return { success: false, error: 'Order is missing a 6-digit delivery pincode.' };
+  }
+
+  let totalWeightGrams = 0;
+  const items: any[] = Array.isArray((order as any).order_items) ? (order as any).order_items : [];
+  for (const item of items) {
+    const variant = Array.isArray(item.variant) ? item.variant[0] : item.variant;
+    const vd =
+      item.variant_details && typeof item.variant_details === 'object'
+        ? (item.variant_details as Record<string, any>)
+        : {};
+    const grams = Number(variant?.weight_grams ?? vd['weight_grams'] ?? 500);
+    totalWeightGrams += Math.max(100, grams) * Number(item.quantity || 1);
+  }
+  const weightKg = Math.max(0.5, Number((totalWeightGrams / 1000).toFixed(3)));
+
+  return checkShiprocketServiceability({
+    deliveryPincode: shipAddr.postalCode,
+    weightKg,
+    isCod: (order.payment_method || '').toLowerCase() === 'cod',
+  });
 }

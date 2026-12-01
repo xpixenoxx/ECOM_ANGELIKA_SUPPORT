@@ -981,7 +981,10 @@ export async function getOrderById(orderId: string, receiptToken?: string | null
       .from('orders')
       .select(`
         *,
-        order_items (*)
+        order_items (
+          *,
+          product:products!order_items_product_id_fkey (slug)
+        )
       `)
       .eq('id', orderId)
       .maybeSingle();

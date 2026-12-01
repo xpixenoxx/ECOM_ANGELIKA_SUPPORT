@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
-import { revalidatePath } from 'next/cache';
+import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { sendEmailViaResend, isResendConfigured } from '@/lib/email/resend';
 import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
 import { SafeUrlOrPathSchema, stripHtmlTags } from '@/lib/validators/commerce';
@@ -248,8 +248,8 @@ export async function subscribeToAngelikaCircle(
         })
         .eq('id', existing.id);
 
-      revalidatePath('/admin/customers/circle');
-      revalidatePath('/');
+      safeRevalidatePath('/admin/customers/circle');
+      safeRevalidatePath('/');
 
       return {
         success: true,
@@ -288,8 +288,8 @@ export async function subscribeToAngelikaCircle(
       return { success: false, message: 'Unable to save subscription. Please try again.' };
     }
 
-    revalidatePath('/admin/customers/circle');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/customers/circle');
+    safeRevalidatePath('/');
 
     // Send Welcome Email via Resend if configured
     if (isResendConfigured()) {
@@ -631,8 +631,8 @@ export async function publishCircleUpdate(data: {
       }
     }
 
-    revalidatePath('/admin/customers/circle');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/customers/circle');
+    safeRevalidatePath('/');
 
     const newUpdate: CircleUpdate = {
       id: record?.id || key,
@@ -713,8 +713,8 @@ export async function resendCircleUpdate(
       })
       .eq('id', id);
 
-    revalidatePath('/admin/customers/circle');
-    revalidatePath('/');
+    safeRevalidatePath('/admin/customers/circle');
+    safeRevalidatePath('/');
 
     return {
       success: true,
@@ -810,7 +810,7 @@ export async function toggleSubscriberStatus(
       afterState: { status: newStatus },
     });
 
-    revalidatePath('/admin/customers/circle');
+    safeRevalidatePath('/admin/customers/circle');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update subscriber status' };
@@ -840,7 +840,7 @@ export async function deleteCircleUpdate(
       entityId: id,
     });
 
-    revalidatePath('/admin/customers/circle');
+    safeRevalidatePath('/admin/customers/circle');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to delete update' };

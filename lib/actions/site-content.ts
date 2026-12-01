@@ -1,6 +1,7 @@
 'use server';
 
-import { unstable_cache, revalidateTag } from 'next/cache';
+import { unstable_cache } from 'next/cache';
+import { safeRevalidatePath, safeRevalidateTag } from '@/lib/utils/revalidate';
 import { createPublicClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { hasValidSupabaseConfig, isCloudServerlessEnv } from '@/lib/env';
@@ -1315,40 +1316,39 @@ export async function updateSectionContent(
     }
 
     try {
-      const { revalidatePath } = await import('next/cache');
       await logAdminAction({
         actorId: auth.userId,
         action: 'update_site_content_section',
         entityType: 'content_block',
         entityId: sectionId,
       });
-      revalidateTag('site-content');
-      revalidatePath('/');
-      revalidatePath('/admin/content');
-      revalidatePath('/admin/products/collections');
-      revalidatePath('/admin/looks');
-      revalidatePath('/vidhyas-picks');
-      revalidatePath('/new-arrivals');
-      revalidatePath('/shop/kurtis');
-      revalidatePath('/shop/salwars');
-      revalidatePath('/shop/lehengas');
-      revalidatePath('/shop/sarees');
-      revalidatePath('/shop/dupattas');
-      revalidatePath('/sale');
-      revalidatePath('/privacy');
-      revalidatePath('/terms');
-      revalidatePath('/cookies');
-      revalidatePath('/accessibility');
-      revalidatePath('/shop');
-      revalidatePath('/about');
-      revalidatePath('/shipping');
-      revalidatePath('/returns');
-      revalidatePath('/size-finder');
-      revalidatePath('/size-guide');
-      revalidatePath('/faq');
-      revalidatePath('/contact');
-      revalidatePath('/wholesale');
-      revalidatePath('/about/vidhya');
+      safeRevalidateTag('site-content');
+      safeRevalidatePath('/');
+      safeRevalidatePath('/admin/content');
+      safeRevalidatePath('/admin/products/collections');
+      safeRevalidatePath('/admin/looks');
+      safeRevalidatePath('/vidhyas-picks');
+      safeRevalidatePath('/new-arrivals');
+      safeRevalidatePath('/shop/kurtis');
+      safeRevalidatePath('/shop/salwars');
+      safeRevalidatePath('/shop/lehengas');
+      safeRevalidatePath('/shop/sarees');
+      safeRevalidatePath('/shop/dupattas');
+      safeRevalidatePath('/sale');
+      safeRevalidatePath('/privacy');
+      safeRevalidatePath('/terms');
+      safeRevalidatePath('/cookies');
+      safeRevalidatePath('/accessibility');
+      safeRevalidatePath('/shop');
+      safeRevalidatePath('/about');
+      safeRevalidatePath('/shipping');
+      safeRevalidatePath('/returns');
+      safeRevalidatePath('/size-finder');
+      safeRevalidatePath('/size-guide');
+      safeRevalidatePath('/faq');
+      safeRevalidatePath('/contact');
+      safeRevalidatePath('/wholesale');
+      safeRevalidatePath('/about/vidhya');
     } catch (e) {
       // Non-blocking
     }
@@ -1443,7 +1443,7 @@ export async function saveAdminBlogPosts(
       metadata: { count: posts.length },
     });
 
-    revalidateTag('site-content');
+    safeRevalidateTag('site-content');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save blog posts' };

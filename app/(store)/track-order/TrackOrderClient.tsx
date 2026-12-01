@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { trackOrderPublic, type PublicTrackedOrder } from '@/lib/actions/customer-orders';
+import type { PublicTrackedOrder } from '@/lib/actions/customer-orders';
 
 interface TrackOrderClientProps {
   whatsappNumber?: string;
@@ -142,10 +142,16 @@ export function TrackOrderClient({
     let active = true;
     setLoading(true);
     setLookupError(null);
-    trackOrderPublic({
-      orderNumber: initialOrderNumber,
-      receiptToken: initialToken,
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'track_public',
+        orderNumber: initialOrderNumber,
+        receiptToken: initialToken,
+      }),
     })
+      .then((res) => res.json())
       .then((result) => {
         if (!active) return;
         if (result.success && result.order) {
@@ -190,10 +196,16 @@ export function TrackOrderClient({
     setTrackedOrder(null);
 
     try {
-      const result = await trackOrderPublic({
-        orderNumber: cleanOrder,
-        contact: cleanContact,
+      const resp = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'track_public',
+          orderNumber: cleanOrder,
+          contact: cleanContact,
+        }),
       });
+      const result = await resp.json();
 
       if (!result.success || !result.order) {
         setLookupError(

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Search, Eye, Copy, Check, Gift, RefreshCw, AlertCircle, Package } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import type { AdminOrder } from '@/lib/actions/admin-orders';
-import { updateOrderStatus, updatePaymentStatus, getOrders } from '@/lib/actions/admin-orders';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import toast from 'react-hot-toast';
 
 const STATUS_TABS = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
@@ -84,7 +84,10 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status: newStatus } : o));
 
     try {
-      const res = await updateOrderStatus(id, newStatus);
+      const res = await adminApiFetch('/api/admin/orders', {
+        method: 'PATCH',
+        body: { action: 'update_status', orderId: id, status: newStatus },
+      });
       if (!res.success) {
         // Revert
         setOrders(prev => prev.map(o => o.id === id ? { ...o, status: prevStatus } : o));
@@ -106,7 +109,10 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
     setOrders(prev => prev.map(o => o.id === id ? { ...o, payment_status: newPayStatus } : o));
 
     try {
-      const res = await updatePaymentStatus(id, newPayStatus);
+      const res = await adminApiFetch('/api/admin/orders', {
+        method: 'PATCH',
+        body: { action: 'update_payment', orderId: id, paymentStatus: newPayStatus },
+      });
       if (!res.success) {
         setOrders(prev => prev.map(o => o.id === id ? { ...o, payment_status: prevPay } : o));
         toast.error(res.error || 'Failed to update payment status');
@@ -133,9 +139,13 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
   const refreshOrdersList = async () => {
     setIsRefreshing(true);
     try {
-      const refreshed = await getOrders();
-      setOrders(refreshed);
-      toast.success('Orders list refreshed');
+      const res = await adminApiFetch<AdminOrder[]>('/api/admin/orders', { method: 'GET' });
+      if (res.success && Array.isArray(res.data)) {
+        setOrders(res.data);
+        toast.success('Orders list refreshed');
+      } else {
+        toast.error(res.error || 'Failed to refresh orders');
+      }
     } catch {
       toast.error('Failed to refresh orders');
     } finally {

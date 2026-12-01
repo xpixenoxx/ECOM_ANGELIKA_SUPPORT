@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -8,7 +9,6 @@ import { Textarea } from '@/components/ui/Textarea';
 import { Label } from '@/components/ui/Label';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { MagneticButton } from '@/components/animations/MagneticButton';
-import { createReview } from '@/lib/actions/reviews';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils/cn';
@@ -18,6 +18,7 @@ interface WriteReviewFormProps {
 }
 
 export function WriteReviewForm({ productId }: WriteReviewFormProps) {
+  const router = useRouter();
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,20 +68,24 @@ export function WriteReviewForm({ productId }: WriteReviewFormProps) {
     setIsSubmitting(true);
 
     try {
-      const result = await createReview(user.id, {
-        productId,
-        rating: formData.rating,
-        title: formData.title || undefined,
-        body: formData.body,
-        qualityRating: formData.qualityRating || undefined,
-        fitRating: formData.fitRating || undefined,
-        photos: photos.length > 0 ? photos : undefined,
+      const response = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId,
+          rating: formData.rating,
+          title: formData.title || undefined,
+          body: formData.body,
+          qualityRating: formData.qualityRating || undefined,
+          fitRating: formData.fitRating || undefined,
+          photos: photos.length > 0 ? photos : undefined,
+        }),
       });
+      const result = await response.json();
 
-      if (result.success) {
+      if (response.ok && result.success) {
         toast.success('Review submitted successfully!');
         setIsOpen(false);
-        // Reset form
         setFormData({
           rating: 0,
           title: '',
@@ -89,8 +94,7 @@ export function WriteReviewForm({ productId }: WriteReviewFormProps) {
           fitRating: 0,
         });
         setPhotos([]);
-        // Note: In a real app, you'd want to refresh the reviews list
-        // This could be done via a callback or by invalidating a query
+        router.refresh();
       } else {
         toast.error(result.error || 'Failed to submit review');
       }
@@ -100,11 +104,20 @@ export function WriteReviewForm({ productId }: WriteReviewFormProps) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [user, productId, formData, photos]);
+  }, [user, productId, formData, photos, router]);
 
   if (!user) {
     return (
-      <MagneticButton variant="outline" className="w-full" strength={0.3} onClick={() => setIsOpen(true)}>
+      <MagneticButton
+        variant="outline"
+        className="w-full"
+        strength={0.3}
+        onClick={() => {
+          const currentPath =
+            typeof window !== 'undefined' ? window.location.pathname : '/shop';
+          router.push(`/login?redirect=${encodeURIComponent(currentPath)}`);
+        }}
+      >
         <svg className="h-5 w-5 mr-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
         </svg>
