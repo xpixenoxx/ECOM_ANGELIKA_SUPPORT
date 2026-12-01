@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { cn } from '@/lib/utils/cn';
 
 export type SocialPlatform =
@@ -26,6 +26,7 @@ export type SocialPlatform =
 export interface SocialIconProps {
   platform: SocialPlatform;
   size?: 'sm' | 'md' | 'lg';
+  variant?: 'mono' | 'brand';
   className?: string;
   'aria-label'?: string;
 }
@@ -39,9 +40,89 @@ const sizeClasses = {
 export function SocialIcon({
   platform,
   size = 'md',
+  variant = 'mono',
   className = '',
   'aria-label': ariaLabel,
 }: SocialIconProps) {
+  const uid = useId().replace(/:/g, '');
+  const normalized = (platform || '').toLowerCase().trim();
+
+  if (variant === 'brand') {
+    if (normalized === 'instagram') {
+      const gradId = `ig-brand-${uid}`;
+      return (
+        <svg
+          className={cn(sizeClasses[size], className)}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          aria-label={ariaLabel || 'Instagram'}
+          focusable="false"
+        >
+          <defs>
+            <radialGradient id={gradId} cx="30%" cy="107%" r="150%">
+              <stop offset="0%" stopColor="#FDF497" />
+              <stop offset="5%" stopColor="#FDF497" />
+              <stop offset="45%" stopColor="#FD5949" />
+              <stop offset="60%" stopColor="#D6249F" />
+              <stop offset="90%" stopColor="#285AEB" />
+            </radialGradient>
+          </defs>
+          <rect x="1" y="1" width="22" height="22" rx="6" fill={`url(#${gradId})`} />
+          <rect
+            x="5.5"
+            y="5.5"
+            width="13"
+            height="13"
+            rx="3.75"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="1.75"
+          />
+          <circle cx="12" cy="12" r="3.2" fill="none" stroke="#FFFFFF" strokeWidth="1.75" />
+          <circle cx="16.1" cy="7.9" r="0.95" fill="#FFFFFF" />
+        </svg>
+      );
+    }
+
+    if (normalized === 'whatsapp') {
+      return (
+        <svg
+          className={cn(sizeClasses[size], className)}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          aria-label={ariaLabel || 'WhatsApp'}
+          focusable="false"
+        >
+          <circle cx="12" cy="12" r="11" fill="#25D366" />
+          <path
+            fill="#FFFFFF"
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12.04 5.2c-3.77 0-6.83 3.06-6.83 6.83 0 1.21.32 2.38.91 3.41l-.96 3.52 3.61-.95c1 .54 2.13.84 3.27.84 3.76 0 6.83-3.06 6.83-6.83 0-1.82-.71-3.54-2-4.83a6.78 6.78 0 0 0-4.83-1.99zm0 12.48c-1.02 0-2.02-.27-2.89-.79l-.21-.12-2.15.56.57-2.09-.13-.21a5.65 5.65 0 0 1-.87-3.02c0-3.13 2.55-5.67 5.68-5.67 1.52 0 2.94.59 4.01 1.67a5.64 5.64 0 0 1 1.66 4.01c0 3.13-2.55 5.66-5.67 5.66zm3.11-4.24c-.17-.09-1.01-.5-1.17-.56-.16-.06-.27-.09-.39.09-.11.17-.44.56-.54.67-.1.11-.2.13-.37.04-.17-.08-.72-.27-1.38-.85-.51-.45-.85-1.01-.95-1.18-.1-.17-.01-.26.07-.34.08-.08.17-.2.26-.3.09-.1.11-.17.17-.29.06-.11.03-.21-.01-.3-.04-.09-.39-.93-.53-1.27-.14-.34-.28-.29-.39-.3h-.33c-.11 0-.3.04-.46.21-.16.17-.6.59-.6 1.44 0 .85.62 1.67.7 1.79.09.11 1.22 1.86 2.95 2.61.41.18.74.29.99.37.41.13.79.11 1.09.07.33-.05 1.01-.41 1.15-.81.14-.4.14-.74.1-.81-.04-.07-.16-.11-.33-.2z"
+          />
+        </svg>
+      );
+    }
+
+    if (normalized === 'youtube') {
+      return (
+        <svg
+          className={cn(sizeClasses[size], className)}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          aria-label={ariaLabel || 'YouTube'}
+          focusable="false"
+        >
+          <path
+            fill="#FF0000"
+            d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46a2.78 2.78 0 0 0-1.95 1.96A29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"
+          />
+          <path fill="#FFFFFF" d="M9.75 15.02V8.98L15.45 12l-5.7 3.02z" />
+        </svg>
+      );
+    }
+  }
+
   const icons: Record<SocialPlatform, React.ReactNode> = {
     instagram: (
       <g>
@@ -168,7 +249,6 @@ export function SocialIcon({
     ),
   };
 
-  const normalized = (platform || '').toLowerCase().trim();
   const fallbackIcon = (
     <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
