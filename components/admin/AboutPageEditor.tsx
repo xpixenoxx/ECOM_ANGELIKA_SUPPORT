@@ -8,8 +8,6 @@ import { cn } from '@/lib/utils/cn';
 import type {
   AboutPageContent,
   AboutValueItem,
-  AboutMilestoneItem,
-  AboutTeamMember,
 } from '@/lib/actions/site-content-types';
 
 function AdminFormField({
@@ -209,17 +207,17 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
     titleHighlight1: 'Intention',
     titleHighlight2: 'Pride',
     description: 'Angelika Fashions began with a simple belief: ethnic wear should make you feel like the best version of yourself - rooted, radiant, and entirely you.',
-    backgroundImage: '/images/about-hero.jpg',
+    backgroundImage: '/images/hero-banner-luxury.jpg',
     primaryCtaText: 'Explore Collection',
     primaryCtaLink: '/shop',
     secondaryCtaText: "View Vidhya's Picks",
     secondaryCtaLink: '/vidhyas-picks',
-    scrollText: 'Scroll to discover our journey →',
+    scrollText: 'The Founder',
   },
   founderNote: {
     badge: 'A Note from Vidhya',
     title: 'Why Angelika Exists',
-    image: '/images/vidhya-founder.jpg',
+    image: '/images/vidhya-story.jpg',
     quotePart1: '"I started Angelika"',
     quotePart2: "because I couldn't find",
     quotePart3: 'ethnic wear that felt like me."',
@@ -312,10 +310,10 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
 };
 
 const PRESET_HERO_IMAGES = [
-  { label: 'Boutique Studio (Default)', url: '/images/about-hero.jpg' },
-  { label: 'Vidhya in Boutique', url: '/images/vidhya-story.jpg' },
-  { label: 'Artisan Workshop', url: '/images/artisan-workshop.jpg' },
-  { label: 'Luxury Couture Drape', url: '/images/hero-new-couture.jpg' },
+  { label: 'Sunlit Sandstone Saree (Default)', url: '/images/hero-banner-luxury.jpg' },
+  { label: 'Courtyard Banarasi Silk', url: '/images/hero-bg.jpg' },
+  { label: 'Bridal Couture Silhouette', url: '/images/auth-editorial-couture.jpg' },
+  { label: 'Vidhya in Atelier', url: '/images/vidhya-story.jpg' },
 ];
 
 export function AboutPageEditor({
@@ -326,7 +324,7 @@ export function AboutPageEditor({
   onSaved: () => void;
 }) {
   const [formData, setFormData] = useState<AboutPageContent>(DEFAULT_ABOUT_DATA);
-  const [activeTab, setActiveTab] = useState<'hero' | 'founder' | 'values' | 'journey' | 'team' | 'artisan' | 'cta' | 'seo'>('hero');
+  const [activeTab, setActiveTab] = useState<'hero' | 'founder' | 'values' | 'seo'>('hero');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -475,74 +473,6 @@ export function AboutPageEditor({
     }));
   };
 
-  // Milestone helpers
-  const handleUpdateMilestone = (index: number, field: keyof AboutMilestoneItem, val: string) => {
-    setFormData((prev) => {
-      const milestones = [...prev.journey.milestones];
-      const target = milestones[index];
-      if (!target) return prev;
-      milestones[index] = { ...target, [field]: val };
-      return {
-        ...prev,
-        journey: { ...prev.journey, milestones },
-      };
-    });
-  };
-
-  const handleAddMilestone = () => {
-    const newMilestone: AboutMilestoneItem = {
-      year: new Date().getFullYear().toString(),
-      title: 'New Milestone',
-      description: 'Detail the achievement or milestone reached.',
-      icon: '✨',
-    };
-    setFormData((prev) => ({
-      ...prev,
-      journey: { ...prev.journey, milestones: [...prev.journey.milestones, newMilestone] },
-    }));
-  };
-
-  const handleRemoveMilestone = (index: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      journey: { ...prev.journey, milestones: prev.journey.milestones.filter((_, i) => i !== index) },
-    }));
-  };
-
-  // Team helpers
-  const handleUpdateTeamMember = (index: number, field: keyof AboutTeamMember, val: string) => {
-    setFormData((prev) => {
-      const members = [...prev.team.members];
-      const target = members[index];
-      if (!target) return prev;
-      members[index] = { ...target, [field]: val };
-      return {
-        ...prev,
-        team: { ...prev.team, members },
-      };
-    });
-  };
-
-  const handleAddTeamMember = () => {
-    const newMember: AboutTeamMember = {
-      name: 'New Team Member',
-      role: 'Boutique Specialist',
-      bio: 'Brief background highlighting passion and craftsmanship.',
-      image: '/images/avatar-vidhya.jpg',
-    };
-    setFormData((prev) => ({
-      ...prev,
-      team: { ...prev.team, members: [...prev.team.members, newMember] },
-    }));
-  };
-
-  const handleRemoveTeamMember = (index: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      team: { ...prev.team, members: prev.team.members.filter((_, i) => i !== index) },
-    }));
-  };
-
   if (isLoading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center space-y-3">
@@ -569,7 +499,7 @@ export function AboutPageEditor({
             <span>About Us Page Editor</span>
           </h2>
           <p className="text-xs text-white/70">
-            Customize the brand story, Vidhya&apos;s founder note, values, journey milestones, team, and artisan spotlight.
+            Customize the opening hero spread, Vidhya&apos;s founder note, house ethos tenets, and SEO metadata.
           </p>
         </div>
 
@@ -621,27 +551,22 @@ export function AboutPageEditor({
       {/* Editor Sub-Navigation Tabs */}
       <div className="flex items-center gap-1.5 p-1 bg-[var(--color-snow)] rounded-xl border border-[var(--color-whisper)] overflow-x-auto no-scrollbar">
         {[
-          { id: 'hero', label: 'Hero Banner', icon: '✨' },
-          { id: 'founder', label: "Founder's Note", icon: '🖋️' },
-          { id: 'values', label: `Our Values (${formData.values.items.length})`, icon: '🛡️' },
-          { id: 'journey', label: `Journey Milestones (${formData.journey.milestones.length})`, icon: '⏳' },
-          { id: 'team', label: `Team Members (${formData.team.members.length})`, icon: '👥' },
-          { id: 'artisan', label: 'Artisan Spotlight', icon: '🧵' },
-          { id: 'cta', label: 'Bottom CTA Bar', icon: '💬' },
-          { id: 'seo', label: 'SEO Metadata', icon: '🔍' },
+          { id: 'hero', label: 'Hero Spread' },
+          { id: 'founder', label: 'Founder — Vidhya' },
+          { id: 'values', label: `House Ethos (${formData.values.items.length})` },
+          { id: 'seo', label: 'SEO Metadata' },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id as any)}
+            onClick={() => setActiveTab(tab.id as 'hero' | 'founder' | 'values' | 'seo')}
             className={cn(
-              'px-3.5 py-2 text-xs font-medium rounded-lg transition-all shrink-0 flex items-center gap-1.5',
+              'px-4 py-2 text-xs font-medium rounded-lg transition-all shrink-0 flex items-center gap-1.5',
               activeTab === tab.id
                 ? 'bg-white text-[var(--color-ink)] shadow-xs font-semibold border border-[var(--color-whisper)]'
                 : 'text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-white/60'
             )}
           >
-            <span>{tab.icon}</span>
             <span>{tab.label}</span>
           </button>
         ))}
@@ -908,23 +833,11 @@ export function AboutPageEditor({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="col-span-1">
-                      <AdminFormField
-                        label="Icon Style"
-                        value={item.icon}
-                        onChange={(val) => handleUpdateValueItem(idx, 'icon', val)}
-                        placeholder="shield, heart, clock, users"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <AdminFormField
-                        label="Card Title"
-                        value={item.title}
-                        onChange={(val) => handleUpdateValueItem(idx, 'title', val)}
-                      />
-                    </div>
-                  </div>
+                  <AdminFormField
+                    label="Tenet Title"
+                    value={item.title}
+                    onChange={(val) => handleUpdateValueItem(idx, 'title', val)}
+                  />
 
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-[var(--color-ink)] block">
@@ -944,320 +857,8 @@ export function AboutPageEditor({
         </div>
       )}
 
-      {/* TAB 4: JOURNEY MILESTONES */}
-      {activeTab === 'journey' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Journey Timeline Milestones</h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Chronological milestones displayed on the vertical timeline.
-            </p>
-          </div>
+      {/* TAB 4: SEO METADATA */}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Section Badge"
-              value={formData.journey.badge}
-              onChange={(val) => setFormData((p) => ({ ...p, journey: { ...p.journey, badge: val } }))}
-            />
-            <AdminFormField
-              label="Section Title"
-              value={formData.journey.title}
-              onChange={(val) => setFormData((p) => ({ ...p, journey: { ...p.journey, title: val } }))}
-            />
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                Milestones ({formData.journey.milestones.length})
-              </span>
-              <button
-                type="button"
-                onClick={handleAddMilestone}
-                className="text-xs text-[var(--color-gold)] hover:underline font-semibold"
-              >
-                + Add Milestone
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {formData.journey.milestones.map((ms, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] flex flex-col sm:flex-row items-start gap-4">
-                  <div className="flex items-center gap-2 w-full sm:w-36 shrink-0">
-                    <input
-                      type="text"
-                      value={ms.icon}
-                      onChange={(e) => handleUpdateMilestone(idx, 'icon', e.target.value)}
-                      className="w-10 h-9 text-center text-lg rounded border border-[var(--color-whisper)] bg-white"
-                      placeholder="🏠"
-                    />
-                    <input
-                      type="text"
-                      value={ms.year}
-                      onChange={(e) => handleUpdateMilestone(idx, 'year', e.target.value)}
-                      className="w-20 h-9 text-center font-mono font-bold text-xs rounded border border-[var(--color-whisper)] bg-white text-[var(--color-gold)]"
-                      placeholder="Year"
-                    />
-                  </div>
-
-                  <div className="flex-1 w-full space-y-2">
-                    <input
-                      type="text"
-                      value={ms.title}
-                      onChange={(e) => handleUpdateMilestone(idx, 'title', e.target.value)}
-                      className="w-full h-8 text-xs font-semibold px-2.5 rounded border border-[var(--color-whisper)] bg-white text-[var(--color-ink)]"
-                      placeholder="Milestone Title"
-                    />
-                    <textarea
-                      rows={2}
-                      value={ms.description}
-                      onChange={(e) => handleUpdateMilestone(idx, 'description', e.target.value)}
-                      className="w-full text-xs p-2 rounded border border-[var(--color-whisper)] bg-white text-[var(--color-slate)]"
-                      placeholder="Description"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveMilestone(idx)}
-                    className="text-xs text-rose-500 hover:text-rose-700 underline shrink-0 mt-2 sm:mt-0"
-                  >
-                    Delete
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: TEAM MEMBERS */}
-      {activeTab === 'team' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Meet the Team</h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Circular cards showing the core leadership and team members.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Section Badge"
-              value={formData.team.badge}
-              onChange={(val) => setFormData((p) => ({ ...p, team: { ...p.team, badge: val } }))}
-            />
-            <AdminFormField
-              label="Section Title"
-              value={formData.team.title}
-              onChange={(val) => setFormData((p) => ({ ...p, team: { ...p.team, title: val } }))}
-            />
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                Team Members ({formData.team.members.length})
-              </span>
-              <button
-                type="button"
-                onClick={handleAddTeamMember}
-                className="text-xs text-[var(--color-gold)] hover:underline font-semibold"
-              >
-                + Add Member
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {formData.team.members.map((member, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] space-y-3 relative">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-[var(--color-gold)] uppercase tracking-wider">
-                      Member #{idx + 1}
-                    </span>
-                    {formData.team.members.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveTeamMember(idx)}
-                        className="text-[11px] text-rose-500 hover:text-rose-700 underline"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <AdminFormField
-                      label="Full Name"
-                      value={member.name}
-                      onChange={(val) => handleUpdateTeamMember(idx, 'name', val)}
-                    />
-                    <AdminFormField
-                      label="Role / Title"
-                      value={member.role}
-                      onChange={(val) => handleUpdateTeamMember(idx, 'role', val)}
-                    />
-                  </div>
-
-                  <ImageUploader
-                    title="Profile Image"
-                    aspectRatio="aspect-square"
-                    imageUrl={member.image}
-                    onChange={(url) => handleUpdateTeamMember(idx, 'image', url)}
-                  />
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-[var(--color-ink)] block">
-                      Bio
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={member.bio}
-                      onChange={(e) => handleUpdateTeamMember(idx, 'bio', e.target.value)}
-                      className="w-full text-xs p-2.5 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)]"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 6: ARTISAN SPOTLIGHT */}
-      {activeTab === 'artisan' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Artisan Spotlight</h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Dark luxury showcase dedicated to the master weavers and craftspeople.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Section Badge"
-              value={formData.artisanSpotlight.badge}
-              onChange={(val) => setFormData((p) => ({ ...p, artisanSpotlight: { ...p.artisanSpotlight, badge: val } }))}
-            />
-            <AdminFormField
-              label="Section Title"
-              value={formData.artisanSpotlight.title}
-              onChange={(val) => setFormData((p) => ({ ...p, artisanSpotlight: { ...p.artisanSpotlight, title: val } }))}
-            />
-          </div>
-
-          <ImageUploader
-            title="Workshop Boutique Image"
-            aspectRatio="aspect-[4/3]"
-            imageUrl={formData.artisanSpotlight.image}
-            onChange={(url) => setFormData((p) => ({ ...p, artisanSpotlight: { ...p.artisanSpotlight, image: url } }))}
-          />
-
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--color-ink)]">
-              Artisan Stories (Separated by Blank Lines)
-            </label>
-            <textarea
-              rows={6}
-              value={formData.artisanSpotlight.paragraphs.join('\n\n')}
-              onChange={(e) => {
-                const paragraphs = e.target.value.split('\n\n').filter((p) => p.trim().length > 0);
-                setFormData((p) => ({
-                  ...p,
-                  artisanSpotlight: { ...p.artisanSpotlight, paragraphs },
-                }));
-              }}
-              className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)]"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="CTA Button Text"
-              value={formData.artisanSpotlight.ctaText}
-              onChange={(val) => setFormData((p) => ({ ...p, artisanSpotlight: { ...p.artisanSpotlight, ctaText: val } }))}
-            />
-            <AdminFormField
-              label="CTA Button Link"
-              value={formData.artisanSpotlight.ctaLink}
-              onChange={(val) => setFormData((p) => ({ ...p, artisanSpotlight: { ...p.artisanSpotlight, ctaLink: val } }))}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* TAB 7: BOTTOM CTA */}
-      {activeTab === 'cta' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Bottom Call to Action</h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Closing call to action block leading users to the shop, size finder, or WhatsApp concierge.
-            </p>
-          </div>
-
-          <AdminFormField
-            label="Section Title"
-            value={formData.bottomCta.title}
-            onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, title: val } }))}
-          />
-
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--color-ink)]">
-              Description
-            </label>
-            <textarea
-              rows={3}
-              value={formData.bottomCta.description}
-              onChange={(e) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, description: e.target.value } }))}
-              className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)]"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Primary CTA Text"
-              value={formData.bottomCta.primaryCtaText}
-              onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, primaryCtaText: val } }))}
-            />
-            <AdminFormField
-              label="Primary CTA Link"
-              value={formData.bottomCta.primaryCtaLink}
-              onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, primaryCtaLink: val } }))}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Secondary CTA Text"
-              value={formData.bottomCta.secondaryCtaText}
-              onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, secondaryCtaText: val } }))}
-            />
-            <AdminFormField
-              label="Secondary CTA Link"
-              value={formData.bottomCta.secondaryCtaLink}
-              onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, secondaryCtaLink: val } }))}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="WhatsApp CTA Text"
-              value={formData.bottomCta.whatsappText}
-              onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, whatsappText: val } }))}
-            />
-            <AdminFormField
-              label="WhatsApp CTA Link"
-              value={formData.bottomCta.whatsappLink}
-              onChange={(val) => setFormData((p) => ({ ...p, bottomCta: { ...p.bottomCta, whatsappLink: val } }))}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* TAB 8: SEO METADATA */}
       {activeTab === 'seo' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="border-b border-[var(--color-whisper)] pb-3">

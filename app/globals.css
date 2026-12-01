@@ -517,52 +517,6 @@ dialog:modal {
   }
 }
 
-/* --- Modern Web: Scroll-Driven Editorial Motion for /about Monograph --- */
-.about-chronicle-track {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.about-chronicle-track::-webkit-scrollbar {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    @keyframes about-editorial-rise {
-      from {
-        opacity: 0.35;
-        transform: translate3d(0, 18px, 0);
-      }
-      to {
-        opacity: 1;
-        transform: translate3d(0, 0, 0);
-      }
-    }
-
-    @keyframes about-hero-scale {
-      from {
-        transform: scale(1);
-      }
-      to {
-        transform: scale(1.06);
-      }
-    }
-
-    .about-scroll-reveal {
-      animation: about-editorial-rise auto cubic-bezier(0.22, 1, 0.36, 1) backwards;
-      animation-timeline: view(block);
-      animation-range: entry 0% entry 65%;
-    }
-
-    .about-hero-drift {
-      animation: about-hero-scale auto linear both;
-      animation-timeline: view(block);
-      animation-range: exit 0% exit 100%;
-    }
-  }
-}
-
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
