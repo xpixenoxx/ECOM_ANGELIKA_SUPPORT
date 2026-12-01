@@ -541,6 +541,7 @@ export default function HomePageClient({
                 <StaggerItem key={product.id} delay={index * 0.08} variant="scale" className="w-full">
                   <ProductCard
                     image={product.images[0]?.url || '/images/placeholder.jpg'}
+                    images={product.images}
                     name={product.name}
                     price={product.price}
                     originalPrice={product.compare_at_price || undefined}
@@ -672,6 +673,7 @@ export default function HomePageClient({
                       <StaggerItem key={product.id || index} delay={index * 0.08} variant="scale" className="w-full">
                         <ProductCard
                           image={imgUrl}
+                          images={product.images}
                           name={product.name}
                           price={Number(product.price)}
                           originalPrice={origPrice ? Number(origPrice) : undefined}

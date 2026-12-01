@@ -5,6 +5,7 @@ import { motion, HTMLMotionProps } from 'framer-motion';
 import Link from 'next/link';
 import { cn } from '@/lib/utils/cn';
 import { useCart } from '@/lib/hooks/useCart';
+import { sortProductImages } from '@/lib/utils/product-images';
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   variant?: 'default' | 'elevated' | 'outlined' | 'interactive' | 'product' | 'editorial';
@@ -216,17 +217,22 @@ export function ProductCard({
   // Extract all available product images for interactive card hover carousel
   const allImages = useMemo(() => {
     const list: string[] = [];
-    if (image) list.push(image);
     const propImages = images || rest['images'] || rest['product_images'];
-    if (Array.isArray(propImages)) {
-      propImages.forEach((img: any) => {
+    if (Array.isArray(propImages) && propImages.length > 0) {
+      const sorted = typeof propImages[0] === 'string'
+        ? propImages
+        : sortProductImages(propImages as Array<{ is_primary?: boolean; sort_order?: number; url?: string; image_url?: string }>);
+      sorted.forEach((img: any) => {
         const u = typeof img === 'string' ? img : img?.url || img?.image_url;
         if (u && !list.includes(u)) {
           list.push(u);
         }
       });
     }
-    return list.length > 0 ? list : [image || '/images/collection-kurtis.jpg'];
+    if (image && !list.includes(image)) {
+      list.unshift(image);
+    }
+    return list.length > 0 ? list : ['/images/collection-kurtis.jpg'];
   }, [image, images, rest['images'], rest['product_images']]);
 
   const [activeImgIndex, setActiveImgIndex] = useState(0);

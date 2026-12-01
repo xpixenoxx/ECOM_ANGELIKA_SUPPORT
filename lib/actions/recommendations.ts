@@ -1,6 +1,7 @@
 'use server';
 
 import { UUID_REGEX } from '@/lib/validators/commerce';
+import { sortProductImages } from '@/lib/utils/product-images';
 import type { Database } from '@/types/database';
 
 type ProductImageRow = Database['public']['Tables']['product_images']['Row'];
@@ -168,7 +169,7 @@ export async function getRelatedProducts(
       name: p.name,
       price,
       compare_at_price: compareAtPrice,
-      images: p.product_images || [],
+      images: sortProductImages(p.product_images || []),
       category: p.category,
       discount,
       is_vidyas_pick: Boolean(p.is_vidyas_pick),
@@ -242,7 +243,7 @@ export async function getCartRecommendations(excludeIds: string[] = [], limit = 
       name: p.name,
       price,
       compare_at_price: compareAtPrice,
-      images: p.product_images || [],
+      images: sortProductImages(p.product_images || []),
       category: p.category,
       discount,
       is_vidyas_pick: Boolean(p.is_vidyas_pick),

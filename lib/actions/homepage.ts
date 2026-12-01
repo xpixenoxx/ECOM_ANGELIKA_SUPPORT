@@ -1,6 +1,7 @@
 'use server';
 
 import { createPublicClient } from '@/lib/supabase/server';
+import { sortProductImages } from '@/lib/utils/product-images';
 
 async function getSupabaseClient() {
   return createPublicClient();
@@ -24,11 +25,7 @@ function cheapestVariant(variants: any[]): { id: string | null; price: number; c
 }
 
 function sortImages(images: any[]): Array<{ url: string; alt_text: string | null }> {
-  return (images ?? []).sort((a: any, b: any) => {
-    if (a.is_primary) return -1;
-    if (b.is_primary) return 1;
-    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
-  });
+  return sortProductImages(images);
 }
 
 // ─── getNewArrivals ───────────────────────────────────────────────────────────

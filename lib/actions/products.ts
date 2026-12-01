@@ -12,6 +12,7 @@ import {
   type ProductWithRelations,
   type ClientProductData,
 } from '@/lib/utils/product-transform';
+import { sortProductImages } from '@/lib/utils/product-images';
 
 export type { ProductWithRelations, ClientProductData, ProductCardData };
 
@@ -209,11 +210,12 @@ export async function getProductBySlug(slug: string): Promise<ProductWithRelatio
     return null;
   }
 
-  // Fetch images
+  // Fetch images (primary cover first, then upload/gallery sort_order)
   const { data: images } = await supabase
     .from('product_images')
     .select('*')
     .eq('product_id', product.id)
+    .order('is_primary', { ascending: false })
     .order('sort_order', { ascending: true });
 
   // Fetch variants with colors
@@ -280,7 +282,10 @@ export async function getProductCardData(slug: string): Promise<ProductCardData 
 
   if (error || !product) return null;
 
-  const primaryImage = (product as any).product_images?.find((img: any) => img.is_primary) || (product as any).product_images?.[0];
+  const sortedImgs = sortProductImages<ProductCardData['images'][number]>(
+    ((product as any).product_images || []) as ProductCardData['images']
+  );
+  const primaryImage = sortedImgs[0];
   const variants = (product as any).product_variants || [];
   const defaultVariant = variants[0];
   const price = defaultVariant ? defaultVariant.price : 2999;
@@ -297,7 +302,7 @@ export async function getProductCardData(slug: string): Promise<ProductCardData 
     name: product.name,
     price,
     compare_at_price: compareAtPrice,
-    images: (product as any).product_images || [],
+    images: sortedImgs,
     category: (product as any).category,
     discount,
     is_vidyas_pick: Boolean((product as any).is_vidyas_pick),

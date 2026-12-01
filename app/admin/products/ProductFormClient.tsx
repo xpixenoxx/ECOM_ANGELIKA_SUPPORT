@@ -140,13 +140,22 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
   );
   const [isBestseller, setIsBestseller] = useState(initialIsBestseller);
 
-  const initialImages: string[] =
-    initialProduct?.product_images
-      ?.sort((a: any, b: any) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0) || a.sort_order - b.sort_order)
-      ?.map((img: any) => img.url) ||
-    initialProduct?.images || [
-      '/images/products/kurti-lucknowi-1.jpg',
-    ];
+  const initialImages: string[] = (() => {
+    if (Array.isArray(initialProduct?.product_images) && initialProduct.product_images.length > 0) {
+      return [...initialProduct.product_images]
+        .sort(
+          (a: any, b: any) =>
+            (b?.is_primary ? 1 : 0) - (a?.is_primary ? 1 : 0) ||
+            (a?.sort_order ?? 0) - (b?.sort_order ?? 0)
+        )
+        .map((img: any) => img.url)
+        .filter(Boolean);
+    }
+    if (Array.isArray(initialProduct?.images) && initialProduct.images.length > 0) {
+      return initialProduct.images.filter(Boolean);
+    }
+    return [];
+  })();
   const [images, setImages] = useState<string[]>(initialImages);
   const [newImageUrl, setNewImageUrl] = useState('');
   const [showPresets, setShowPresets] = useState(false);

@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import type { Database } from '@/types/database';
 import { sanitizePostgrestSearchTerm } from '@/lib/validators/commerce';
+import { sortProductImages } from '@/lib/utils/product-images';
 
 type ProductRow = Database['public']['Tables']['products']['Row'];
 type ProductImageRow = Database['public']['Tables']['product_images']['Row'];
@@ -572,7 +573,7 @@ async function fallbackSearch(
         description: p.description,
         price,
         compare_at_price: compareAtPrice,
-        images: p.product_images || [],
+        images: sortProductImages<ProductImageRow>((p.product_images || []) as ProductImageRow[]),
         category: p.category,
         discount:
           compareAtPrice && compareAtPrice > price
