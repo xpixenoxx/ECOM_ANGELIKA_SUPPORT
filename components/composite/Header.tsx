@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback, ReactNode } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -52,7 +52,7 @@ export function Header({
   brandTagline = 'Fashions',
   logoUrl = '/images/logo.png',
   navigation = defaultNavigation,
-  searchPlaceholder = 'Search for kurtis, sarees, lehengas...',
+  searchPlaceholder = 'Search kurtis, sarees...',
   showAccount = true,
   showWishlist = true,
   showCart = true,
@@ -68,11 +68,15 @@ export function Header({
   className = '',
 }: HeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [visibleNavCount, setVisibleNavCount] = useState<number>(navigation.length);
   const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const measureContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const { user, loading: authLoading } = useAuth();
@@ -163,6 +167,87 @@ export function Header({
     }
   };
 
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  const recalculateVisibleNav = useCallback(() => {
+    const navEl = navRef.current;
+    const measureEl = measureContainerRef.current;
+    if (!navEl || !measureEl) return;
+
+    const availableWidth = navEl.clientWidth;
+    if (availableWidth <= 0) return;
+
+    const itemNodes = measureEl.querySelectorAll<HTMLElement>('[data-nav-measure-item]');
+    const moreNode = measureEl.querySelector<HTMLElement>('[data-nav-measure-more]');
+    const computedStyle = window.getComputedStyle(measureEl);
+    const gap = parseFloat(computedStyle.columnGap || computedStyle.gap || '2') || 2;
+    const moreWidth = moreNode ? moreNode.getBoundingClientRect().width : 64;
+
+    const widths = Array.from(itemNodes).map((node) => node.getBoundingClientRect().width);
+    if (widths.length === 0) {
+      setVisibleNavCount(0);
+      return;
+    }
+
+    const totalWidth = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, widths.length - 1);
+    if (totalWidth <= availableWidth - 4) {
+      setVisibleNavCount(navigation.length);
+      return;
+    }
+
+    let usedWidth = 0;
+    let fitCount = 0;
+    const reservedForMore = moreWidth + gap + 8;
+
+    for (let i = 0; i < widths.length; i++) {
+      const itemWidth = widths[i] ?? 0;
+      const nextItemWidth = itemWidth + (i > 0 ? gap : 0);
+      if (usedWidth + nextItemWidth + reservedForMore <= availableWidth) {
+        usedWidth += nextItemWidth;
+        fitCount = i + 1;
+      } else {
+        break;
+      }
+    }
+
+    setVisibleNavCount(fitCount);
+  }, [navigation.length]);
+
+  useIsomorphicLayoutEffect(() => {
+    recalculateVisibleNav();
+
+    const navEl = navRef.current;
+    const headerEl = headerRef.current;
+    if (!navEl && !headerEl) return;
+
+    let rafId: number | null = null;
+    const scheduleRecalc = () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        recalculateVisibleNav();
+      });
+    };
+
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleRecalc) : null;
+    if (observer) {
+      if (navEl) observer.observe(navEl);
+      if (headerEl) observer.observe(headerEl);
+    }
+    window.addEventListener('resize', scheduleRecalc, { passive: true });
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(scheduleRecalc).catch(() => {});
+    }
+
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      window.removeEventListener('resize', scheduleRecalc);
+    };
+  }, [recalculateVisibleNav, navigation]);
+
+  const visibleNavItems = navigation.slice(0, visibleNavCount);
+  const overflowNavItems = navigation.slice(visibleNavCount);
+
   return (
     <>
       <header
@@ -212,21 +297,66 @@ export function Header({
                 )}
               </Link>
 
-              <nav className="hidden lg:flex items-center gap-0.5 2xl:gap-1.5 flex-1 min-w-0 mx-1 xl:mx-3" role="navigation" aria-label="Main navigation">
-                {navigation.map((item, index) => (
-                  <NavItemComponent
-                    key={item.href}
-                    item={item}
-                    index={index}
-                    searchInputRef={searchInputRef}
-                    setShowSearchResults={setShowSearchResults}
-                  />
-                ))}
+              <nav
+                ref={navRef}
+                className="hidden lg:flex items-center flex-1 min-w-0 mx-1 xl:mx-3 relative"
+                aria-label="Main navigation"
+              >
+                <ul className="flex items-center gap-0.5 2xl:gap-1.5 list-none m-0 p-0">
+                  {visibleNavItems.map((item, index) => (
+                    <NavItemComponent
+                      key={item.href}
+                      item={item}
+                      index={index}
+                      visibleCount={visibleNavItems.length}
+                      hasOverflow={overflowNavItems.length > 0}
+                      pathname={pathname}
+                      searchInputRef={searchInputRef}
+                      setShowSearchResults={setShowSearchResults}
+                    />
+                  ))}
+                  {overflowNavItems.length > 0 && (
+                    <MoreNavDropdown items={overflowNavItems} pathname={pathname} />
+                  )}
+                </ul>
+
+                {/* Offscreen measurement strip so ResizeObserver measures natural link widths without overflow */}
+                <div
+                  ref={measureContainerRef}
+                  aria-hidden="true"
+                  className="fixed -top-[9999px] left-0 flex items-center gap-0.5 2xl:gap-1.5 pointer-events-none invisible whitespace-nowrap"
+                >
+                  {navigation.map((item) => {
+                    const itemHasDropdown = Boolean(
+                      (item.children && item.children.length > 0) ||
+                        (item.megaMenu && item.megaMenu.columns.length > 0)
+                    );
+                    return (
+                      <span
+                        key={`measure-${item.href}`}
+                        data-nav-measure-item="true"
+                        className="px-1.5 xl:px-1.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider whitespace-nowrap inline-flex items-center"
+                      >
+                        {item.label}
+                        {itemHasDropdown && (
+                          <svg className="ml-0.5 2xl:ml-1 inline h-3 w-3 xl:h-3.5 xl:w-3.5" viewBox="0 0 24 24" aria-hidden="true" />
+                        )}
+                      </span>
+                    );
+                  })}
+                  <span
+                    data-nav-measure-more="true"
+                    className="px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider whitespace-nowrap inline-flex items-center"
+                  >
+                    More
+                    <svg className="ml-0.5 2xl:ml-1 inline h-3 w-3 xl:h-3.5 xl:w-3.5" viewBox="0 0 24 24" aria-hidden="true" />
+                  </span>
+                </div>
               </nav>
             </div>
 
-            <div className="flex items-center gap-2 md:gap-3 flex-shrink-0">
-              <div ref={searchContainerRef} className="hidden sm:block relative w-36 xl:w-44 2xl:w-64 flex-shrink-0">
+            <div className="flex items-center gap-2 md:gap-3 flex-shrink-0 relative z-20 bg-white pl-2">
+              <div ref={searchContainerRef} className="hidden sm:block relative w-40 lg:w-44 xl:w-52 2xl:w-64 flex-shrink-0">
                 <form onSubmit={handleSearchSubmit} className="relative">
                   <svg
                     className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--color-mist)] pointer-events-none"
@@ -387,14 +517,29 @@ export function Header({
 interface NavItemComponentProps {
   item: NavItem;
   index: number;
+  visibleCount: number;
+  hasOverflow: boolean;
+  pathname: string | null;
   searchInputRef: React.RefObject<HTMLInputElement>;
   setShowSearchResults: (show: boolean) => void;
 }
 
-function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }: NavItemComponentProps) {
+function isRouteActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  const cleanHref = href.split('?')[0] || href;
+  return pathname === cleanHref || (cleanHref !== '/' && pathname.startsWith(`${cleanHref}/`));
+}
+
+function NavItemComponent({
+  item,
+  index,
+  visibleCount,
+  hasOverflow,
+  pathname,
+}: NavItemComponentProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLLIElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -402,35 +547,51 @@ function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }:
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const hasChildren = item.children && item.children.length > 0;
   const hasMegaMenu = Boolean(item.megaMenu && item.megaMenu.columns.length > 0);
+  const isCurrentPage = isRouteActive(pathname, item.href);
 
-  const isRightAligned = ['Sarees', 'Dupattas', 'Sale'].includes(item.label);
-  const isCenterAligned = ['Lehengas', 'New Arrivals'].includes(item.label);
+  // Align mega-menus safely inside the viewport based on item position
+  const isNearEnd = index >= Math.max(2, visibleCount - (hasOverflow ? 1 : 2));
+  const isNearMiddle = !isNearEnd && index >= 2;
 
-  const menuAlignmentClass = isRightAligned
+  const menuAlignmentClass = isNearEnd
     ? 'right-0'
-    : isCenterAligned
+    : isNearMiddle
       ? 'left-1/2 -translate-x-1/2'
       : 'left-0';
 
   return (
-    <div
+    <li
       ref={dropdownRef}
-      className="relative"
+      className="relative list-none"
       onMouseEnter={() => { setIsHovered(true); if (hasChildren || hasMegaMenu) setIsOpen(true); }}
       onMouseLeave={() => { setIsHovered(false); setIsOpen(false); }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !dropdownRef.current?.contains(e.relatedTarget as Node)) {
+          setIsOpen(false);
+        }
+      }}
     >
       <Link
         href={item.href}
+        aria-current={isCurrentPage ? 'page' : undefined}
         className={cn(
-          'px-1.5 xl:px-1.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider transition-colors duration-150 whitespace-nowrap inline-flex items-center',
+          'px-1.5 xl:px-1.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider transition-colors duration-150 whitespace-nowrap inline-flex items-center relative',
           'hover:text-[var(--color-gold-text)]',
-          isHovered && 'text-[var(--color-gold-text)]'
+          (isHovered || isCurrentPage) && 'text-[var(--color-gold-text)]',
+          isCurrentPage && 'font-semibold after:content-[""] after:absolute after:inset-x-1.5 after:bottom-0 after:h-[2px] after:bg-[var(--color-gold-text)]'
         )}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -448,14 +609,13 @@ function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }:
           <motion.div
             className={cn(
               "absolute top-full z-[var(--z-dropdown)] bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-lg)] shadow-[var(--shadow-xl)] overflow-hidden",
-              hasMegaMenu ? "w-[760px] lg:w-[840px]" : "min-w-[200px] md:min-w-[240px]",
+              hasMegaMenu ? "w-[760px] lg:w-[840px] max-w-[calc(100dvw-2rem)]" : "min-w-[200px] md:min-w-[240px]",
               menuAlignmentClass
             )}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            role="menu"
           >
             {hasMegaMenu && item.megaMenu ? (
               <div className="flex flex-col md:flex-row items-stretch">
@@ -471,8 +631,8 @@ function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }:
                           <li key={link.href}>
                             <Link
                               href={link.href}
+                              onClick={() => setIsOpen(false)}
                               className="block px-2 py-1 text-sm text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-[var(--color-whisper)] rounded-[var(--radius-sm)] transition-colors"
-                              role="menuitem"
                             >
                               {link.label}
                             </Link>
@@ -487,6 +647,7 @@ function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }:
                 {item.megaMenu.featured && (
                   <Link
                     href={item.megaMenu.featured.href}
+                    onClick={() => setIsOpen(false)}
                     className="w-full md:w-64 p-4 bg-gradient-to-b from-[var(--color-snow)] to-[var(--color-gold-light)]/40 border-t md:border-t-0 md:border-l border-[var(--color-whisper)] hover:bg-[var(--color-gold)]/10 transition-colors flex flex-col justify-between group"
                   >
                     <div>
@@ -525,8 +686,8 @@ function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }:
                   <li key={child.href}>
                     <Link
                       href={child.href}
+                      onClick={() => setIsOpen(false)}
                       className="block px-4 py-2 text-sm text-[var(--color-slate)] hover:text-[var(--color-gold)] hover:bg-[var(--color-whisper)] transition-colors"
-                      role="menuitem"
                     >
                       {child.label}
                     </Link>
@@ -537,7 +698,113 @@ function NavItemComponent({ item, index, searchInputRef, setShowSearchResults }:
           </motion.div>
         </AnimatePresence>
       )}
-    </div>
+    </li>
+  );
+}
+
+function MoreNavDropdown({ items, pathname }: { items: NavItem[]; pathname: string | null }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const wrapperRef = useRef<HTMLLIElement>(null);
+  const hasActiveChild = items.some((item) => isRouteActive(pathname, item.href));
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  return (
+    <li
+      ref={wrapperRef}
+      className="relative list-none"
+      onMouseEnter={() => setIsOpen(true)}
+      onMouseLeave={() => setIsOpen(false)}
+      onBlur={(e) => {
+        if (e.relatedTarget && !wrapperRef.current?.contains(e.relatedTarget as Node)) {
+          setIsOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-controls="header-more-nav-list"
+        className={cn(
+          'px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider transition-colors duration-150 whitespace-nowrap inline-flex items-center cursor-pointer relative',
+          'hover:text-[var(--color-gold-text)]',
+          (isOpen || hasActiveChild) && 'text-[var(--color-gold-text)]',
+          hasActiveChild && 'font-semibold after:content-[""] after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-[var(--color-gold-text)]'
+        )}
+      >
+        <span>More</span>
+        <svg
+          className={cn('ml-0.5 2xl:ml-1 inline h-3 w-3 xl:h-3.5 xl:w-3.5 transition-transform duration-200', isOpen && 'rotate-180')}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <ul
+          id="header-more-nav-list"
+          className="absolute right-0 top-full z-[var(--z-dropdown)] min-w-[230px] max-w-[calc(100dvw-2rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-lg)] shadow-[var(--shadow-xl)] py-2 list-none"
+        >
+          {items.map((item) => {
+            const active = isRouteActive(pathname, item.href);
+            return (
+              <li key={item.href} className="border-b border-[var(--color-whisper)]/60 last:border-b-0">
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setIsOpen(false)}
+                  className={cn(
+                    'flex items-center justify-between px-4 py-2.5 text-xs uppercase tracking-wider font-semibold transition-colors',
+                    active
+                      ? 'text-[var(--color-gold-text)] bg-[var(--color-gold-light)]/50'
+                      : 'text-[var(--color-ink)] hover:text-[var(--color-gold-text)] hover:bg-[var(--color-whisper)]/60'
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span aria-hidden="true" className="text-[11px] text-[var(--color-mist)]">→</span>
+                </Link>
+                {item.children && item.children.length > 0 && (
+                  <ul className="pb-1.5 pl-4 pr-2 space-y-0.5 list-none">
+                    {item.children.slice(0, 4).map((child) => (
+                      <li key={child.href}>
+                        <Link
+                          href={child.href}
+                          onClick={() => setIsOpen(false)}
+                          className="block px-3 py-1 text-xs text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-[var(--color-whisper)]/50 rounded-[var(--radius-sm)] transition-colors"
+                        >
+                          {child.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
   );
 }
 
