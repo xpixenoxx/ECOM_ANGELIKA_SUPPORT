@@ -27,11 +27,7 @@ import {
   AdminImageInputWithUpload,
   uploadAdminImageWithFallback,
 } from '@/components/admin/AdminImageUploadControl';
-import {
-  toggleCollectionActive,
-  deleteCollection,
-  updateCollectionDetails,
-} from '@/lib/actions/admin-products';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import type { AdminCollection } from '@/lib/actions/admin-products';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -80,12 +76,15 @@ export default function CollectionsClient({ initialCollections }: Props) {
       prev.map((c) => (c.id === id ? { ...c, is_active: !current } : c))
     );
     startTransition(async () => {
-      const res = await toggleCollectionActive(id, !current);
-      if (res?.error) {
+      const res = await adminApiFetch('/api/admin/collections', {
+        method: 'PATCH',
+        body: { action: 'toggle', id, is_active: !current },
+      });
+      if (!res.success || res.error) {
         setCollections((prev) =>
           prev.map((c) => (c.id === id ? { ...c, is_active: current } : c))
         );
-        showToast(`Failed to update visibility: ${res.error}`, 'error');
+        showToast(`Failed to update visibility: ${res.error || 'Unknown error'}`, 'error');
       } else {
         showToast(!current ? 'Look published to Homepage' : 'Look moved to Draft');
         router.refresh();
@@ -98,9 +97,11 @@ export default function CollectionsClient({ initialCollections }: Props) {
 
     setDeletingId(id);
     startTransition(async () => {
-      const res = await deleteCollection(id);
-      if (res.error) {
-        showToast(`Error deleting collection: ${res.error}`, 'error');
+      const res = await adminApiFetch(`/api/admin/collections?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.success || res.error) {
+        showToast(`Error deleting collection: ${res.error || 'Unknown error'}`, 'error');
       } else {
         setCollections((prev) => prev.filter((c) => c.id !== id));
         showToast(`Deleted "${name}"`);
@@ -128,12 +129,16 @@ export default function CollectionsClient({ initialCollections }: Props) {
 
     setSavingEdit(true);
     try {
-      const res = await updateCollectionDetails(editingLook.id, {
-        name: editName.trim(),
-        lifestyle_image_url: editImage.trim(),
-        lifestyle_image_alt: editAlt.trim() || null,
-        display_order: Number(editOrder) || 0,
-        is_active: editActive,
+      const res = await adminApiFetch<AdminCollection>('/api/admin/collections', {
+        method: 'PATCH',
+        body: {
+          id: editingLook.id,
+          name: editName.trim(),
+          lifestyle_image_url: editImage.trim(),
+          lifestyle_image_alt: editAlt.trim() || null,
+          display_order: Number(editOrder) || 0,
+          is_active: editActive,
+        },
       });
 
       if (!res.success || !res.data) {
@@ -173,8 +178,12 @@ export default function CollectionsClient({ initialCollections }: Props) {
         return;
       }
 
-      const saved = await updateCollectionDetails(targetId, {
-        lifestyle_image_url: uploaded.url,
+      const saved = await adminApiFetch<AdminCollection>('/api/admin/collections', {
+        method: 'PATCH',
+        body: {
+          id: targetId,
+          lifestyle_image_url: uploaded.url,
+        },
       });
       if (!saved.success || !saved.data) {
         showToast(saved.error || 'Failed to save uploaded photo', 'error');

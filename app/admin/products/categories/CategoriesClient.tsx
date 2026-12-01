@@ -17,12 +17,7 @@ import {
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import { AdminImageInputWithUpload } from '@/components/admin/AdminImageUploadControl';
-import {
-  createCategory,
-  updateCategory,
-  toggleCategoryActive,
-  deleteCategory,
-} from '@/lib/actions/admin-products';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import type { AdminCategory } from '@/lib/actions/admin-products';
 
 interface Props {
@@ -114,12 +109,16 @@ export default function CategoriesClient({ initialCategories }: Props) {
     startTransition(async () => {
       try {
         if (editingCategory) {
-          const res = await updateCategory(editingCategory.id, {
-            name: cleanName,
-            slug: cleanSlug,
-            description: form.description.trim(),
-            image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
-            is_active: form.is_active,
+          const res = await adminApiFetch('/api/admin/categories', {
+            method: 'PATCH',
+            body: {
+              id: editingCategory.id,
+              name: cleanName,
+              slug: cleanSlug,
+              description: form.description.trim(),
+              image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
+              is_active: form.is_active,
+            },
           });
           setSaving(false);
           if (!res.success) {
@@ -146,12 +145,15 @@ export default function CategoriesClient({ initialCategories }: Props) {
           setTimeout(() => setStatusMessage(null), 4000);
           router.refresh();
         } else {
-          const res = await createCategory({
-            name: cleanName,
-            slug: cleanSlug,
-            description: form.description.trim(),
-            image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
-            is_active: form.is_active,
+          const res = await adminApiFetch('/api/admin/categories', {
+            method: 'POST',
+            body: {
+              name: cleanName,
+              slug: cleanSlug,
+              description: form.description.trim(),
+              image_url: form.image_url.trim() || '/images/collection-kurtis.jpg',
+              is_active: form.is_active,
+            },
           });
           setSaving(false);
           if (!res.success || !res.data) {
@@ -178,13 +180,16 @@ export default function CategoriesClient({ initialCategories }: Props) {
     );
     startTransition(async () => {
       try {
-        const res = await toggleCategoryActive(id, !current);
-        if (res.error) {
+        const res = await adminApiFetch('/api/admin/categories', {
+          method: 'PATCH',
+          body: { action: 'toggle', id, is_active: !current },
+        });
+        if (!res.success || res.error) {
           // Revert optimistic update on failure
           setCategories((prev) =>
             prev.map((c) => (c.id === id ? { ...c, is_active: current } : c))
           );
-          setStatusMessage({ type: 'error', text: `Failed to update visibility: ${res.error}` });
+          setStatusMessage({ type: 'error', text: `Failed to update visibility: ${res.error || 'Unknown error'}` });
           return;
         }
         setStatusMessage({
@@ -216,9 +221,11 @@ export default function CategoriesClient({ initialCategories }: Props) {
     setStatusMessage(null);
     startTransition(async () => {
       try {
-        const res = await deleteCategory(c.id);
-        if (res.error) {
-          setStatusMessage({ type: 'error', text: `Error deleting category: ${res.error}` });
+        const res = await adminApiFetch(`/api/admin/categories?id=${encodeURIComponent(c.id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.success || res.error) {
+          setStatusMessage({ type: 'error', text: `Error deleting category: ${res.error || 'Unknown error'}` });
         } else {
           setCategories((prev) => prev.filter((cat) => cat.id !== c.id));
           setStatusMessage({ type: 'success', text: `Category "${c.name}" deleted.` });

@@ -21,7 +21,8 @@ import {
   Radio,
   SlidersHorizontal,
 } from 'lucide-react';
-import { updateVariantInventory, getInventoryAlerts, AdminInventoryVariant } from '@/lib/actions/admin-products';
+import { getInventoryAlerts, AdminInventoryVariant } from '@/lib/actions/admin-products';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import { downloadCsv } from '@/lib/utils/csv-export';
@@ -197,13 +198,16 @@ export default function InventoryClient({ initialVariants }: Props) {
     setVariants((prev) => prev.map((v) => (v.id === id ? { ...v, inventory_quantity: qty } : v)));
 
     startTransition(async () => {
-      const res = await updateVariantInventory(id, qty);
+      const res = await adminApiFetch('/api/admin/inventory', {
+        method: 'PATCH',
+        body: { variantId: id, quantity: qty },
+      });
       setSavingId(null);
 
-      if (res.error) {
+      if (!res.success || res.error) {
         // Rollback on error
         setVariants((prev) => prev.map((v) => (v.id === id ? { ...v, inventory_quantity: originalQty } : v)));
-        showToast(`Failed to update: ${res.error}`, 'error');
+        showToast(`Failed to update: ${res.error || 'Unknown error'}`, 'error');
       } else {
         setSavedId(id);
         setEditingId(null);

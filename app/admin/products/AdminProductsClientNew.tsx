@@ -4,17 +4,7 @@ import React, { useState, useTransition, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  toggleProductActive,
-  toggleProductFeatured,
-  toggleProductVidyasPick,
-  deleteProduct,
-  bulkDeleteProducts,
-  bulkUpdateProducts,
-  bulkCreateProducts,
-  generateBulkDemoProducts,
-  duplicateProduct,
-} from '@/lib/actions/admin-products';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import type { AdminProduct, AdminCategory, BulkProductInput } from '@/lib/actions/admin-products';
 import {
   Search,
@@ -141,14 +131,17 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
       prev.map((p) => (p.id === id ? { ...p, is_active: updated } : p))
     );
     startTransition(async () => {
-      const res = await toggleProductActive(id, updated);
+      const res = await adminApiFetch('/api/admin/products', {
+        method: 'PATCH',
+        body: { action: 'toggleActive', id, is_active: updated },
+      });
       setTogglingId(null);
-      if (res?.error) {
+      if (!res.success || res.error) {
         // Rollback
         setProducts((prev) =>
           prev.map((p) => (p.id === id ? { ...p, is_active: current } : p))
         );
-        showToast(`Failed to update status: ${res.error}`, 'error');
+        showToast(`Failed to update status: ${res.error || 'Unknown error'}`, 'error');
       } else {
         showToast(updated ? 'Product published to store' : 'Product hidden from store');
         router.refresh();
@@ -163,12 +156,15 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
       prev.map((p) => (p.id === id ? { ...p, is_featured: updated } : p))
     );
     startTransition(async () => {
-      const res = await toggleProductFeatured(id, updated);
-      if (res?.error) {
+      const res = await adminApiFetch('/api/admin/products', {
+        method: 'PATCH',
+        body: { action: 'toggleFeatured', id, is_featured: updated },
+      });
+      if (!res.success || res.error) {
         setProducts((prev) =>
           prev.map((p) => (p.id === id ? { ...p, is_featured: current } : p))
         );
-        showToast(`Failed to update: ${res.error}`, 'error');
+        showToast(`Failed to update: ${res.error || 'Unknown error'}`, 'error');
       } else {
         showToast(updated ? 'Garment featured on homepage' : 'Garment removed from homepage');
         router.refresh();
@@ -183,12 +179,15 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
       prev.map((p) => (p.id === id ? { ...p, is_vidyas_pick: updated } : p))
     );
     startTransition(async () => {
-      const res = await toggleProductVidyasPick(id, updated);
-      if (res?.error) {
+      const res = await adminApiFetch('/api/admin/products', {
+        method: 'PATCH',
+        body: { action: 'toggleVidyasPick', id, is_vidyas_pick: updated },
+      });
+      if (!res.success || res.error) {
         setProducts((prev) =>
           prev.map((p) => (p.id === id ? { ...p, is_vidyas_pick: current } : p))
         );
-        showToast(`Failed to update: ${res.error}`, 'error');
+        showToast(`Failed to update: ${res.error || 'Unknown error'}`, 'error');
       } else {
         showToast(updated ? "Added to Vidhya's Picks collection" : "Removed from Vidhya's Picks");
         router.refresh();
@@ -202,9 +201,11 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
     if (!confirm(`Delete "${prod?.name || 'this product'}" and its variants? This cannot be undone.`)) return;
     setDeletingId(id);
     startTransition(async () => {
-      const res = await deleteProduct(id);
-      if (res?.error) {
-        showToast(`Failed to delete: ${res.error}`, 'error');
+      const res = await adminApiFetch(`/api/admin/products?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.success || res.error) {
+        showToast(`Failed to delete: ${res.error || 'Unknown error'}`, 'error');
         setDeletingId(null);
       } else {
         setProducts((prev) => prev.filter((p) => p.id !== id));
@@ -221,10 +222,13 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
     setDuplicatingId(id);
     const sourceProd = products.find((item) => item.id === id);
     startTransition(async () => {
-      const res = await duplicateProduct(id);
+      const res = await adminApiFetch('/api/admin/products', {
+        method: 'POST',
+        body: { action: 'duplicate', id },
+      });
       setDuplicatingId(null);
-      if (res?.error || !res?.data) {
-        showToast(`Failed to duplicate: ${res?.error || 'Unknown error'}`, 'error');
+      if (!res.success || res.error || !res.data) {
+        showToast(`Failed to duplicate: ${res.error || 'Unknown error'}`, 'error');
       } else {
         const p = res.data;
         const matchedCat = categories.find((c) => c.id === p.category_id);
@@ -285,10 +289,13 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
   async function handleBulkPublish(publish: boolean) {
     if (selectedIds.length === 0) return;
     setBulkActionLoading(true);
-    const res = await bulkUpdateProducts(selectedIds, { is_active: publish });
+    const res = await adminApiFetch('/api/admin/products', {
+      method: 'PATCH',
+      body: { action: 'bulkUpdate', ids: selectedIds, updates: { is_active: publish } },
+    });
     setBulkActionLoading(false);
-    if (res.error) {
-      showToast(`Bulk update error: ${res.error}`, 'error');
+    if (!res.success || res.error) {
+      showToast(`Bulk update error: ${res.error || 'Unknown error'}`, 'error');
     } else {
       setProducts((prev) =>
         prev.map((p) => (selectedIds.includes(p.id) ? { ...p, is_active: publish } : p))
@@ -305,10 +312,13 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
       return;
     }
     setBulkActionLoading(true);
-    const res = await bulkDeleteProducts(selectedIds);
+    const res = await adminApiFetch('/api/admin/products', {
+      method: 'DELETE',
+      body: { ids: selectedIds },
+    });
     setBulkActionLoading(false);
-    if (res.error) {
-      showToast(`Bulk delete error: ${res.error}`, 'error');
+    if (!res.success || res.error) {
+      showToast(`Bulk delete error: ${res.error || 'Unknown error'}`, 'error');
     } else {
       setProducts((prev) => prev.filter((p) => !selectedIds.includes(p.id)));
       showToast(`${selectedIds.length} garments deleted successfully`);
@@ -485,13 +495,16 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
       }
 
       setImportProgress(`Inserting ${productsToCreate.length} products into Supabase...`);
-      const res = await bulkCreateProducts(productsToCreate);
+      const res = await adminApiFetch('/api/admin/products', {
+        method: 'POST',
+        body: { action: 'bulkCreate', products: productsToCreate },
+      });
 
       if (!res.success) {
         throw new Error(res.error || 'Failed to import products');
       }
 
-      showToast(`Successfully imported ${res.count} garments!`);
+      showToast(`Successfully imported ${res.count ?? productsToCreate.length} garments!`);
       setShowImportModal(false);
       setCsvText('');
       window.location.reload();
@@ -510,13 +523,16 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
 
     try {
       const catParam = generatorCategory === 'all' ? undefined : generatorCategory;
-      const res = await generateBulkDemoProducts(generatorCount, catParam);
+      const res = await adminApiFetch('/api/admin/products', {
+        method: 'POST',
+        body: { action: 'generateDemo', count: generatorCount, categoryId: catParam },
+      });
 
       if (!res.success) {
         throw new Error(res.error || 'Failed to generate products');
       }
 
-      showToast(`Successfully created ${res.count} luxury garments!`);
+      showToast(`Successfully created ${res.count ?? generatorCount} luxury garments!`);
       setShowImportModal(false);
       window.location.reload();
     } catch (err: any) {

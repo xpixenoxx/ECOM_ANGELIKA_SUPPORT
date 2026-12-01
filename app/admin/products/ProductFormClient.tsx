@@ -30,7 +30,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
-import { createProduct, updateProduct, deleteProduct } from '@/lib/actions/admin-products';
+import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import type { AdminCategory } from '@/lib/actions/admin-products';
 
 interface Props {
@@ -459,9 +459,12 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
       return;
     }
     setDeleting(true);
+    setErrorMessage(null);
     startTransition(async () => {
-      const res = await deleteProduct(initialProduct.id);
-      if (res?.error) {
+      const res = await adminApiFetch(`/api/admin/products?id=${encodeURIComponent(initialProduct.id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.success || res.error) {
         setErrorMessage(res.error || 'Failed to delete product');
         setDeleting(false);
       } else {
@@ -515,24 +518,27 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
     startTransition(async () => {
       try {
         if (isNew) {
-          const res = await createProduct({
-            name: name.trim(),
-            slug: slug.trim(),
-            sku: sku.trim() || undefined,
-            auto_generated_sku: isAutoSku,
-            category_id: categoryId,
-            description: description.trim(),
-            price: minPrice,
-            compare_at_price: compareAtPrice ? Number(compareAtPrice) : undefined,
-            inventory_quantity: totalStock,
-            is_active: isActive,
-            is_featured: isFeatured,
-            is_vidyas_pick: isVidhyasPick,
-            images,
-            tags: tagList,
-            return_window_days: returnDays,
-            sizes: formattedVariants.map((v) => v.size),
-            variants: formattedVariants,
+          const res = await adminApiFetch('/api/admin/products', {
+            method: 'POST',
+            body: {
+              name: name.trim(),
+              slug: slug.trim(),
+              sku: sku.trim() || undefined,
+              auto_generated_sku: isAutoSku,
+              category_id: categoryId,
+              description: description.trim(),
+              price: minPrice,
+              compare_at_price: compareAtPrice ? Number(compareAtPrice) : undefined,
+              inventory_quantity: totalStock,
+              is_active: isActive,
+              is_featured: isFeatured,
+              is_vidyas_pick: isVidhyasPick,
+              images,
+              tags: tagList,
+              return_window_days: returnDays,
+              sizes: formattedVariants.map((v) => v.size),
+              variants: formattedVariants,
+            },
           });
 
           if (!res.success) {
@@ -542,28 +548,33 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
           }
 
           setSavedSuccess(true);
+          setSaving(false);
           router.refresh();
           setTimeout(() => {
             router.push('/admin/products');
-          }, 1000);
+          }, 900);
         } else {
-          const res = await updateProduct(initialProduct.id, {
-            name: name.trim(),
-            slug: slug.trim(),
-            sku: sku.trim() || undefined,
-            category_id: categoryId,
-            description: description.trim(),
-            price: minPrice,
-            compare_at_price: compareAtPrice ? Number(compareAtPrice) : undefined,
-            inventory_quantity: totalStock,
-            is_active: isActive,
-            is_featured: isFeatured,
-            is_vidyas_pick: isVidhyasPick,
-            images,
-            tags: tagList,
-            return_window_days: returnDays,
-            sizes: formattedVariants.map((v) => v.size),
-            variants: formattedVariants,
+          const res = await adminApiFetch('/api/admin/products', {
+            method: 'PATCH',
+            body: {
+              id: initialProduct.id,
+              name: name.trim(),
+              slug: slug.trim(),
+              sku: sku.trim() || undefined,
+              category_id: categoryId,
+              description: description.trim(),
+              price: minPrice,
+              compare_at_price: compareAtPrice ? Number(compareAtPrice) : undefined,
+              inventory_quantity: totalStock,
+              is_active: isActive,
+              is_featured: isFeatured,
+              is_vidyas_pick: isVidhyasPick,
+              images,
+              tags: tagList,
+              return_window_days: returnDays,
+              sizes: formattedVariants.map((v) => v.size),
+              variants: formattedVariants,
+            },
           });
 
           if (!res.success) {
@@ -573,12 +584,12 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
           }
 
           setSavedSuccess(true);
-          router.refresh();
-          setTimeout(() => setSavedSuccess(false), 3000);
           setSaving(false);
+          router.refresh();
+          setTimeout(() => setSavedSuccess(false), 3500);
         }
       } catch (err: any) {
-        setErrorMessage(err.message || 'An unexpected error occurred');
+        setErrorMessage(err?.message || 'An unexpected error occurred');
         setSaving(false);
       }
     });
@@ -668,6 +679,13 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
           </button>
         </div>
       </div>
+
+      {savedSuccess && (
+        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2 font-medium">
+          <Check className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+          <span>{isNew ? 'Garment published successfully!' : 'Changes saved and synced to the storefront!'}</span>
+        </div>
+      )}
 
       {errorMessage && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
