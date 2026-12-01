@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useId } from 'react';
+import React, { useState, useId, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils/cn';
 import { SocialIcon } from '@/components/ui/SocialIcon';
@@ -53,7 +53,7 @@ export const BOUTIQUE_DEFAULT_COLUMNS: FooterColumnItem[] = [
 ];
 
 export const BOUTIQUE_DEFAULT_ABOUT_TEXT =
-  'Angelika Fashions is an independent Indian luxury couture house, proudly celebrating heritage handlooms and contemporary silhouettes. Founded by designer Vidhya, every drape is crafted with timeless artistry for the modern woman.';
+  'Angelika Fashions is an independent Indian luxury couture house celebrating heritage handlooms and contemporary silhouettes, crafted by designer Vidhya.';
 
 export const BOUTIQUE_DEFAULT_BOTTOM_LINKS: FooterLinkItem[] = [
   { label: 'Terms of Service', href: '/terms' },
@@ -64,23 +64,9 @@ export const BOUTIQUE_DEFAULT_BOTTOM_LINKS: FooterLinkItem[] = [
   { label: 'Accessibility', href: '/accessibility' },
 ];
 
-export const BOUTIQUE_DEFAULT_REGIONS: string[] = [
-  'India (INR ₹)',
-  'United Arab Emirates (AED د.إ)',
-  'United Kingdom (GBP £)',
-  'United States (USD $)',
-];
+export const BOUTIQUE_DEFAULT_REGIONS: string[] = ['India (INR ₹)'];
 
 const DEFAULT_SOCIAL_LINKS: FooterSocialItem[] = [
-  {
-    id: 'social-fb',
-    platform: 'facebook',
-    icon: 'facebook',
-    href: 'https://facebook.com/angelikafashions',
-    label: 'Facebook',
-    handle: 'Angelika Fashions',
-    enabled: true,
-  },
   {
     id: 'social-ig',
     platform: 'instagram',
@@ -97,15 +83,6 @@ const DEFAULT_SOCIAL_LINKS: FooterSocialItem[] = [
     href: 'https://wa.me/919704644780',
     label: 'WhatsApp Concierge',
     handle: 'Chat with Vidhya',
-    enabled: true,
-  },
-  {
-    id: 'social-yt',
-    platform: 'youtube',
-    icon: 'youtube',
-    href: 'https://youtube.com/angelikafashions',
-    label: 'YouTube',
-    handle: 'Angelika Fashions',
     enabled: true,
   },
 ];
@@ -152,6 +129,13 @@ const FOOTER_PATTERN_CLASSES: Record<ResolvedFooterTheme, string> = {
   'obsidian-grid': 'couture-footer-obsidian-grid',
 };
 
+const QUICK_BAR_LINKS: FooterLinkItem[] = [
+  { label: 'Shop', href: '/shop' },
+  { label: 'Track Order', href: '/track-order' },
+  { label: 'Returns', href: '/returns' },
+  { label: 'Contact', href: '/contact' },
+];
+
 export function Footer({
   className,
   content,
@@ -162,14 +146,14 @@ export function Footer({
   socialWhatsapp,
   socialYoutube,
 }: FooterProps) {
-  const regionSelectId = useId();
-  const isLegacy = isLegacyUnmigratedFooter(content);
+  const panelId = useId();
+  const footerRef = useRef<HTMLElement>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
 
+  const isLegacy = isLegacyUnmigratedFooter(content);
   const rawBrandName = content?.brandName?.trim() || siteName?.trim() || 'Angelika';
-  const watermarkText = (content?.watermarkText?.trim() || rawBrandName || 'ANGELIKA').toUpperCase();
-  const watermarkSubtitle =
-    content?.watermarkSubtitle?.trim() || 'HANDCRAFTED INDIAN COUTURE';
-  const showWatermark = content?.showWatermark !== false;
+  const brandWordmark = rawBrandName.toUpperCase();
   const patternKey = resolveFooterPattern(content?.backgroundPattern);
   const patternClass = FOOTER_PATTERN_CLASSES[patternKey];
   const isDark = patternKey === 'obsidian-grid';
@@ -189,15 +173,16 @@ export function Footer({
       : BOUTIQUE_DEFAULT_COLUMNS;
 
   const cleanLiveWa = (socialWhatsapp || contactWhatsapp || '').replace(/[^0-9]/g, '');
+  const normalizedWaDigits = cleanLiveWa.length === 10 ? `91${cleanLiveWa}` : cleanLiveWa;
   const fallbackWaHref =
-    cleanLiveWa && cleanLiveWa !== '919876543210'
-      ? `https://wa.me/${cleanLiveWa}`
+    normalizedWaDigits && normalizedWaDigits !== '919876543210'
+      ? `https://wa.me/${normalizedWaDigits}`
       : 'https://wa.me/919704644780';
 
   const socialOverrideByPlatform: Record<string, string | undefined> = {
     instagram: socialInstagram,
     facebook: socialFacebook,
-    whatsapp: socialWhatsapp || (cleanLiveWa ? fallbackWaHref : undefined),
+    whatsapp: socialWhatsapp || (normalizedWaDigits ? fallbackWaHref : undefined),
     youtube: socialYoutube,
   };
 
@@ -214,24 +199,19 @@ export function Footer({
       if (href.includes('919876543210')) {
         href = fallbackWaHref;
       }
-      if (!href && socialOverrideByPlatform[key]) {
+      if (socialOverrideByPlatform[key]) {
         href = socialOverrideByPlatform[key]!;
+      }
+      // Drop generic placeholder links that were never connected to real pages
+      if (
+        href === 'https://facebook.com/angelikafashions' ||
+        href === 'https://youtube.com/angelikafashions'
+      ) {
+        href = '';
       }
       return { ...s, href };
     })
     .filter((s) => Boolean(s.href));
-
-  const regionOptions =
-    Array.isArray(content?.regionOptions) && content.regionOptions.length > 0
-      ? content.regionOptions
-      : BOUTIQUE_DEFAULT_REGIONS;
-
-  const initialRegion = content?.regionLabel?.trim() || regionOptions[0] || 'India (INR ₹)';
-  const [selectedRegion, setSelectedRegion] = useState(initialRegion);
-
-  const activeRegionValue = regionOptions.includes(selectedRegion)
-    ? selectedRegion
-    : initialRegion;
 
   const resolvedPaymentOptions: FooterPaymentOptions = {
     ...DEFAULT_PAYMENT_OPTIONS,
@@ -252,25 +232,73 @@ export function Footer({
       ? '© 2026 Angelika Fashions.'
       : content.copyright.trim();
 
-  const showRegionSelector = content?.showRegionSelector !== false;
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const handleOpen = useCallback(() => {
+    clearCloseTimer();
+    setIsOpen(true);
+  }, [clearCloseTimer]);
+
+  const handleCloseDelayed = useCallback(() => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setIsOpen(false);
+    }, 150);
+  }, [clearCloseTimer]);
+
+  const handleImmediateClose = useCallback(() => {
+    clearCloseTimer();
+    setIsOpen(false);
+  }, [clearCloseTimer]);
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, [clearCloseTimer]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleImmediateClose();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (footerRef.current && !footerRef.current.contains(e.target as Node)) {
+        handleImmediateClose();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [isOpen, handleImmediateClose]);
 
   const columnsGridClass =
-    columns.length === 1
+    columns.length <= 1
       ? 'grid-cols-1'
       : columns.length === 2
-      ? 'grid-cols-2 gap-x-10 sm:gap-x-16 gap-y-10'
-      : columns.length === 3
-      ? 'grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-10'
-      : 'grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-10';
+      ? 'grid-cols-2 gap-x-8 sm:gap-x-12 gap-y-6'
+      : 'grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-6';
 
   const scrollToTop = () => {
+    handleImmediateClose();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
     <footer
+      ref={footerRef}
+      onMouseEnter={handleOpen}
+      onMouseLeave={handleCloseDelayed}
       className={cn(
-        'relative overflow-hidden border-t-[1.5px]',
+        'relative z-30 border-t',
         isDark
           ? 'text-[#FAF6F0] border-[#C9A84C]/35'
           : 'text-[#1A1512] border-[#C4AC82]',
@@ -278,233 +306,203 @@ export function Footer({
         className
       )}
     >
-      {/* Top Champagne-Gold Couture Hairline Accent */}
+      {/* ═══════════════════════════════════════════════════════════════════════
+          UPWARD-ONLY REVEAL DRAWER (Anchored at bottom-full; never expands down)
+         ═══════════════════════════════════════════════════════════════════════ */}
       <div
-        aria-hidden="true"
-        className="pointer-events-none h-[2px] w-full bg-gradient-to-r from-transparent via-[#B8922E] to-transparent opacity-80"
-      />
-
-      {/* Flowing Saree Pallu Silk Contour Ribbons (Graceful Women's Couture Depth) */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 1440 320"
-        preserveAspectRatio="none"
+        id={panelId}
+        role="region"
+        aria-label={`${rawBrandName} footer details`}
+        aria-hidden={!isOpen}
+        {...(!isOpen ? ({ inert: '' } as any) : {})}
+        data-open={isOpen ? 'true' : 'false'}
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-0 h-[340px] w-full',
-          isDark ? 'opacity-35' : 'opacity-65'
+          'footer-upward-panel absolute inset-x-0 bottom-full z-40 border-t shadow-[0_-18px_48px_rgba(20,16,12,0.14)] backdrop-blur-md',
+          isDark
+            ? 'bg-[#15120F]/96 text-[#FAF6F0] border-[#C9A84C]/35'
+            : 'bg-[#F7F1E6]/96 text-[#1A1512] border-[#C4AC82]'
         )}
       >
-        <defs>
-          <linearGradient id="angelika-footer-silk-thread" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#B8922E" stopOpacity="0" />
-            <stop offset="28%" stopColor="#A67C28" stopOpacity="0.34" />
-            <stop offset="64%" stopColor="#C48F78" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#B8922E" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M-60 210 C 260 60, 560 280, 920 130 C 1140 40, 1300 185, 1500 95"
-          fill="none"
-          stroke="url(#angelika-footer-silk-thread)"
-          strokeWidth="1.4"
+        <div
+          aria-hidden="true"
+          className="pointer-events-none h-[1.5px] w-full bg-gradient-to-r from-transparent via-[#B8922E] to-transparent opacity-80"
         />
-        <path
-          d="M-60 236 C 280 92, 580 302, 940 156 C 1160 70, 1315 208, 1500 124"
-          fill="none"
-          stroke="url(#angelika-footer-silk-thread)"
-          strokeWidth="1.05"
-          strokeDasharray="4 7"
-        />
-      </svg>
 
-      <div className="relative z-10 max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 pt-14 sm:pt-16 pb-8 sm:pb-10">
-        {/* TOP ROW: Asymmetric Editorial Columns + Boutique Bio & Socials */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-y-12 lg:gap-x-12 items-start">
-          {/* Left & Middle: Open Editorial Link Columns */}
-          <nav
-            aria-label="Footer"
-            className={cn('lg:col-span-7 grid', columnsGridClass)}
-          >
-            {columns.map((column) => (
-              <div key={column.id || column.title}>
-                <h2
-                  className={cn(
-                    'text-[11.5px] font-bold uppercase tracking-[0.24em] mb-5 pb-2.5 border-b',
-                    isDark
-                      ? 'text-[#E6C770] border-[#C9A84C]/25'
-                      : 'text-[#6B4D09] border-[#C5AE84]'
-                  )}
-                >
-                  {column.title}
-                </h2>
-                <ul className="space-y-3.5">
-                  {column.links.map((link, idx) => {
-                    const isExternal =
-                      link.external ||
-                      /^https?:\/\//i.test(link.href || '');
-
-                    const linkClasses = cn(
-                      'inline-flex items-center gap-2 text-[14px] font-medium hover:translate-x-0.5 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9E7820]',
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-6 sm:py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-y-6 lg:gap-x-10 items-start">
+            {/* Navigation Columns */}
+            <nav aria-label="Footer navigation" className={cn('lg:col-span-6 grid', columnsGridClass)}>
+              {columns.map((column) => (
+                <div key={column.id || column.title}>
+                  <h2
+                    className={cn(
+                      'text-[10.5px] font-bold uppercase tracking-[0.22em] mb-3 pb-1.5 border-b',
                       isDark
-                        ? 'text-[#E4DCD0] hover:text-[#FAF6F0]'
-                        : 'text-[#231D17] hover:text-[#6B4D09]'
-                    );
+                        ? 'text-[#E6C770] border-[#C9A84C]/25'
+                        : 'text-[#6B4D09] border-[#C5AE84]/80'
+                    )}
+                  >
+                    {column.title}
+                  </h2>
+                  <ul className="space-y-2">
+                    {column.links.map((link, idx) => {
+                      const isExternal = link.external || /^https?:\/\//i.test(link.href || '');
+                      const linkClasses = cn(
+                        'inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E7820]',
+                        isDark
+                          ? 'text-[#E4DCD0] hover:text-[#FAF6F0]'
+                          : 'text-[#231D17] hover:text-[#6B4D09]'
+                      );
+                      return (
+                        <li key={`${link.href}-${link.label}-${idx}`}>
+                          {isExternal ? (
+                            <a
+                              href={link.href || '#'}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={handleImmediateClose}
+                              className={linkClasses}
+                            >
+                              <span>{link.label}</span>
+                            </a>
+                          ) : (
+                            <Link
+                              href={link.href || '/'}
+                              onClick={handleImmediateClose}
+                              className={linkClasses}
+                            >
+                              <span>{link.label}</span>
+                            </Link>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
 
-                    const badgeClasses = cn(
-                      'text-[9px] font-bold uppercase tracking-[0.14em] px-1.5 py-0.5 border rounded-xs',
-                      isDark
-                        ? 'border-[#D8B454]/45 text-[#E6C770]'
-                        : 'border-[#B8922E]/60 text-[#6B4D09] bg-[#FFFDF9]/70'
-                    );
-
-                    return (
-                      <li key={`${link.href}-${link.label}-${idx}`}>
-                        {isExternal ? (
-                          <a
-                            href={link.href || '#'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={linkClasses}
-                          >
-                            <span>{link.label}</span>
-                            {link.badge && <span className={badgeClasses}>{link.badge}</span>}
-                          </a>
-                        ) : (
-                          <Link href={link.href || '/'} className={linkClasses}>
-                            <span>{link.label}</span>
-                            {link.badge && <span className={badgeClasses}>{link.badge}</span>}
-                          </Link>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </nav>
-
-          {/* Right: Editorial Boutique Bio & Sculpted Social Medallions (Small wordmark removed in favor of monumental watermark below) */}
-          <div
-            className={cn(
-              'lg:col-span-5 flex flex-col items-start lg:pl-8 lg:border-l',
-              isDark ? 'lg:border-[#C9A84C]/22' : 'lg:border-[#C5AE84]'
-            )}
-          >
-            <div className="inline-flex items-center gap-2.5 mb-3.5">
-              <span className="h-[1.5px] w-6 bg-[#9E7820]" aria-hidden="true" />
-              <span
-                className={cn(
-                  'text-[11px] font-bold uppercase tracking-[0.24em]',
-                  isDark ? 'text-[#E6C770]' : 'text-[#6B4D09]'
-                )}
-              >
-                The House of {rawBrandName}
-              </span>
-            </div>
-
-            <p
+            {/* Right: House Bio & Payment Trust */}
+            <div
               className={cn(
-                'text-[14.5px] leading-[1.8] font-normal max-w-[480px]',
-                isDark ? 'text-[#EAE3D8]' : 'text-[#2B241C]'
+                'lg:col-span-6 flex flex-col justify-between gap-4 lg:pl-8 lg:border-l',
+                isDark ? 'lg:border-[#C9A84C]/22' : 'lg:border-[#C5AE84]/80'
               )}
             >
-              {aboutText}
-              {readMoreLabel && readMoreHref && (
-                <>
-                  {' '}
-                  <Link
-                    href={readMoreHref}
-                    aria-label={`${readMoreLabel} about ${rawBrandName}`}
-                    className={cn(
-                      'font-bold underline underline-offset-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#9E7820]',
-                      isDark
-                        ? 'text-[#E6C770] decoration-[#D8B454]/70 hover:text-[#FAF6F0]'
-                        : 'text-[#6B4D09] decoration-[#9E7820]/70 hover:text-[#14110E]'
-                    )}
-                  >
-                    {readMoreLabel}
-                  </Link>
-                </>
-              )}
-            </p>
-
-            {/* Clean Sculpted Social Medallions */}
-            {activeSocials.length > 0 && (
-              <div className="mt-6 flex items-center gap-3 flex-wrap">
-                {activeSocials.map((social, idx) => (
-                  <a
-                    key={social.id || `${social.platform}-${idx}`}
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={social.label || social.platform}
-                    className={cn(
-                      'inline-flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E7820]',
-                      isDark
-                        ? 'border-[#C9A84C]/35 bg-[#1D1814]/80 text-[#FAF6F0] hover:border-[#E5C56B] hover:bg-[#D8B454] hover:text-[#14110E]'
-                        : 'border-[#BDA478] bg-[#FFFDF9] text-[#231D17] shadow-2xs hover:border-[#171310] hover:bg-[#171310] hover:text-[#F2D991]'
-                    )}
-                  >
-                    <SocialIcon
-                      platform={(social.icon || social.platform) as any}
-                      size="md"
-                      className="h-[17px] w-[17px]"
-                    />
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* UTILITY ROW: Region Selector & Copyright (Left) + Payment Cards & Policy Links (Right) */}
-        <div
-          className={cn(
-            'mt-12 sm:mt-14 pt-8 border-t flex flex-col lg:flex-row lg:items-end justify-between gap-8',
-            isDark ? 'border-[#C9A84C]/22' : 'border-[#C5AE84]'
-          )}
-        >
-          {/* Bottom-Left: Crisp Tailored Region Selector + Copyright */}
-          <div className="flex flex-col items-start gap-4">
-            {showRegionSelector && (
-              <div className="relative inline-flex items-center">
-                <label htmlFor={regionSelectId} className="sr-only">
-                  Country and currency
-                </label>
-                <select
-                  id={regionSelectId}
-                  name="boutique-region"
-                  value={activeRegionValue}
-                  onChange={(e) => setSelectedRegion(e.target.value)}
+              <div>
+                <p
                   className={cn(
-                    'boutique-region-select',
-                    !isDark && '!border-[#BDA478] !bg-[#FFFDF9] !text-[#1A1512] shadow-2xs'
+                    'text-[10.5px] font-bold uppercase tracking-[0.22em] mb-2',
+                    isDark ? 'text-[#E6C770]' : 'text-[#6B4D09]'
                   )}
                 >
-                  {regionOptions.map((region) => (
-                    <option key={region} value={region}>
-                      {region}
-                    </option>
-                  ))}
-                </select>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="pointer-events-none absolute right-3.5 h-3.5 w-3.5 text-[#222222]"
+                  The House of {rawBrandName}
+                </p>
+                <p
+                  className={cn(
+                    'text-[13px] leading-relaxed max-w-[520px]',
+                    isDark ? 'text-[#EAE3D8]' : 'text-[#2B241C]'
+                  )}
                 >
-                  <path d="M4 6l4 4 4-4" />
-                </svg>
+                  {aboutText}
+                  {readMoreLabel && readMoreHref && (
+                    <>
+                      {' '}
+                      <Link
+                        href={readMoreHref}
+                        onClick={handleImmediateClose}
+                        className={cn(
+                          'font-semibold underline underline-offset-4 transition-colors',
+                          isDark ? 'text-[#E6C770] hover:text-[#FAF6F0]' : 'text-[#6B4D09] hover:text-[#14110E]'
+                        )}
+                      >
+                        {readMoreLabel}
+                      </Link>
+                    </>
+                  )}
+                </p>
               </div>
-            )}
 
+              {activePaymentBadges.length > 0 && (
+                <ul aria-label="Accepted payment methods" className="flex flex-wrap items-center gap-1.5">
+                  {activePaymentBadges.map((badge) => (
+                    <li
+                      key={badge.key}
+                      className={!isDark ? 'shadow-2xs rounded-[3px] overflow-hidden' : undefined}
+                    >
+                      <PaymentCardBadge type={badge.key} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div
+                className={cn(
+                  'pt-3 border-t flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11.5px] font-medium',
+                  isDark
+                    ? 'border-[#C9A84C]/20 text-[#C5BAAB]'
+                    : 'border-[#C5AE84]/70 text-[#473D32]'
+                )}
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {bottomLinks.map((link, idx) => (
+                    <Link
+                      key={`${link.href}-${link.label}-${idx}`}
+                      href={link.href || '/'}
+                      onClick={handleImmediateClose}
+                      className={cn(
+                        'transition-colors duration-150',
+                        isDark ? 'hover:text-[#FAF6F0]' : 'hover:text-[#14110E]'
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </div>
+
+                {content?.showScrollTop !== false && (
+                  <button
+                    type="button"
+                    onClick={scrollToTop}
+                    className={cn(
+                      'inline-flex items-center gap-1 font-semibold transition-colors cursor-pointer',
+                      isDark ? 'text-[#E6C770] hover:text-[#FAF6F0]' : 'text-[#6B4D09] hover:text-[#14110E]'
+                    )}
+                    aria-label="Scroll back to top"
+                  >
+                    <span>{content?.scrollTopText || 'Top'}</span>
+                    <span aria-hidden="true">↑</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          COMPACT SINGLE-BAR FOOTER (Always visible at bottom)
+         ═══════════════════════════════════════════════════════════════════════ */}
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 pr-16 sm:pr-20 md:pr-24 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Left: Clean Brand Wordmark + Copyright */}
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              href="/"
+              className={cn(
+                'font-cormorant text-[17px] sm:text-[19px] font-semibold uppercase tracking-[0.26em] leading-none transition-opacity hover:opacity-80',
+                isDark ? 'text-[#FAF6F0]' : 'text-[#14110E]'
+              )}
+            >
+              {brandWordmark}
+            </Link>
+            <span
+              aria-hidden="true"
+              className={cn('hidden sm:inline-block h-3.5 w-px', isDark ? 'bg-[#C9A84C]/35' : 'bg-[#BDA478]')}
+            />
             <p
               className={cn(
-                'text-[12px] font-semibold tracking-[0.02em]',
+                'hidden sm:block text-[11.5px] font-medium truncate',
                 isDark ? 'text-[#C5BAAB]' : 'text-[#473D32]'
               )}
             >
@@ -512,102 +510,75 @@ export function Footer({
             </p>
           </div>
 
-          {/* Bottom-Right: Payment Card Badges + Policy Links */}
-          <div className="flex flex-col items-start lg:items-end gap-4">
-            {activePaymentBadges.length > 0 && (
-              <ul
-                aria-label="Accepted payment methods"
-                className="flex flex-wrap items-center gap-1.5 lg:justify-end"
+          {/* Center: Clean Essential Storefront Links */}
+          <nav aria-label="Footer quick links" className="hidden md:flex items-center gap-6">
+            {QUICK_BAR_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href || '/'}
+                className={cn(
+                  'text-[11.5px] font-medium uppercase tracking-[0.14em] transition-colors',
+                  isDark
+                    ? 'text-[#E4DCD0] hover:text-[#E6C770]'
+                    : 'text-[#3B3228] hover:text-[#6B4D09]'
+                )}
               >
-                {activePaymentBadges.map((badge) => (
-                  <li key={badge.key} className={!isDark ? 'shadow-2xs rounded-[3px] overflow-hidden' : undefined}>
-                    <PaymentCardBadge type={badge.key} />
-                  </li>
-                ))}
-              </ul>
-            )}
+                {item.label}
+              </Link>
+            ))}
+          </nav>
 
-            <div
+          {/* Right: Social Icons + Hover/Tap Upward Toggle Pill */}
+          <div className="flex items-center gap-2.5 ml-auto md:ml-0">
+            {activeSocials.map((social, idx) => (
+              <a
+                key={social.id || `${social.platform}-${idx}`}
+                href={social.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={social.label || social.platform}
+                className={cn(
+                  'inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E7820]',
+                  isDark
+                    ? 'border-[#C9A84C]/35 bg-[#1D1814]/80 text-[#FAF6F0] hover:border-[#E5C56B] hover:bg-[#D8B454] hover:text-[#14110E]'
+                    : 'border-[#BDA478] bg-[#FFFDF9] text-[#231D17] hover:border-[#171310] hover:bg-[#171310] hover:text-[#F2D991]'
+                )}
+              >
+                <SocialIcon platform={(social.icon || social.platform) as any} size="sm" className="h-3.5 w-3.5" />
+              </a>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => setIsOpen((prev) => !prev)}
+              aria-expanded={isOpen}
+              aria-controls={panelId}
               className={cn(
-                'flex flex-wrap items-center gap-x-5 gap-y-2 lg:justify-end text-[12px] font-semibold',
-                isDark ? 'text-[#C5BAAB]' : 'text-[#473D32]'
+                'inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E7820]',
+                isDark
+                  ? 'border-[#C9A84C]/45 bg-[#1D1814]/80 text-[#E6C770] hover:bg-[#C9A84C] hover:text-[#14110E]'
+                  : 'border-[#BDA478] bg-[#FFFDF9] text-[#231D17] hover:border-[#171310] hover:bg-[#171310] hover:text-[#F2D991]'
               )}
             >
-              {bottomLinks.map((link, idx) => (
-                <Link
-                  key={`${link.href}-${link.label}-${idx}`}
-                  href={link.href || '/'}
-                  className={cn(
-                    'transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E7820]',
-                    isDark ? 'hover:text-[#FAF6F0]' : 'hover:text-[#14110E]'
-                  )}
-                >
-                  {link.label}
-                </Link>
-              ))}
-
-              {content?.showScrollTop === true && (
-                <button
-                  type="button"
-                  onClick={scrollToTop}
-                  className={cn(
-                    'inline-flex items-center gap-1 font-bold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9E7820]',
-                    isDark ? 'text-[#E6C770] hover:text-[#FAF6F0]' : 'text-[#6B4D09] hover:text-[#14110E]'
-                  )}
-                  aria-label="Scroll back to top"
-                >
-                  <span>{content.scrollTopText || 'Top'}</span>
-                  <span aria-hidden="true">↑</span>
-                </button>
-              )}
-            </div>
+              <span>{isOpen ? 'Close' : 'More'}</span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={cn(
+                  'h-3 w-3 transition-transform duration-200',
+                  isOpen ? 'rotate-180' : 'rotate-0'
+                )}
+              >
+                <path d="M4 10l4-4 4 4" />
+              </svg>
+            </button>
           </div>
         </div>
-
-        {/* MONUMENTAL BLIND-EMBOSSED COUTURE WATERMARK TITLE (Replaces standard wordmark) */}
-        {showWatermark && (
-          <div
-            aria-hidden="true"
-            className={cn(
-              'mt-10 sm:mt-12 pt-8 sm:pt-10 border-t select-none pointer-events-none',
-              isDark ? 'border-[#C9A84C]/22' : 'border-[#C5AE84]/80'
-            )}
-          >
-            {watermarkSubtitle && (
-              <div className="flex items-center justify-center gap-3 mb-2 sm:mb-3">
-                <span
-                  className={cn(
-                    'h-px w-8 sm:w-16 bg-gradient-to-r from-transparent',
-                    isDark ? 'to-[#D8B454]/55' : 'to-[#9E7820]/65'
-                  )}
-                />
-                <span
-                  className={cn(
-                    'text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.38em] text-center',
-                    isDark ? 'text-[#D8B454]/80' : 'text-[#7A580D]'
-                  )}
-                >
-                  ◆ {watermarkSubtitle} ◆
-                </span>
-                <span
-                  className={cn(
-                    'h-px w-8 sm:w-16 bg-gradient-to-l from-transparent',
-                    isDark ? 'to-[#D8B454]/55' : 'to-[#9E7820]/65'
-                  )}
-                />
-              </div>
-            )}
-
-            <p
-              className={cn(
-                'text-center font-bold uppercase leading-[0.88] tracking-[0.2em] text-[clamp(3.15rem,13.6vw,12rem)] w-full overflow-hidden',
-                isDark ? 'angelika-footer-watermark-dark' : 'angelika-footer-watermark'
-              )}
-            >
-              {watermarkText}
-            </p>
-          </div>
-        )}
       </div>
     </footer>
   );
@@ -619,8 +590,8 @@ export interface SimpleFooterProps {
 
 export function SimpleFooter({ className }: SimpleFooterProps) {
   return (
-    <footer className={cn('couture-footer-champagne-grid text-[#473D32] border-t border-[#C4AC82] py-6', className)}>
-      <div className="max-w-[1440px] mx-auto px-6 sm:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[12px] font-medium">
+    <footer className={cn('couture-footer-champagne-grid text-[#473D32] border-t border-[#C4AC82] py-4', className)}>
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[12px] font-medium">
         <p>© 2026 Angelika Fashions.</p>
         <div className="flex items-center gap-5">
           <Link href="/terms" className="hover:text-[#14110E] transition-colors">
