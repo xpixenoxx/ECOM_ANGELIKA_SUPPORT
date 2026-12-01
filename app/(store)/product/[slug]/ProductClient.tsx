@@ -17,6 +17,7 @@ import {
   ZoomIn,
   MessageCircle,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
@@ -24,6 +25,7 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { AuthModal } from '@/components/ui/AuthModal';
 import { ProductCard } from '@/components/ui/Card';
 import { ProductCompareModal } from '@/components/composite/ProductCompareModal';
+import { WriteReviewForm } from '@/components/composite/Reviews/WriteReviewForm';
 import { cn } from '@/lib/utils/cn';
 import type { ClientProductData, ProductCardData } from '@/lib/actions/products';
 import type { Review, ReviewSummary } from '@/lib/actions/reviews';
@@ -70,6 +72,8 @@ function attachDialogLightDismiss(dialog: HTMLDialogElement | null) {
 export function ProductClient({
   product,
   relatedProducts,
+  reviews = [],
+  reviewSummary,
 }: ProductClientProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -343,12 +347,13 @@ export function ProductClient({
     <div className="min-h-screen bg-[#FFFFFF] text-[#1A1A1A] pb-24 lg:pb-16">
       {/* ═══════════════════════════════════════════════════════════════════════
           PRIMARY EDITORIAL SPLIT: 2-Column Seamless Lookbook + Sticky Info Rail
-          Target Reference: 561.92px × 773.18px image cards + 396.93px content rail
+          Responsive tracks avoid fixed-width overflow < 1565px while preserving
+          561.92px × 773.18px cards + 440.93px rail at full editorial width.
          ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="w-full bg-[#FFFFFF]">
-        <div className="w-full max-w-[1565px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_440.93px] xl:grid-cols-[1123.84px_440.93px] justify-center">
+      <section className="w-full bg-[#FFFFFF] overflow-x-clip">
+        <div className="w-full max-w-[1565px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_clamp(340px,28.5vw,440.93px)] xl:grid-cols-[minmax(0,1123.84px)_clamp(380px,28.18vw,440.93px)]">
           {/* ── LEFT: EDITORIAL PHOTOGRAPHY GRID (Desktop 2-col / Mobile Swipe) ── */}
-          <div className="bg-[#FFFFFF] xl:w-[1123.84px] mx-auto w-full">
+          <div className="bg-[#FFFFFF] min-w-0 max-w-[1123.84px] mx-auto w-full">
             {/* Mobile Horizontal Snap Carousel (< lg) */}
             <div className="lg:hidden relative bg-[#F3EFEA]">
               <div
@@ -406,10 +411,10 @@ export function ProductClient({
             {/* Desktop 2-Column Editorial Grid (>= lg) */}
             <div
               className={cn(
-                'hidden lg:grid bg-[#FFFFFF]',
+                'hidden lg:grid bg-[#FFFFFF] min-w-0',
                 galleryImages.length === 1
                   ? 'grid-cols-1'
-                  : 'grid-cols-2 xl:grid-cols-[561.92px_561.92px]'
+                  : 'grid-cols-2'
               )}
             >
               {galleryImages.map((img, idx) => (
@@ -418,7 +423,7 @@ export function ProductClient({
                   type="button"
                   onClick={() => openLightbox(idx)}
                   className={cn(
-                    'group relative w-full xl:w-[561.92px] xl:h-[773.18px] aspect-[561.92/773.18] bg-[#F3EFEA] overflow-hidden cursor-zoom-in text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1A1A1A]',
+                    'group relative w-full min-w-0 aspect-[561.92/773.18] bg-[#F3EFEA] overflow-hidden cursor-zoom-in text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1A1A1A]',
                     galleryImages.length === 1 && 'max-w-[561.92px] mx-auto'
                   )}
                   style={{
@@ -431,7 +436,7 @@ export function ProductClient({
                     src={img.src}
                     alt={img.alt}
                     fill
-                    sizes="(min-width: 1280px) 561.92px, (min-width: 1024px) 36vw, 100vw"
+                    sizes="(min-width: 1565px) 562px, (min-width: 1024px) 36vw, 100vw"
                     priority={idx < 2}
                     fetchPriority={idx < 2 ? 'high' : undefined}
                     loading={idx < 2 ? 'eager' : 'lazy'}
@@ -450,12 +455,11 @@ export function ProductClient({
           </div>
 
           {/* ── RIGHT: STICKY ULTRA-MINIMAL LUXURY INFO RAIL ── */}
-          <aside className="bg-[#FFFFFF] lg:sticky lg:top-[84px] lg:self-start w-full lg:w-[440.93px] lg:min-w-[440.93px] lg:max-w-[440.93px]">
+          <aside className="bg-[#FFFFFF] lg:sticky lg:top-[84px] lg:self-start w-full min-w-0 [container-type:inline-size]">
             <div
-              className="ProductDetailDescription__product-detail-description ProductDetailDescription__product-detail-description--JpCc1 pt-[40px] pr-[20px] pb-[24px] pl-[24px] w-full"
+              className="ProductDetailDescription__product-detail-description ProductDetailDescription__product-detail-description--JpCc1 pt-7 lg:pt-[40px] px-5 sm:px-6 lg:pr-[28px] pb-[24px] lg:pl-[28px] w-full max-w-[440.93px] mx-auto lg:mx-0 min-w-0"
               style={{
                 boxSizing: 'border-box',
-                maxWidth: '440.93px',
               }}
             >
               {/* Minimal Breadcrumb Eyebrow */}
@@ -479,8 +483,8 @@ export function ProductClient({
               </nav>
 
               {/* Title + Minimal Outline Heart Wishlist Button */}
-              <div className="flex items-start justify-between gap-4">
-                <h1 className="text-[16px] sm:text-[17px] font-medium tracking-[-0.01em] text-[#1A1A1A] leading-snug">
+              <div className="flex items-start justify-between gap-3 min-w-0">
+                <h1 className="min-w-0 flex-1 break-words text-[17px] sm:text-[18px] font-medium tracking-[-0.01em] text-[#1A1A1A] leading-snug">
                   {product.name}
                 </h1>
                 <button
@@ -488,7 +492,7 @@ export function ProductClient({
                   onClick={handleToggleWishlist}
                   aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
                   aria-pressed={isWishlisted}
-                  className="flex-shrink-0 -mr-1.5 -mt-1 p-1.5 rounded-full text-[#1A1A1A] hover:bg-[#F5F3F0] transition-colors cursor-pointer"
+                  className="flex-shrink-0 -mr-1 -mt-1 p-1.5 rounded-full text-[#1A1A1A] hover:bg-[#F5F3F0] transition-colors cursor-pointer"
                 >
                   <Heart
                     className={cn(
@@ -500,23 +504,44 @@ export function ProductClient({
                 </button>
               </div>
 
-              {/* Price Line */}
-              <div className="mt-1.5 flex items-baseline gap-2.5 flex-wrap">
-                <span className="text-[13.5px] font-normal text-[#2E2C29] tabular-nums tracking-[0.01em]">
-                  ₹{currentPrice.toLocaleString('en-IN')}
+              {/* Price Line & Tax Notice */}
+              <div className="mt-2 flex items-baseline justify-between gap-x-3 gap-y-1 flex-wrap min-w-0">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className="text-[14px] font-medium text-[#1A1A1A] tabular-nums tracking-[0.01em]">
+                    ₹{currentPrice.toLocaleString('en-IN')}
+                  </span>
+                  {currentOriginalPrice && currentOriginalPrice > currentPrice && (
+                    <>
+                      <span className="text-[12px] text-[#9A958E] line-through tabular-nums">
+                        ₹{currentOriginalPrice.toLocaleString('en-IN')}
+                      </span>
+                      <span className="text-[10.5px] uppercase tracking-[0.12em] text-[#74590E] font-medium">
+                        {discount}% Off
+                      </span>
+                    </>
+                  )}
+                </div>
+                <span className="text-[10.5px] text-[#7A756E] whitespace-nowrap">
+                  Incl. of all taxes
                 </span>
-                {currentOriginalPrice && currentOriginalPrice > currentPrice && (
-                  <>
-                    <span className="text-[12px] text-[#9A958E] line-through tabular-nums">
-                      ₹{currentOriginalPrice.toLocaleString('en-IN')}
-                    </span>
-                    <span className="text-[10.5px] uppercase tracking-[0.12em] text-[#74590E] font-medium">
-                      {discount}% Off
-                    </span>
-                  </>
-                )}
-                <span className="text-[10.5px] text-[#8E8981] ml-auto">VAT inc.</span>
               </div>
+
+              {/* Subtle Verified Rating Pill (when reviews exist) */}
+              {reviewSummary && reviewSummary.totalReviews > 0 && (
+                <a
+                  href="#client-reviews"
+                  className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-[#5C5852] hover:text-[#1A1A1A] transition-colors"
+                >
+                  <Star className="w-3.5 h-3.5 fill-[#C9A84C] text-[#C9A84C]" aria-hidden="true" />
+                  <span className="font-medium text-[#1A1A1A] tabular-nums">
+                    {reviewSummary.averageRating.toFixed(1)}
+                  </span>
+                  <span>
+                    ({reviewSummary.totalReviews} verified{' '}
+                    {reviewSummary.totalReviews === 1 ? 'review' : 'reviews'})
+                  </span>
+                </a>
+              )}
 
               {/* Color / Shade Portrait Swatches (Matching Reference Thumbnail Card) */}
               <div className="mt-6">
@@ -666,7 +691,7 @@ export function ProductClient({
                 </button>
 
                 {/* Quiet Secondary Utility Row (Buy Now + Boutique Styling) */}
-                <div className="pt-1.5 flex items-center justify-between text-[11px] text-[#6E6A63]">
+                <div className="pt-1.5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#6E6A63]">
                   <button
                     type="button"
                     onClick={handleBuyNow}
@@ -678,7 +703,7 @@ export function ProductClient({
                   <button
                     type="button"
                     onClick={shareOnWhatsApp}
-                    className="inline-flex items-center gap-1 hover:text-[#1A1A1A] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 hover:text-[#1A1A1A] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <MessageCircle className="w-3 h-3" aria-hidden="true" />
                     <span>Ask Stylist</span>
@@ -687,8 +712,8 @@ export function ProductClient({
               </div>
 
               {/* ── EDITORIAL DESCRIPTION & PROVENANCE BLOCK ── */}
-              <div className="mt-8 space-y-3">
-                <p className="text-[12.5px] leading-[1.7] text-[#35322E]">
+              <div className="mt-8 space-y-3 min-w-0">
+                <p className="text-[12.5px] leading-[1.7] text-[#35322E] break-words [text-wrap:pretty]">
                   {editorialDescription}
                 </p>
 
@@ -852,6 +877,114 @@ export function ProductClient({
             </div>
           </div>
         </aside>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          BELOW THE FOLD: CLIENT REVIEWS & VERIFIED FEEDBACK
+         ═══════════════════════════════════════════════════════════════════════ */}
+      <section
+        id="client-reviews"
+        className="border-t border-[#ECE9E4] bg-[#FAF8F5] px-5 sm:px-8 lg:px-14 py-12 lg:py-16"
+      >
+        <div className="max-w-[1440px] mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <p className="text-[10.5px] uppercase tracking-[0.2em] text-[#8A857D] mb-1.5">
+                Patron Impressions
+              </p>
+              <h2 className="font-cormorant text-2xl sm:text-3xl font-normal text-[#1A1A1A]">
+                Client Reviews
+              </h2>
+              {reviewSummary && reviewSummary.totalReviews > 0 ? (
+                <div className="mt-2 flex items-center gap-2.5 text-xs text-[#5C5852]">
+                  <div className="flex items-center gap-0.5 text-[#C9A84C]">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={cn(
+                          'w-3.5 h-3.5',
+                          star <= Math.round(reviewSummary.averageRating)
+                            ? 'fill-[#C9A84C] text-[#C9A84C]'
+                            : 'text-[#DCD7CF]'
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-semibold text-[#1A1A1A] tabular-nums">
+                    {reviewSummary.averageRating.toFixed(1)} out of 5
+                  </span>
+                  <span>
+                    ({reviewSummary.totalReviews}{' '}
+                    {reviewSummary.totalReviews === 1 ? 'review' : 'reviews'})
+                  </span>
+                </div>
+              ) : (
+                <p className="mt-1.5 text-xs text-[#6E6A63]">
+                  Be the first patron to share your impression of this piece.
+                </p>
+              )}
+            </div>
+            <div className="w-full md:w-auto md:min-w-[240px]">
+              <WriteReviewForm productId={product.id} />
+            </div>
+          </div>
+
+          {reviews.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {reviews.slice(0, 6).map((rev) => {
+                const authorName =
+                  rev.user?.full_name ||
+                  ((rev as any).user_measurements?.reviewer_name as string | undefined) ||
+                  'Verified Patron';
+                return (
+                  <article
+                    key={rev.id}
+                    className="rounded-xl border border-[#EAE5DC] bg-white p-5 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-0.5 text-[#C9A84C]">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <Star
+                            key={star}
+                            className={cn(
+                              'w-3.5 h-3.5',
+                              star <= rev.rating ? 'fill-[#C9A84C] text-[#C9A84C]' : 'text-[#E5E0D8]'
+                            )}
+                          />
+                        ))}
+                      </div>
+                      {rev.is_verified_purchase && (
+                        <span className="text-[10px] uppercase tracking-[0.12em] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          Verified Purchase
+                        </span>
+                      )}
+                    </div>
+                    {rev.title && (
+                      <h3 className="text-sm font-medium text-[#1A1A1A] break-words">
+                        {rev.title}
+                      </h3>
+                    )}
+                    {rev.body && (
+                      <p className="text-xs leading-relaxed text-[#5C5852] break-words">
+                        {rev.body}
+                      </p>
+                    )}
+                    <div className="pt-2 border-t border-[#F3EFEA] flex items-center justify-between text-[11px] text-[#8A857D]">
+                      <span className="font-medium text-[#35322E]">{authorName}</span>
+                      <span>
+                        {new Date(rev.created_at).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
