@@ -517,6 +517,28 @@ dialog:modal {
   }
 }
 
+/* --- Modern Web: Scroll-Driven Entry Reveal for Editorial Showcase Cards --- */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes about-card-entry {
+      from {
+        opacity: 0.2;
+        transform: translate3d(0, 22px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .about-scroll-reveal {
+      animation: about-card-entry auto cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-timeline: view(block);
+      animation-range: entry 0% entry 75%;
+    }
+  }
+}
+
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;

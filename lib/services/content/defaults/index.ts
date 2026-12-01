@@ -2323,7 +2323,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       titleHighlight1: 'Intention',
       titleHighlight2: 'Pride',
       description: 'Angelika Fashions began with a simple belief: ethnic wear should make you feel like the best version of yourself - rooted, radiant, and entirely you.',
-      backgroundImage: '/images/about-hero.jpg',
+      backgroundImage: '/images/hero-banner-luxury.jpg',
       primaryCtaText: 'Explore Collection',
       primaryCtaLink: '/shop',
       secondaryCtaText: "View Vidhya's Picks",
@@ -2333,7 +2333,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     founderNote: {
       badge: 'A Note from Vidhya',
       title: 'Why Angelika Exists',
-      image: '/images/vidhya-founder.jpg',
+      image: '/images/vidhya-story.jpg',
       quotePart1: '"I started Angelika"',
       quotePart2: "because I couldn't find",
       quotePart3: 'ethnic wear that felt like me."',
@@ -2388,13 +2388,13 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       ]
     },
     team: {
-      badge: 'MEET THE TEAM',
-      title: 'The People Behind Angelika',
+      badge: 'FOUNDER & CREATIVE DIRECTION',
+      title: 'The Vision Behind Angelika',
       members: [
-        { name: 'Vidhya R.', role: 'Founder & Creative Director', bio: 'Former textile designer turned entrepreneur. Believes every woman deserves to feel like royalty in her ethnic wear.', image: '/images/team-vidhya.jpg' },
-        { name: 'Priya S.', role: 'Head of Artisan Relations', bio: 'Travels to weaving villages monthly. Speaks 4 languages. Ensures every artisan feels valued and heard.', image: '/images/team-priya.jpg' },
-        { name: 'Meera K.', role: 'Customer Experience Lead', bio: 'Knows 500+ customers by name. Your styling questions, size doubts, gift dilemmas - she solves them all.', image: '/images/team-meera.jpg' },
-        { name: 'Arjun M.', role: 'Operations & Logistics', bio: 'Makes sure your order reaches you before the occasion. 99.2% on-time delivery rate. Obsessed with packaging.', image: '/images/team-arjun.jpg' }
+        { name: 'Vidhya R.', role: 'Founder & Creative Director', bio: 'Trained in the weaving heartlands of Banaras, Chanderi, and Kanchipuram. Vidhya personally curates every silk drape, silhouette cut, and bespoke consultation.', image: '/images/team-vidhya.jpg' }
+
+
+
       ]
     },
     artisanSpotlight: {
@@ -2406,8 +2406,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         "In Chanderi, Meera-behen leads a collective of 40 women who hand-block print our cotton kurtis using natural dyes - a skill passed from mother to daughter for three centuries.",
         "These aren't suppliers. They're partners. We visit their workshops, share chai with their families, and celebrate their festivals. When you wear Angelika, you carry their stories, their patience, and their pride."
       ],
-      ctaText: 'Read More Artisan Stories',
-      ctaLink: '/artisan-stories'
+      ctaText: 'Explore Handloom Sarees',
+      ctaLink: '/shop/sarees'
     },
     bottomCta: {
       title: 'Ready to Find Your Perfect Piece?',
@@ -3180,7 +3180,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         'Trained in the historic weaving heartlands of Varanasi, Chanderi, and Kanchipuram, Vidhya established Angelika Fashions to bridge the generational divide between timeless Indian textiles and effortless modern silhouettes.',
         'Every drape is conceived around comfort, movement, and genuine pure silk authenticity. Rejecting synthetic polyester copies and mass production, Vidhya works directly with over 40 artisan master weaving families across India.',
       ],
-      image: '/images/categories/sarees.jpg',
+      image: '/images/vidhya-story.jpg',
       imageAlt: 'Designer Vidhya draping handloom silk',
       designerName: 'Vidhya',
       designerRole: 'Founder & Creative Director',

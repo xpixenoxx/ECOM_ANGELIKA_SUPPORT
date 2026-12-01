@@ -9,9 +9,12 @@ export function DesignerVidhyaClient({
 }: {
   initialContent: DesignerVidhyaPageContent;
 }) {
-  const [imgSrc, setImgSrc] = useState(
-    initialContent?.story?.image || '/images/categories/sarees.jpg'
-  );
+  const rawStoryImage = initialContent?.story?.image;
+  const resolvedInitialImg =
+    !rawStoryImage || rawStoryImage.includes('categories/sarees.jpg') || rawStoryImage.includes('vidhya-founder')
+      ? '/images/vidhya-story.jpg'
+      : rawStoryImage;
+  const [imgSrc, setImgSrc] = useState(resolvedInitialImg);
 
   const header = initialContent?.header || {
     breadcrumbHome: 'Home',
