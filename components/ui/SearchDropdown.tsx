@@ -194,10 +194,13 @@ export function SearchDropdown({
         if (!isCancelled && data.products && Array.isArray(data.products)) {
           const mapped: SearchResult[] = data.products.map((p: any) => ({
             id: p.id,
+            type: 'product',
             title: p.name || p.title,
             subtitle: p.description || p.subtitle,
             image: p.image || p.images?.[0]?.url || '/images/collection-kurtis.jpg',
-            href: `/vidhyas-picks?search=${encodeURIComponent(p.name || p.title)}`,
+            href: p.slug
+              ? `/product/${p.slug}`
+              : `/shop?search=${encodeURIComponent(p.name || p.title)}`,
             price: p.price,
             originalPrice: p.compare_at_price || p.originalPrice,
             category: p.category?.name || p.category,
@@ -247,10 +250,12 @@ export function SearchDropdown({
 
   const handleSelect = useCallback((item: SearchResult) => {
     onClose();
-    if (onSearch) {
+    if (item.href && (item.href.startsWith('/product/') || item.href.startsWith('/shop/'))) {
+      router.push(item.href);
+    } else if (onSearch) {
       onSearch(item.title);
     } else {
-      router.push(`/vidhyas-picks?search=${encodeURIComponent(item.title)}`);
+      router.push(`/shop?search=${encodeURIComponent(item.title)}`);
     }
   }, [onClose, onSearch, router]);
 
@@ -290,7 +295,7 @@ export function SearchDropdown({
     if (onSearch) {
       onSearch(query.trim());
     } else {
-      router.push(`/vidhyas-picks?search=${encodeURIComponent(query.trim())}`);
+      router.push(`/shop?search=${encodeURIComponent(query.trim())}`);
     }
   };
 
@@ -567,7 +572,7 @@ export function QuickSearch({
       if (onSearch) {
         onSearch(query.trim());
       } else {
-        router.push(`/vidhyas-picks?search=${encodeURIComponent(query.trim())}`);
+        router.push(`/shop?search=${encodeURIComponent(query.trim())}`);
       }
     }
   };

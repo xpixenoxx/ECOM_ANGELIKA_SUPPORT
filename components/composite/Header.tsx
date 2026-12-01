@@ -161,7 +161,7 @@ export function Header({
       if (onSearch) {
         onSearch(searchQuery.trim());
       } else {
-        router.push(`/vidhyas-picks?search=${encodeURIComponent(searchQuery.trim())}`);
+        router.push(`/shop?search=${encodeURIComponent(searchQuery.trim())}`);
       }
       setShowSearchResults(false);
     }
@@ -418,7 +418,7 @@ export function Header({
                       onSearch={(q) => {
                         setShowSearchResults(false);
                         if (onSearch) onSearch(q);
-                        else router.push(`/vidhyas-picks?search=${encodeURIComponent(q)}`);
+                        else router.push(`/shop?search=${encodeURIComponent(q)}`);
                       }}
                     />
                   )}
@@ -1296,7 +1296,7 @@ function MobileMenu({
 
             <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-6">
               <div className="relative">
-                <form onSubmit={(e) => { e.preventDefault(); if (searchQuery.trim()) { setShowSearchResults(false); onClose(); if (onSearch) onSearch(searchQuery.trim()); else router.push(`/vidhyas-picks?search=${encodeURIComponent(searchQuery.trim())}`); } }}>
+                <form onSubmit={(e) => { e.preventDefault(); if (searchQuery.trim()) { setShowSearchResults(false); onClose(); if (onSearch) onSearch(searchQuery.trim()); else router.push(`/shop?search=${encodeURIComponent(searchQuery.trim())}`); } }}>
                   <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--color-mist)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                     <circle cx="11" cy="11" r="8" />
                     <path d="M21 21l-4.35-4.35" />
@@ -1330,7 +1330,7 @@ function MobileMenu({
                 </form>
                 <AnimatePresence>
                   {showSearchResults && searchQuery.trim().length > 0 && (
-                    <SearchDropdown query={searchQuery} onClose={() => { setShowSearchResults(false); onClose(); }} onSearch={(q) => { setShowSearchResults(false); onClose(); if (onSearch) onSearch(q); else router.push(`/vidhyas-picks?search=${encodeURIComponent(q)}`); }} />
+                    <SearchDropdown query={searchQuery} onClose={() => { setShowSearchResults(false); onClose(); }} onSearch={(q) => { setShowSearchResults(false); onClose(); if (onSearch) onSearch(q); else router.push(`/shop?search=${encodeURIComponent(q)}`); }} />
                   )}
                 </AnimatePresence>
               </div>

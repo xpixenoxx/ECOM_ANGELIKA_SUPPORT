@@ -418,6 +418,17 @@ export function CategoryPageClient({
         if (!matchesType) return false;
       }
 
+      // 10. Search query filter (matches exact phrase or multi-word tokens across name/tags/fabric/category)
+      if (filters.search && filters.search.trim().length > 0) {
+        const q = filters.search.trim().toLowerCase().replace(/\s+/g, ' ');
+        const tokens = q.split(' ').filter(Boolean);
+        const hay = `${product.name || ''} ${product.slug || ''} ${product.category?.name || ''} ${(product.tags || []).join(' ')} ${JSON.stringify(product.fabric || '')}`
+          .toLowerCase()
+          .replace(/\s+/g, ' ');
+        const matchesSearch = hay.includes(q) || (tokens.length > 1 && tokens.every((t) => hay.includes(t)));
+        if (!matchesSearch) return false;
+      }
+
       return true;
     });
   }, [allProducts, filters]);
@@ -482,6 +493,14 @@ export function CategoryPageClient({
   };
 
   const handleRemoveFilter = (key: keyof ShopFilters, valueToRemove?: any) => {
+    if (key === 'search') {
+      const basePath = categorySlug && categorySlug !== 'all' ? `/shop/${categorySlug}` : '/shop';
+      setFilters((prev) => ({ ...prev, search: undefined }));
+      if (initialFilters.search) {
+        router.push(basePath);
+      }
+      return;
+    }
     setFilters((prev) => {
       if (key === 'categories' || key === 'fabrics' || key === 'colors' || key === 'sizes' || key === 'occasion') {
         const current = (prev[key] || []) as string[];
@@ -506,6 +525,9 @@ export function CategoryPageClient({
     if (!isClientLoaded) return;
     const timer = setTimeout(() => {
       const params = new URLSearchParams();
+      if (filters.search && filters.search.trim()) {
+        params.set('search', filters.search.trim());
+      }
       if (filters.categories && filters.categories.length > 0) {
         params.set('categories', filters.categories.join(','));
       }
@@ -551,10 +573,15 @@ export function CategoryPageClient({
       priceRange: [0, 25000],
       inStockOnly: false,
       vidhyasPicksOnly: false,
+      search: undefined,
     };
     setFilters(emptyFilters);
     const basePath = categorySlug && categorySlug !== 'all' ? `/shop/${categorySlug}` : '/shop';
-    window.history.replaceState(null, '', basePath);
+    if (initialFilters.search) {
+      router.push(basePath);
+    } else {
+      window.history.replaceState(null, '', basePath);
+    }
   };
 
   const activeFilterCount = useMemo(() => {
@@ -562,6 +589,9 @@ export function CategoryPageClient({
       if (key === 'priceRange') {
         if (Array.isArray(value) && (value[0] > 0 || value[1] < 25000)) return count + 1;
         return count;
+      }
+      if (key === 'search') {
+        return typeof value === 'string' && value.trim().length > 0 ? count + 1 : count;
       }
       if (Array.isArray(value) && value.length > 0) return count + value.length;
       if (typeof value === 'boolean' && value === true) return count + 1;
@@ -764,6 +794,16 @@ export function CategoryPageClient({
                       ? activeCategoryContent.sidebar.activeTag
                       : 'Active Filters:'}
                   </span>
+                  {/* Search Query Pill */}
+                  {filters.search && filters.search.trim() && (
+                    <button
+                      onClick={() => handleRemoveFilter('search')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--color-gold)] text-[var(--color-ink)] text-xs font-medium hover:bg-[var(--color-gold)]/10 transition-colors group shadow-sm"
+                    >
+                      <span>Search: &ldquo;{filters.search.trim()}&rdquo;</span>
+                      <span className="text-[var(--color-gold)] group-hover:text-[var(--color-ink)] font-bold text-xs">✕</span>
+                    </button>
+                  )}
                   {/* Category Pills */}
                   {filters.categories?.map((catVal) => {
                     const label = activeCategoryCheckboxes.find((c) => c.value === catVal)?.label || SHOP_CATEGORIES.find((c) => c.value === catVal)?.label || catVal;

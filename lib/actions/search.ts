@@ -156,7 +156,7 @@ export async function searchProductsFullText(
       description: p.description,
       price: p.price,
       compare_at_price: p.compare_at_price,
-      images: p.images || [],
+      images: sortProductImages<ProductImageRow>((p.images || []) as ProductImageRow[]),
       category: p.category_name ? { id: p.category_id, name: p.category_name, slug: p.category_slug } : null,
       discount: p.compare_at_price ? Math.round(((p.compare_at_price - p.price) / p.compare_at_price) * 100) : 0,
     }));
@@ -175,8 +175,7 @@ export async function searchProductsFullText(
     const suggestions = await getSearchSuggestions(query, 5);
 
     if (products.length === 0) {
-      const fallback = await getCatalogueFallback(query, page, pageSize, startTime);
-      if (fallback) return fallback;
+      return fallbackSearch(query, filters, startTime);
     }
 
     return {

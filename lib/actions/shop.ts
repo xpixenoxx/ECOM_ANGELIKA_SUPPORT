@@ -614,13 +614,14 @@ export async function getAllProducts(
       );
     }
     if (filters.search && filters.search.trim().length > 0) {
-      const q = filters.search.toLowerCase().trim();
-      mapped = mapped.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          (p.tags || []).some((t) => t.toLowerCase().includes(q)) ||
-          (p.fabric || '').toLowerCase().includes(q)
-      );
+      const q = filters.search.toLowerCase().replace(/\s+/g, ' ').trim();
+      const tokens = q.split(' ').filter(Boolean);
+      mapped = mapped.filter((p) => {
+        const hay = `${p.name} ${(p.tags || []).join(' ')} ${p.fabric || ''} ${p.category?.name || ''}`
+          .toLowerCase()
+          .replace(/\s+/g, ' ');
+        return hay.includes(q) || (tokens.length > 1 && tokens.every((t) => hay.includes(t)));
+      });
     }
     if (filters.priceRange) {
       const [minP, maxP] = filters.priceRange;
@@ -676,14 +677,21 @@ export async function getAllProducts(
 
   // Apply search query filter in memory if specified
   if (filters.search && filters.search.trim().length > 0) {
-    const q = filters.search.trim().toLowerCase();
+    const q = filters.search.trim().toLowerCase().replace(/\s+/g, ' ');
+    const tokens = q.split(' ').filter(Boolean);
     mappedProducts = mappedProducts.filter((p: any) => {
       const pRaw = rawProducts.find((r: any) => r.id === p.id);
-      const nameStr = (p.name || '').toLowerCase();
-      const catStr = (p.category?.name || '').toLowerCase();
-      const tagsStr = (pRaw?.tags || []).join(' ').toLowerCase();
-      const fabricStr = JSON.stringify(pRaw?.fabric || '').toLowerCase();
-      return nameStr.includes(q) || catStr.includes(q) || tagsStr.includes(q) || fabricStr.includes(q);
+      const hay = [
+        p.name || '',
+        p.slug || '',
+        p.category?.name || '',
+        (pRaw?.tags || []).join(' '),
+        JSON.stringify(pRaw?.fabric || ''),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+      return hay.includes(q) || (tokens.length > 1 && tokens.every((t) => hay.includes(t)));
     });
   }
 
