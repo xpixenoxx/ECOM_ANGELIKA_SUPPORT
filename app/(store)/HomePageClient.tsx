@@ -755,20 +755,22 @@ export default function HomePageClient({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
               >
-                {/* Left: Full-Fit Uncropped Portrait + Clean Non-Overlapping Quote Below */}
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="relative p-2 bg-[#EFE6D6]/70 border-[1.5px] border-[#BDA478] shadow-[0_20px_48px_rgba(24,18,10,0.12)]">
+                {/* Left: Exact 481x602 Founder Portrait + Clean Non-Overlapping Quote Below */}
+                <div className="lg:col-span-5 flex flex-col items-center lg:items-start space-y-4">
+                  <div className="relative w-full max-w-[481px] aspect-[481/602] overflow-hidden bg-[#EFE6D6] border-[1.5px] border-[#BDA478] shadow-[0_20px_48px_rgba(24,18,10,0.12)]">
                     <img
                       src={imageUrl}
                       alt={imageAlt}
+                      width={481}
+                      height={602}
                       loading="lazy"
-                      className="w-full h-auto max-h-[72vh] object-contain block mx-auto"
+                      className="w-full h-full object-cover object-center block"
                     />
                   </div>
 
                   {/* Clean Handmade-Paper Boutique Quote Card Below Image (Never Covers Portrait) */}
                   {storyQuote && (
-                    <figure className="w-full bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_12px_28px_rgba(24,18,10,0.08)]">
+                    <figure className="w-full max-w-[481px] bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_12px_28px_rgba(24,18,10,0.08)]">
                       <span
                         aria-hidden="true"
                         className="font-display text-3xl leading-none text-[#B8922E] block -mb-2"

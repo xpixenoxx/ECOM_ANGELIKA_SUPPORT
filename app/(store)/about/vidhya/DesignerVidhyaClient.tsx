@@ -116,16 +116,18 @@ export function DesignerVidhyaClient({
         {/* Hero Designer Profile Card */}
         <div className="mb-10 rounded-2xl bg-white border border-[#EAE4D9] p-6 sm:p-10 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
           <div className="md:col-span-5 relative space-y-3">
-            <div className="rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E5DFD5] shadow-sm relative group">
+            <div className="w-full max-w-[481px] aspect-[481/602] rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E5DFD5] shadow-sm relative group">
               <img
                 src={imgSrc}
                 alt={story.imageAlt || 'Designer Vidhya draping handloom silk'}
+                width={481}
+                height={602}
                 onError={() => {
                   if (imgSrc !== '/images/vidhya-story.jpg') {
                     setImgSrc('/images/vidhya-story.jpg');
                   }
                 }}
-                className="w-full h-auto max-h-[72vh] object-contain block mx-auto transition-transform duration-500 group-hover:scale-[1.02]"
+                className="w-full h-full object-cover object-center block transition-transform duration-500 group-hover:scale-[1.02]"
               />
             </div>
             <div className="px-1">

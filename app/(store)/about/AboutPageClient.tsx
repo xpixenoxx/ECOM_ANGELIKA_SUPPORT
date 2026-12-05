@@ -268,7 +268,7 @@ export default function AboutPageClient({
       <section id="founder" className="bg-[#FFFDF9]">
         <div className="max-w-[1360px] mx-auto px-6 sm:px-10 lg:px-14 py-16 lg:py-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-            {/* Sticky Single Authentic Vidhya Portrait (Full Uncropped Fit) */}
+            {/* Sticky Single Authentic Vidhya Portrait (Exact 481x602 Frame) */}
             <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
               <motion.div
                 initial={
@@ -279,12 +279,14 @@ export default function AboutPageClient({
                 whileInView={{ clipPath: 'inset(0% 0 0 0)', opacity: 1 }}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 1.05, ease: EASE_COUTURE }}
-                className="relative w-full overflow-hidden bg-[#F1E9DC] border border-[#E2D6C1] group"
+                className="relative w-full max-w-[481px] aspect-[481/602] overflow-hidden bg-[#F1E9DC] border border-[#E2D6C1] group"
               >
                 <img
                   src={vidhyaPortraitSrc}
                   alt={founderNote?.quoteAuthor || `${founderDisplayName}, ${founderDisplayRole}`}
-                  className="w-full h-auto max-h-[76vh] object-contain block mx-auto transition-transform duration-1000 ease-out group-hover:scale-[1.02]"
+                  width={481}
+                  height={602}
+                  className="w-full h-full object-cover object-center block transition-transform duration-1000 ease-out group-hover:scale-[1.02]"
                 />
               </motion.div>
 
