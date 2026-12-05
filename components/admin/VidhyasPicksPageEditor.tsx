@@ -119,7 +119,7 @@ const DEFAULT_PAGE_DATA: VidhyasPicksPageContent = {
       experience: 'Curating pure handloom weaves since 2018',
       avatar: '/images/about/vidhya-profile.jpg',
       storyLinkText: 'Meet Vidhya →',
-      storyLinkHref: '/about/vidhya',
+      storyLinkHref: '/about',
     },
   },
   concierge: {

@@ -21,6 +21,7 @@ import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { HomepageProductCard, LookData } from '@/lib/actions/homepage-types';
 import type { HomepageHeroData } from '@/lib/actions/homepage-hero-types';
 import type { SiteContent } from '@/lib/actions/site-content-types';
+import { mergeSyncedBrandStoryContent } from '@/lib/utils/about-sync';
 import type { Database } from '@/types/database';
 
 type StorefrontCategoryRow = Database['public']['Tables']['categories']['Row'];
@@ -706,13 +707,13 @@ export default function HomePageClient({
 
       {/* About Vidhya / Brand Story */}
       {(() => {
-        const bs = siteContent?.['brand-story'];
+        const bs = mergeSyncedBrandStoryContent(siteContent);
         const badge = bs?.badge || 'Our Story';
         const headingPrefix = bs?.headingPrefix ?? (bs?.title ? '' : 'Crafted with');
         const headingHighlight = bs?.headingHighlight ?? (bs?.title ? '' : 'Love');
         const headingSuffix = bs?.headingSuffix ?? (bs?.title || ', Worn with Pride');
         const imageUrl = bs?.image || '/images/vidhya-story.jpg';
-        const imageAlt = bs?.imageAlt || 'Vidhya designing in her studio';
+        const imageAlt = bs?.imageAlt || `${bs.founderName} — ${bs.founderRole}`;
         const paragraphs = Array.isArray(bs?.storyParagraphs) && bs.storyParagraphs.length > 0
           ? bs.storyParagraphs
           : (bs?.story
@@ -723,7 +724,7 @@ export default function HomePageClient({
               "When you wear Angelika, you're not just wearing clothes — you're wearing a piece of tradition reimagined for today, made with integrity and worn with confidence.",
             ]);
         const primaryCtaText = bs?.primaryCtaText || 'Read Our Story';
-        const primaryCtaLink = bs?.primaryCtaLink || '/about';
+        const primaryCtaLink = '/about';
         const whatsappCtaText = bs?.whatsappCtaText || 'Chat with Vidhya';
         const rawBrandWa = bs?.whatsappLink || '';
         const whatsappLink =
@@ -749,32 +750,25 @@ export default function HomePageClient({
 
             <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-14 py-14 sm:py-20 lg:py-24">
               <motion.div
-                className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center"
+                className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-start"
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
               >
-                {/* Left: Layered Sculptural Boutique Portrait Collage (Unboxed, True 1:1 Proportion) */}
-                <div className="lg:col-span-5 relative pb-10 sm:pb-12 pr-4 sm:pr-8">
-                  {/* Offset Architectural Antique-Gold Double Frame */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-4 left-4 right-0 bottom-6 border border-[#B8922E]/65"
-                  />
-                  <div className="relative aspect-square overflow-hidden border-[1.5px] border-[#BDA478] bg-[#EFE6D6] shadow-[0_24px_54px_rgba(24,18,10,0.14)]">
-                    <Image
+                {/* Left: Full-Fit Uncropped Portrait + Clean Non-Overlapping Quote Below */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="relative p-2 bg-[#EFE6D6]/70 border-[1.5px] border-[#BDA478] shadow-[0_20px_48px_rgba(24,18,10,0.12)]">
+                    <img
                       src={imageUrl}
                       alt={imageAlt}
-                      fill
-                      unoptimized
-                      className="object-cover object-top"
-                      sizes="(max-width: 1024px) 100vw, 42vw"
+                      loading="lazy"
+                      className="w-full h-auto max-h-[72vh] object-contain block mx-auto"
                     />
                   </div>
 
-                  {/* Overlapping Floating Handmade-Paper Boutique Quote Card */}
+                  {/* Clean Handmade-Paper Boutique Quote Card Below Image (Never Covers Portrait) */}
                   {storyQuote && (
-                    <figure className="relative sm:absolute sm:bottom-0 sm:right-0 mt-4 sm:mt-0 z-10 max-w-[330px] bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_18px_40px_rgba(24,18,10,0.12)]">
+                    <figure className="w-full bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_12px_28px_rgba(24,18,10,0.08)]">
                       <span
                         aria-hidden="true"
                         className="font-display text-3xl leading-none text-[#B8922E] block -mb-2"
@@ -785,7 +779,7 @@ export default function HomePageClient({
                         {storyQuote.replace(/^["“]|["”]$/g, '')}
                       </blockquote>
                       <figcaption className="mt-3 pt-2.5 border-t border-[#E6D9C2] flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#6B4E08]">
-                        <span>Vidhya · Founder</span>
+                        <span>{bs.founderName} · {bs.founderRole}</span>
                         <span>Angelika Fashions</span>
                       </figcaption>
                     </figure>

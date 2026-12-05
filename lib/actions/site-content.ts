@@ -1233,6 +1233,172 @@ export async function updateSectionContent(
         return { success: false, error: dbErr.message };
       }
 
+      // Bidirectional sync between Homepage Brand Story, /about, /about/vidhya, and Vidhya's Picks founder attribution
+      if (
+        sectionId === 'brand-story' ||
+        sectionId === 'about-page' ||
+        sectionId === 'designer-vidhya-page' ||
+        sectionId === 'vidhyas-picks-page'
+      ) {
+        try {
+          const upsertPeerBlock = async (peerKey: string, peerType: string, peerTitle: string, peerContent: Record<string, unknown>) => {
+            const { data: peerExisting } = await supabaseAdmin
+              .from('content_blocks')
+              .select('id, type')
+              .eq('key', peerKey)
+              .maybeSingle();
+
+            const peerPayload = {
+              key: peerKey,
+              type: peerExisting?.type || peerType,
+              title: peerTitle,
+              content: { ...peerContent, _updated_at: timestamp } as unknown as Json,
+              is_active: true,
+              updated_at: timestamp,
+              updated_by: auth.userId,
+            };
+
+            if (peerExisting?.id) {
+              await supabaseAdmin.from('content_blocks').update(peerPayload).eq('id', peerExisting.id);
+            } else {
+              await supabaseAdmin.from('content_blocks').insert(peerPayload);
+            }
+          };
+
+          const existingAbout = currentContent['about-page'] || DEFAULT_SITE_CONTENT['about-page']!;
+          const existingBrand = currentContent['brand-story'] || DEFAULT_SITE_CONTENT['brand-story']!;
+          const existingDesigner = currentContent['designer-vidhya-page'] || DEFAULT_SITE_CONTENT['designer-vidhya-page']!;
+
+          if (sectionId === 'brand-story') {
+            const paragraphs =
+              Array.isArray(normalizedData.storyParagraphs) && normalizedData.storyParagraphs.length > 0
+                ? normalizedData.storyParagraphs
+                : typeof normalizedData.story === 'string' && normalizedData.story.trim()
+                ? normalizedData.story.split('\n\n').filter(Boolean)
+                : existingAbout.founderNote.storyParagraphs;
+            const quoteClean = typeof normalizedData.quote === 'string' ? normalizedData.quote.trim() : '';
+
+            const syncedAbout = {
+              ...existingAbout,
+              founderNote: {
+                ...existingAbout.founderNote,
+                ...(normalizedData.image ? { image: normalizedData.image } : {}),
+                ...(quoteClean ? { quotePart1: quoteClean, quotePart2: '', quotePart3: '' } : {}),
+                storyParagraphs: paragraphs,
+                ...(normalizedData.whatsappCtaText ? { ctaText: normalizedData.whatsappCtaText } : {}),
+                ...(normalizedData.whatsappLink ? { ctaLink: normalizedData.whatsappLink } : {}),
+              },
+            };
+            updatedContent['about-page'] = syncedAbout;
+            await upsertPeerBlock('about-page', 'text_block', 'about-page', syncedAbout as unknown as Record<string, unknown>);
+
+            const syncedDesigner = {
+              ...existingDesigner,
+              story: {
+                ...existingDesigner.story,
+                ...(normalizedData.image ? { image: normalizedData.image } : {}),
+                paragraphs,
+              },
+            };
+            updatedContent['designer-vidhya-page'] = syncedDesigner;
+            await upsertPeerBlock('designer-vidhya-page', 'text_block', 'designer-vidhya-page', syncedDesigner as unknown as Record<string, unknown>);
+          } else if (sectionId === 'about-page') {
+            const fn = normalizedData.founderNote || {};
+            const combinedQuote = [fn.quotePart1, fn.quotePart2, fn.quotePart3].filter(Boolean).join(' ').trim();
+            const paragraphs =
+              Array.isArray(fn.storyParagraphs) && fn.storyParagraphs.length > 0
+                ? fn.storyParagraphs
+                : existingBrand.storyParagraphs;
+
+            const syncedBrand = {
+              ...existingBrand,
+              ...(fn.image ? { image: fn.image } : {}),
+              ...(combinedQuote ? { quote: combinedQuote } : {}),
+              storyParagraphs: paragraphs,
+              story: (paragraphs || []).join('\n\n'),
+              ...(fn.ctaText ? { whatsappCtaText: fn.ctaText } : {}),
+              ...(fn.ctaLink ? { whatsappLink: fn.ctaLink } : {}),
+              primaryCtaLink: '/about',
+            };
+            updatedContent['brand-story'] = syncedBrand;
+            await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
+
+            const syncedDesigner = {
+              ...existingDesigner,
+              story: {
+                ...existingDesigner.story,
+                ...(fn.image ? { image: fn.image } : {}),
+                paragraphs: paragraphs || existingDesigner.story.paragraphs,
+              },
+            };
+            updatedContent['designer-vidhya-page'] = syncedDesigner;
+            await upsertPeerBlock('designer-vidhya-page', 'text_block', 'designer-vidhya-page', syncedDesigner as unknown as Record<string, unknown>);
+          } else if (sectionId === 'vidhyas-picks-page') {
+            const founder = normalizedData?.header?.founder;
+            if (founder) {
+              const authorLine = [founder.name, founder.role].filter(Boolean).join(', ');
+              const syncedAbout = {
+                ...existingAbout,
+                founderNote: {
+                  ...existingAbout.founderNote,
+                  ...(founder.avatar ? { image: founder.avatar } : {}),
+                  ...(authorLine ? { quoteAuthor: `— ${authorLine}` } : {}),
+                },
+              };
+              updatedContent['about-page'] = syncedAbout;
+              await upsertPeerBlock('about-page', 'text_block', 'about-page', syncedAbout as unknown as Record<string, unknown>);
+
+              if (founder.avatar) {
+                const syncedBrand = {
+                  ...existingBrand,
+                  image: founder.avatar,
+                  primaryCtaLink: '/about',
+                };
+                updatedContent['brand-story'] = syncedBrand;
+                await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
+              }
+
+              const syncedDesigner = {
+                ...existingDesigner,
+                story: {
+                  ...existingDesigner.story,
+                  ...(founder.name ? { designerName: founder.name } : {}),
+                  ...(founder.role ? { designerRole: founder.role } : {}),
+                  ...(founder.avatar ? { image: founder.avatar } : {}),
+                },
+              };
+              updatedContent['designer-vidhya-page'] = syncedDesigner;
+              await upsertPeerBlock('designer-vidhya-page', 'text_block', 'designer-vidhya-page', syncedDesigner as unknown as Record<string, unknown>);
+            }
+          } else if (sectionId === 'designer-vidhya-page') {
+            const st = normalizedData?.story || {};
+            const authorLine = [st.designerName, st.designerRole].filter(Boolean).join(', ');
+            const syncedAbout = {
+              ...existingAbout,
+              founderNote: {
+                ...existingAbout.founderNote,
+                ...(st.image ? { image: st.image } : {}),
+                ...(authorLine ? { quoteAuthor: `— ${authorLine}` } : {}),
+              },
+            };
+            updatedContent['about-page'] = syncedAbout;
+            await upsertPeerBlock('about-page', 'text_block', 'about-page', syncedAbout as unknown as Record<string, unknown>);
+
+            if (st.image) {
+              const syncedBrand = {
+                ...existingBrand,
+                image: st.image,
+                primaryCtaLink: '/about',
+              };
+              updatedContent['brand-story'] = syncedBrand;
+              await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
+            }
+          }
+        } catch {
+          // Non-blocking cross-section sync
+        }
+      }
+
       // If updating shop-the-look, also sync the active row in the looks and products tables
       if (sectionId === 'shop-the-look') {
         try {

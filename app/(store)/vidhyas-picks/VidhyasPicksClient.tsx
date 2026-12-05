@@ -486,7 +486,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
       experience: 'Curating pure handloom weaves since 2018',
       avatar: '/images/about/vidhya-profile.jpg',
       storyLinkText: 'Meet Vidhya →',
-      storyLinkHref: '/about/vidhya',
+      storyLinkHref: '/about',
     },
   };
 

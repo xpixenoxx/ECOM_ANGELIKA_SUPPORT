@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getSiteContent } from '@/lib/actions/site-content';
-import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
+import { mergeSyncedAboutPageContent } from '@/lib/utils/about-sync';
 import AboutPageClient from './AboutPageClient';
 
 export const runtime = 'edge';
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteContent = await getSiteContent();
-  const aboutContent = siteContent?.['about-page'] || DEFAULT_SITE_CONTENT['about-page']!;
+  const aboutContent = mergeSyncedAboutPageContent(siteContent);
 
   return {
     title: aboutContent?.seo?.metaTitle || 'Our Story | Angelika Fashions',
@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AboutPage() {
   const siteContent = await getSiteContent();
-  const aboutContent = siteContent?.['about-page'] || DEFAULT_SITE_CONTENT['about-page']!;
+  const aboutContent = mergeSyncedAboutPageContent(siteContent);
 
   return <AboutPageClient content={aboutContent} />;
 }

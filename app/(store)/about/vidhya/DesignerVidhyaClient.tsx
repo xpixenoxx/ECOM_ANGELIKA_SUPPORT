@@ -115,28 +115,26 @@ export function DesignerVidhyaClient({
 
         {/* Hero Designer Profile Card */}
         <div className="mb-10 rounded-2xl bg-white border border-[#EAE4D9] p-6 sm:p-10 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-          <div className="md:col-span-5 relative">
-            <div className="aspect-3/4 rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E5DFD5] shadow-sm relative group">
+          <div className="md:col-span-5 relative space-y-3">
+            <div className="rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E5DFD5] shadow-sm relative group">
               <img
                 src={imgSrc}
                 alt={story.imageAlt || 'Designer Vidhya draping handloom silk'}
                 onError={() => {
-                  if (imgSrc !== '/images/categories/sarees.jpg') {
-                    setImgSrc('/images/categories/sarees.jpg');
+                  if (imgSrc !== '/images/vidhya-story.jpg') {
+                    setImgSrc('/images/vidhya-story.jpg');
                   }
                 }}
-                className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                className="w-full h-auto max-h-[72vh] object-contain block mx-auto transition-transform duration-500 group-hover:scale-[1.02]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-ink)]/60 via-transparent to-transparent flex items-end p-4">
-                <div className="text-white">
-                  <p className="font-serif text-lg leading-tight">
-                    {story.designerName || 'Vidhya'}
-                  </p>
-                  <p className="text-[10px] tracking-widest uppercase text-[var(--color-gold)]">
-                    {story.designerRole || 'Founder & Creative Director'}
-                  </p>
-                </div>
-              </div>
+            </div>
+            <div className="px-1">
+              <p className="font-serif text-lg leading-tight text-[var(--color-ink)]">
+                {story.designerName || 'Vidhya'}
+              </p>
+              <p className="text-[10px] tracking-widest uppercase text-[var(--color-gold)] mt-0.5">
+                {story.designerRole || 'Founder & Creative Director'}
+              </p>
             </div>
           </div>
 

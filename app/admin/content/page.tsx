@@ -113,9 +113,9 @@ const homepageSections: ContentSectionMeta[] = [
   },
   {
     id: 'brand-story',
-    label: 'Brand Story ("Crafted with Love")',
+    label: 'Brand Story (Synced with /about)',
     type: 'story',
-    description: 'Heritage textile narrative, boutique craftsmanship, and founder quote',
+    description: 'Heritage textile narrative, Vidhya portrait & quote — changes sync live to both / and /about',
   },
   {
     id: 'size-finder-page',
@@ -192,10 +192,10 @@ const staticPagesList: StaticPageMeta[] = [
   },
   {
     id: 'about-page',
-    name: 'About Us Page (Full Heritage)',
+    name: 'About Us Page (Synced with Brand Story)',
     path: '/about',
     category: 'Brand Heritage',
-    description: 'Complete brand story, founder note, artisanal values, team, and timeline',
+    description: 'Hero spread, Vidhya founder note & house ethos — changes sync live with Homepage Brand Story',
   },
   {
     id: 'designer-vidhya-page',

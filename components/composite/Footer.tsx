@@ -44,7 +44,7 @@ export const BOUTIQUE_DEFAULT_COLUMNS: FooterColumnItem[] = [
     title: 'About Angelika',
     links: [
       { label: 'Our Story', href: '/about' },
-      { label: 'Meet Designer Vidhya', href: '/about/vidhya' },
+      { label: 'Meet Designer Vidhya', href: '/about#founder' },
       { label: 'Angelika on Instagram', href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5', external: true },
       { label: 'The Edit', href: '/vidhyas-picks' },
       { label: 'New Arrivals', href: '/new-arrivals' },

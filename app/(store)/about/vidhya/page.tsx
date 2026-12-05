@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getSiteContent } from '@/lib/actions/site-content';
-import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
+import { mergeSyncedDesignerVidhyaContent } from '@/lib/utils/about-sync';
 import { DesignerVidhyaClient } from './DesignerVidhyaClient';
 
 export const runtime = 'edge';
@@ -8,8 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteContent = await getSiteContent();
-  const vidhyaContent =
-    siteContent?.['designer-vidhya-page'] || DEFAULT_SITE_CONTENT['designer-vidhya-page']!;
+  const vidhyaContent = mergeSyncedDesignerVidhyaContent(siteContent);
 
   return {
     title:
@@ -23,8 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function DesignerVidhyaPage() {
   const siteContent = await getSiteContent();
-  const vidhyaContent =
-    siteContent?.['designer-vidhya-page'] || DEFAULT_SITE_CONTENT['designer-vidhya-page']!;
+  const vidhyaContent = mergeSyncedDesignerVidhyaContent(siteContent);
 
   return <DesignerVidhyaClient initialContent={vidhyaContent} />;
 }

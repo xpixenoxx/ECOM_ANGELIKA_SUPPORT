@@ -35,7 +35,7 @@ function resolveVidhyaPortrait(rawSrc?: string): string {
 export default function AboutPageClient({
   content,
 }: {
-  content: AboutPageContent;
+  content: AboutPageContent & { _founderName?: string; _founderRole?: string };
 }) {
   const { hero, founderNote, values } = content;
   const prefersReducedMotion = useReducedMotion();
@@ -51,7 +51,20 @@ export default function AboutPageClient({
   const heroTextOpacity = useTransform(heroScrollProgress, [0, 0.85], [1, 0.35]);
 
   const heroImageSrc = resolveHeroImage(hero?.backgroundImage);
+  const isCustomHeroUpload =
+    heroImageSrc.startsWith('http://') ||
+    heroImageSrc.startsWith('https://') ||
+    heroImageSrc.includes('/images/uploads/');
   const vidhyaPortraitSrc = resolveVidhyaPortrait(founderNote?.image);
+
+  const parsedAuthorParts = (founderNote?.quoteAuthor || '')
+    .replace(/^[—–-]\s*/, '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const founderDisplayName = content._founderName || parsedAuthorParts[0] || 'Vidhya';
+  const founderDisplayRole =
+    content._founderRole || parsedAuthorParts[1] || 'Founder & Creative Director';
 
   const heroTitle = hero?.title || 'Crafted with Intention, Worn with Pride';
   const highlight1 = hero?.titleHighlight1 || 'Intention';
@@ -190,7 +203,7 @@ export default function AboutPageClient({
         </motion.div>
 
         {/* Right Full-Bleed Silk-Curtain Unveil Photograph */}
-        <div className="lg:col-span-7 relative min-h-[440px] sm:min-h-[540px] lg:min-h-full overflow-hidden bg-[#E5DBC9]">
+        <div className="lg:col-span-7 relative min-h-[440px] sm:min-h-[540px] lg:min-h-full overflow-hidden bg-[#EFE7D9] flex items-center justify-center">
           <motion.div
             initial={
               prefersReducedMotion
@@ -199,26 +212,34 @@ export default function AboutPageClient({
             }
             animate={{ clipPath: 'inset(0 0 0% 0)', scale: 1 }}
             transition={{ duration: 1.25, ease: EASE_COUTURE, delay: 0.08 }}
-            className="absolute inset-0"
+            className={isCustomHeroUpload ? 'w-full h-full flex items-center justify-center p-4 sm:p-6' : 'absolute inset-0'}
           >
-            <motion.div
-              style={
-                prefersReducedMotion
-                  ? undefined
-                  : { y: heroImageY, scale: heroImageScale }
-              }
-              className="relative w-full h-full will-change-transform"
-            >
-              <Image
+            {isCustomHeroUpload ? (
+              <img
                 src={heroImageSrc}
                 alt={heroTitle}
-                fill
-                priority
-                quality={95}
-                sizes="(max-width: 1024px) 100vw, 58vw"
-                className="object-cover object-center"
+                className="w-full h-auto max-h-[82vh] object-contain block mx-auto"
               />
-            </motion.div>
+            ) : (
+              <motion.div
+                style={
+                  prefersReducedMotion
+                    ? undefined
+                    : { y: heroImageY, scale: heroImageScale }
+                }
+                className="relative w-full h-full will-change-transform"
+              >
+                <Image
+                  src={heroImageSrc}
+                  alt={heroTitle}
+                  fill
+                  priority
+                  quality={95}
+                  sizes="(max-width: 1024px) 100vw, 58vw"
+                  className="object-cover object-center"
+                />
+              </motion.div>
+            )}
           </motion.div>
 
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#12100E]/60 to-transparent" />
@@ -247,7 +268,7 @@ export default function AboutPageClient({
       <section id="founder" className="bg-[#FFFDF9]">
         <div className="max-w-[1360px] mx-auto px-6 sm:px-10 lg:px-14 py-16 lg:py-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-            {/* Sticky Single Authentic Vidhya Portrait */}
+            {/* Sticky Single Authentic Vidhya Portrait (Full Uncropped Fit) */}
             <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
               <motion.div
                 initial={
@@ -258,14 +279,12 @@ export default function AboutPageClient({
                 whileInView={{ clipPath: 'inset(0% 0 0 0)', opacity: 1 }}
                 viewport={{ once: true, amount: 0.25 }}
                 transition={{ duration: 1.05, ease: EASE_COUTURE }}
-                className="relative aspect-[4/5] w-full overflow-hidden bg-[#F1E9DC] border border-[#E2D6C1] group"
+                className="relative w-full overflow-hidden bg-[#F1E9DC] border border-[#E2D6C1] group"
               >
-                <Image
+                <img
                   src={vidhyaPortraitSrc}
-                  alt={founderNote?.quoteAuthor || 'Vidhya R., Founder & Creative Director'}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 40vw"
-                  className="object-cover object-top transition-transform duration-1000 ease-out group-hover:scale-[1.03]"
+                  alt={founderNote?.quoteAuthor || `${founderDisplayName}, ${founderDisplayRole}`}
+                  className="w-full h-auto max-h-[76vh] object-contain block mx-auto transition-transform duration-1000 ease-out group-hover:scale-[1.02]"
                 />
               </motion.div>
 
@@ -278,10 +297,10 @@ export default function AboutPageClient({
               >
                 <div className="flex items-baseline justify-between gap-4 border-b border-[#E5DAC7] pb-3">
                   <span className="font-cormorant text-2xl font-semibold text-[#14110E]">
-                    Vidhya R.
+                    {founderDisplayName}
                   </span>
                   <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#74590E]">
-                    Founder &amp; Creative Director
+                    {founderDisplayRole}
                   </span>
                 </div>
 
@@ -307,14 +326,6 @@ export default function AboutPageClient({
                     className="group relative inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E5110] pb-1.5 transition-colors duration-300 hover:text-[#14110E]"
                   >
                     <span>Shop Collection</span>
-                    <span className="absolute left-0 bottom-0 h-px w-full origin-left scale-x-0 bg-[#14110E] transition-transform duration-500 ease-out group-hover:scale-x-100" />
-                  </Link>
-
-                  <Link
-                    href="/about/vidhya"
-                    className="group relative inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E5110] pb-1.5 transition-colors duration-300 hover:text-[#14110E]"
-                  >
-                    <span>Craft Philosophy</span>
                     <span className="absolute left-0 bottom-0 h-px w-full origin-left scale-x-0 bg-[#14110E] transition-transform duration-500 ease-out group-hover:scale-x-100" />
                   </Link>
                 </div>
