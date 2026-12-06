@@ -347,47 +347,45 @@ export default function SaleClient({ initialContent }: { initialContent?: SalePa
   return (
     <div className="min-h-screen bg-[var(--color-white)]">
       {/* Hero Section */}
-      <section className="relative py-8 md:py-10 bg-gradient-to-b from-[var(--color-gold)]/5 via-[var(--color-white)] to-[var(--color-white)] border-b border-[var(--color-whisper)]">
+      <section className="relative py-10 md:py-14 bg-gradient-to-b from-[var(--color-gold)]/5 via-[var(--color-white)] to-[var(--color-white)] border-b border-[var(--color-whisper)]">
         <div className="container-custom px-6">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
             <div className="max-w-2xl">
-              <span className="inline-block px-4 py-1 bg-[var(--color-error)] text-[var(--color-white)] text-sm font-semibold rounded-[var(--radius-full)] mb-3 animate-pulse">
+              <span className="inline-block px-4 py-1 bg-[var(--color-error)] text-[var(--color-white)] text-sm font-semibold rounded-[var(--radius-full)] mb-4 animate-pulse">
                 {header.badge || 'SALE ON NOW'}
               </span>
-              <h1 className="text-[var(--font-display)] text-3xl md:text-5xl font-medium text-[var(--color-ink)] leading-tight mb-2">
+              <h1 className="text-[var(--font-display)] text-4xl md:text-6xl font-medium text-[var(--color-ink)] leading-tight mb-4">
                 {renderTitle()}
               </h1>
-              <p className="text-[var(--color-slate)] text-base md:text-lg mb-0">
+              <p className="text-[var(--color-slate)] text-lg mb-6">
                 {header.description}
               </p>
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                <div className="flex items-center gap-2 bg-[var(--color-gold-light)] px-4 py-2 rounded-[var(--radius-full)]">
+                  <svg className="h-5 w-5 text-[var(--color-gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  </svg>
+                  <span className="font-medium text-[var(--color-gold)]">
+                    Total Savings: ₹{savingsTotal.toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--color-slate)]">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2" />
+                  </svg>
+                  <span>{header.freeShippingThresholdText || 'Free shipping on orders ₹2,999+'}</span>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-sm shrink-0">
-              <div className="flex items-center gap-2 bg-[var(--color-gold-light)] px-4 py-2 rounded-[var(--radius-full)]">
-                <svg className="h-5 w-5 text-[var(--color-gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                </svg>
-                <span className="font-medium text-[var(--color-gold)]">
-                  Total Savings: ₹{savingsTotal.toLocaleString()}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[var(--color-slate)]">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 6v6l4 2" />
-                </svg>
-                <span>{header.freeShippingThresholdText || 'Free shipping on orders ₹2,999+'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Sale Events */}
-          {events.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+            {/* Sale Events (vertical stack) */}
+            {events.length > 0 && (
+            <div className="flex flex-col gap-3 w-full lg:w-80">
               {events.map((event, index) => (
                 <div
                   key={event.title || index}
-                  className="p-4 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-xl)] hover:shadow-[var(--shadow-lg)] transition-shadow flex flex-col justify-between"
+                  className="p-5 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-xl)] hover:shadow-[var(--shadow-lg)] transition-shadow flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-2">
@@ -414,7 +412,8 @@ export default function SaleClient({ initialContent }: { initialContent?: SalePa
                 </div>
               ))}
             </div>
-          )}
+            )}
+          </div>
         </div>
       </section>
 
