@@ -86,10 +86,26 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
 
   const resolvedImage = customImages[0]?.url?.trim() || '/images/vidhya-story.jpg';
 
-  // 2. Resolve Founder Name & Role: prefer explicit non-legacy names (e.g. "A. Vidhya")
+  // 2. Resolve Founder Name & Role: prefer explicit non-legacy names or explicit edits on newer sections
+  const aboutAuthorParts = (about?.founderNote?.quoteAuthor || '')
+    .replace(/^[—–-]\s*/, '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const explicitAboutName =
+    typeof about?.founderNote?.founderName === 'string'
+      ? about.founderNote.founderName.trim()
+      : cleanAuthorName(about?.founderNote?.quoteAuthor);
+
+  const explicitAboutRole =
+    typeof about?.founderNote?.founderRole === 'string'
+      ? about.founderNote.founderRole.trim()
+      : (aboutAuthorParts[1] || '').trim();
+
   const nameCandidates: Array<{ name: string; ts: number }> = [
+    { name: explicitAboutName, ts: aboutTs },
     { name: (vp?.header?.founder?.name || '').trim(), ts: vpTs },
-    { name: cleanAuthorName(about?.founderNote?.quoteAuthor), ts: aboutTs },
     { name: (designer?.story?.designerName || '').trim(), ts: designerTs },
   ].filter((c) => Boolean(c.name));
 
@@ -97,50 +113,70 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
     .filter((c) => !isLegacyAuthorName(c.name))
     .sort((a, b) => b.ts - a.ts);
 
-  const resolvedName = customNames[0]?.name || nameCandidates.sort((a, b) => b.ts - a.ts)[0]?.name || 'Vidhya';
+  const aboutClearedName =
+    aboutTs >= Math.max(vpTs, designerTs) &&
+    typeof about?.founderNote?.founderName === 'string' &&
+    about.founderNote.founderName.trim() === '';
 
-  const resolvedRole =
-    (vp?.header?.founder?.role || '').trim() ||
-    (designer?.story?.designerRole || '').trim() ||
-    'Founder & Creative Director';
+  const resolvedName = aboutClearedName
+    ? ''
+    : customNames[0]?.name || nameCandidates.sort((a, b) => b.ts - a.ts)[0]?.name || 'Vidhya';
+
+  const roleCandidates: Array<{ role: string; ts: number }> = [
+    { role: explicitAboutRole, ts: aboutTs },
+    { role: (vp?.header?.founder?.role || '').trim(), ts: vpTs },
+    { role: (designer?.story?.designerRole || '').trim(), ts: designerTs },
+  ].filter((c) => Boolean(c.role));
+
+  const aboutClearedRole =
+    aboutTs >= Math.max(vpTs, designerTs) &&
+    typeof about?.founderNote?.founderRole === 'string' &&
+    about.founderNote.founderRole.trim() === '';
+
+  const resolvedRole = aboutClearedRole
+    ? ''
+    : roleCandidates.sort((a, b) => b.ts - a.ts)[0]?.role || 'Founder & Creative Director';
 
   // 3. Resolve Story Paragraphs & Quote: pick newer between brand-story and about-page
   const bsParagraphs =
-    Array.isArray(bs?.storyParagraphs) && bs.storyParagraphs.length > 0
+    Array.isArray(bs?.storyParagraphs)
       ? bs.storyParagraphs
       : bs?.story
       ? bs.story.split('\n\n').filter(Boolean)
       : [];
-  const aboutParagraphs =
-    Array.isArray(about?.founderNote?.storyParagraphs) && about.founderNote.storyParagraphs.length > 0
-      ? about.founderNote.storyParagraphs
-      : [];
+  const hasExplicitAboutParagraphs = Array.isArray(about?.founderNote?.storyParagraphs);
+  const aboutParagraphs = hasExplicitAboutParagraphs ? about!.founderNote!.storyParagraphs : [];
 
   const bsIsNewerThanAbout = bsTs > aboutTs && bsTs > 0;
-  const resolvedParagraphs =
-    bsIsNewerThanAbout && bsParagraphs.length > 0
-      ? bsParagraphs
-      : aboutParagraphs.length > 0
-      ? aboutParagraphs
-      : bsParagraphs.length > 0
-      ? bsParagraphs
-      : DEFAULT_SITE_CONTENT['about-page']!.founderNote.storyParagraphs;
+  const resolvedParagraphs = bsIsNewerThanAbout
+    ? bsParagraphs
+    : hasExplicitAboutParagraphs && (aboutTs > 0 || aboutParagraphs.length > 0)
+    ? aboutParagraphs
+    : bsParagraphs.length > 0
+    ? bsParagraphs
+    : DEFAULT_SITE_CONTENT['about-page']!.founderNote.storyParagraphs;
 
-  const aboutCombinedQuote = [
-    about?.founderNote?.quotePart1,
-    about?.founderNote?.quotePart2,
-    about?.founderNote?.quotePart3,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .trim();
+  const hasExplicitAboutQuote = typeof about?.founderNote?.quote === 'string';
+  const aboutCombinedQuote = hasExplicitAboutQuote
+    ? about!.founderNote!.quote!.trim()
+    : [
+        about?.founderNote?.quotePart1,
+        about?.founderNote?.quotePart2,
+        about?.founderNote?.quotePart3,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
 
-  const resolvedQuote =
-    (bsIsNewerThanAbout && bs?.quote?.trim()) ||
-    aboutCombinedQuote ||
-    bs?.quote?.trim() ||
-    'Fashion that honors where you come from while embracing where you are going.';
+  const resolvedQuote = bsIsNewerThanAbout
+    ? (bs?.quote?.trim() || '')
+    : hasExplicitAboutQuote && aboutTs > 0
+    ? about!.founderNote!.quote!.trim()
+    : aboutCombinedQuote ||
+      bs?.quote?.trim() ||
+      'Fashion that honors where you come from while embracing where you are going.';
 
+  const hasExplicitAboutCta = typeof about?.founderNote?.ctaText === 'string';
   const rawWa =
     (bsIsNewerThanAbout ? bs?.whatsappLink : about?.founderNote?.ctaLink) ||
     bs?.whatsappLink ||
@@ -152,11 +188,11 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
       ? rawWa
       : 'https://wa.me/919704644780?text=Hi%20Vidhya';
 
-  const resolvedWaText =
-    (bsIsNewerThanAbout ? bs?.whatsappCtaText : about?.founderNote?.ctaText) ||
-    about?.founderNote?.ctaText ||
-    bs?.whatsappCtaText ||
-    'Chat with Vidhya';
+  const resolvedWaText = bsIsNewerThanAbout
+    ? bs?.whatsappCtaText ?? 'Chat with Vidhya'
+    : hasExplicitAboutCta && aboutTs > 0
+    ? about!.founderNote!.ctaText!
+    : about?.founderNote?.ctaText || bs?.whatsappCtaText || 'Chat with Vidhya';
 
   return {
     image: resolvedImage,
@@ -181,16 +217,26 @@ export function mergeSyncedAboutPageContent(siteContent?: SiteContent | null): A
 
   const bsIsNewer = bsTs > aboutTs && bsTs > 0;
   const quoteClean = synced.quote.replace(/^["“]|["”]$/g, '').trim();
+  const formattedQuote = quoteClean ? `"${quoteClean}"` : '';
 
   return {
     ...base,
     founderNote: {
       ...base.founderNote,
       image: synced.image,
-      quoteAuthor: `— ${synced.name}, ${synced.role}`,
-      quotePart1: bsIsNewer ? `"${quoteClean}"` : base.founderNote?.quotePart1 || `"${quoteClean}"`,
-      quotePart2: bsIsNewer ? '' : base.founderNote?.quotePart2 || '',
-      quotePart3: bsIsNewer ? '' : base.founderNote?.quotePart3 || '',
+      founderName: synced.name,
+      founderRole: synced.role,
+      quote: synced.quote,
+      quoteAuthor: [synced.name, synced.role].filter(Boolean).length > 0
+        ? `— ${[synced.name, synced.role].filter(Boolean).join(', ')}`
+        : '',
+      quotePart1: bsIsNewer
+        ? formattedQuote
+        : typeof base.founderNote?.quote === 'string'
+        ? synced.quote
+        : base.founderNote?.quotePart1 ?? formattedQuote,
+      quotePart2: bsIsNewer || typeof base.founderNote?.quote === 'string' ? '' : base.founderNote?.quotePart2 || '',
+      quotePart3: bsIsNewer || typeof base.founderNote?.quote === 'string' ? '' : base.founderNote?.quotePart3 || '',
       storyParagraphs: synced.storyParagraphs,
       ctaText: synced.whatsappText,
       ctaLink: synced.whatsappLink,

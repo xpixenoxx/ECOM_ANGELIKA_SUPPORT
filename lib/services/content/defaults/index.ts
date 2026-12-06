@@ -2318,26 +2318,32 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   'about-page': {
     hero: {
-      badge: 'OUR STORY',
+      badge: 'THE HOUSE OF ANGELIKA',
+      establishedText: 'EST. 2019',
       title: 'Crafted with Intention, Worn with Pride',
       titleHighlight1: 'Intention',
       titleHighlight2: 'Pride',
       description: 'Angelika Fashions began with a simple belief: ethnic wear should make you feel like the best version of yourself - rooted, radiant, and entirely you.',
       backgroundImage: '/images/hero-banner-luxury.jpg',
+      imageCaption: 'Handloom Katan & Pure Zari Couture',
+      highlights: ['40+ Master Looms', '100% Pure Handloom', 'Bengaluru'],
       primaryCtaText: 'Explore Collection',
       primaryCtaLink: '/shop',
-      secondaryCtaText: "View Vidhya's Picks",
+      secondaryCtaText: "Vidhya's Picks",
       secondaryCtaLink: '/vidhyas-picks',
-      scrollText: 'Scroll to discover our journey →'
+      scrollText: 'The Founder'
     },
     founderNote: {
       badge: 'A Note from Vidhya',
       title: 'Why Angelika Exists',
       image: '/images/vidhya-story.jpg',
+      founderName: 'Vidhya',
+      founderRole: 'Founder & Creative Director',
+      quote: '"I started Angelika because I couldn\'t find ethnic wear that felt like me."',
       quotePart1: '"I started Angelika"',
       quotePart2: "because I couldn't find",
       quotePart3: 'ethnic wear that felt like me."',
-      quoteAuthor: '— Vidhya R., Founder',
+      quoteAuthor: '— Vidhya, Founder & Creative Director',
       storyParagraphs: [
         "Growing up in a family where textiles were dinner table conversation, I learned early that fabric carries memory. My grandmother's Banarasi sarees, my mother's hand-block printed kurtas - each piece held a story.",
         "But when I started shopping for myself, I found a gap. Mass-market ethnic wear felt impersonal - synthetic fabrics, generic prints, sizing that never quite worked. The luxury boutiques were beautiful but intimidating, with price tags that didn't reflect the craft.",
@@ -2345,10 +2351,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         "This isn't just a brand. It's a promise: authentic craftsmanship, honest pricing, and a personal relationship with every woman who chooses us. Welcome to the family."
       ],
       ctaText: 'Chat with Vidhya',
-      ctaLink: 'https://wa.me/919704644780?text=Hi%20Vidhya'
+      ctaLink: 'https://wa.me/919704644780?text=Hi%20Vidhya',
+      secondaryCtaText: 'Shop Collection',
+      secondaryCtaLink: '/shop'
     },
     values: {
-      badge: 'OUR VALUES',
+      badge: 'OUR ETHOS',
       title: 'What We Stand For',
       items: [
         {

@@ -2,12 +2,23 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import {
+  Plus,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Upload,
+  Image as ImageIcon,
+  RotateCcw,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
+import { mergeSyncedAboutPageContent } from '@/lib/utils/about-sync';
 import type {
   AboutPageContent,
   AboutValueItem,
+  SiteContent,
 } from '@/lib/actions/site-content-types';
 
 function AdminFormField({
@@ -67,11 +78,13 @@ function ImageUploader({
   onChange,
   aspectRatio = 'aspect-[16/9]',
   title = 'Image',
+  defaultFallbackUrl,
 }: {
   imageUrl: string;
   onChange: (url: string) => void;
   aspectRatio?: string;
   title?: string;
+  defaultFallbackUrl?: string;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -125,16 +138,18 @@ function ImageUploader({
           {title}
         </label>
         {pasteSuccess && (
-          <span className="text-[10px] text-emerald-600 font-medium">✓ Image loaded!</span>
+          <span className="text-[10px] text-emerald-600 font-medium">Image loaded</span>
         )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
         <div className="sm:col-span-4 lg:col-span-3">
-          <div className={cn(
-            'relative w-full rounded-xl overflow-hidden border border-[var(--color-whisper)] bg-[var(--color-snow)] shadow-inner group',
-            aspectRatio
-          )}>
+          <div
+            className={cn(
+              'relative w-full rounded-xl overflow-hidden border border-[var(--color-whisper)] bg-[var(--color-snow)] shadow-inner group',
+              aspectRatio
+            )}
+          >
             {imageUrl ? (
               <img
                 src={imageUrl}
@@ -143,7 +158,7 @@ function ImageUploader({
               />
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-[var(--color-slate)]">
-                <span className="text-xl mb-1">🖼️</span>
+                <ImageIcon className="w-5 h-5 mb-1 opacity-60" />
                 <span className="text-[10px]">No image selected</span>
               </div>
             )}
@@ -168,11 +183,21 @@ function ImageUploader({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
-              className="px-3.5 py-2 text-xs font-medium rounded-lg bg-[var(--color-ink)] text-white hover:bg-[var(--color-ink)]/90 transition-all flex items-center gap-1.5 shadow-xs"
+              className="px-3.5 py-2 text-xs font-medium rounded-lg bg-[var(--color-ink)] text-white hover:bg-[var(--color-ink)]/90 transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
-              <span>📁</span>
+              <Upload className="w-3.5 h-3.5" />
               <span>Upload New File</span>
             </button>
+            {defaultFallbackUrl && imageUrl !== defaultFallbackUrl && (
+              <button
+                type="button"
+                onClick={() => onChange(defaultFallbackUrl)}
+                className="px-3 py-2 text-xs font-medium rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset Default</span>
+              </button>
+            )}
             <span className="text-[11px] text-[var(--color-slate)]">
               Supports JPG, PNG, WebP up to 10MB
             </span>
@@ -202,15 +227,19 @@ function ImageUploader({
 
 const DEFAULT_ABOUT_DATA: AboutPageContent = {
   hero: {
-    badge: 'OUR STORY',
+    badge: 'THE HOUSE OF ANGELIKA',
+    establishedText: 'EST. 2019',
     title: 'Crafted with Intention, Worn with Pride',
     titleHighlight1: 'Intention',
     titleHighlight2: 'Pride',
-    description: 'Angelika Fashions began with a simple belief: ethnic wear should make you feel like the best version of yourself - rooted, radiant, and entirely you.',
+    description:
+      'Angelika Fashions began with a simple belief: ethnic wear should make you feel like the best version of yourself - rooted, radiant, and entirely you.',
     backgroundImage: '/images/hero-banner-luxury.jpg',
+    imageCaption: 'Handloom Katan & Pure Zari Couture',
+    highlights: ['40+ Master Looms', '100% Pure Handloom', 'Bengaluru'],
     primaryCtaText: 'Explore Collection',
     primaryCtaLink: '/shop',
-    secondaryCtaText: "View Vidhya's Picks",
+    secondaryCtaText: "Vidhya's Picks",
     secondaryCtaLink: '/vidhyas-picks',
     scrollText: 'The Founder',
   },
@@ -218,10 +247,13 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
     badge: 'A Note from Vidhya',
     title: 'Why Angelika Exists',
     image: '/images/vidhya-story.jpg',
-    quotePart1: '"I started Angelika"',
-    quotePart2: "because I couldn't find",
-    quotePart3: 'ethnic wear that felt like me."',
-    quoteAuthor: '— Vidhya R., Founder',
+    founderName: 'Vidhya',
+    founderRole: 'Founder & Creative Director',
+    quote: '"I started Angelika because I couldn\'t find ethnic wear that felt like me."',
+    quotePart1: '"I started Angelika because I couldn\'t find ethnic wear that felt like me."',
+    quotePart2: '',
+    quotePart3: '',
+    quoteAuthor: '— Vidhya, Founder & Creative Director',
     storyParagraphs: [
       "Growing up in a family where textiles were dinner table conversation, I learned early that fabric carries memory. My grandmother's Banarasi sarees, my mother's hand-block printed kurtas - each piece held a story.",
       "But when I started shopping for myself, I found a gap. Mass-market ethnic wear felt impersonal - synthetic fabrics, generic prints, sizing that never quite worked. The luxury boutiques were beautiful but intimidating, with price tags that didn't reflect the craft.",
@@ -230,82 +262,39 @@ const DEFAULT_ABOUT_DATA: AboutPageContent = {
     ],
     ctaText: 'Chat with Vidhya',
     ctaLink: 'https://wa.me/919704644780?text=Hi%20Vidhya',
+    secondaryCtaText: 'Shop Collection',
+    secondaryCtaLink: '/shop',
   },
   values: {
-    badge: 'OUR VALUES',
+    badge: 'OUR ETHOS',
     title: 'What We Stand For',
     items: [
       {
-        icon: 'shield',
         title: 'Authentic Craftsmanship',
-        description: 'Every piece is sourced directly from artisan clusters across India - Banaras, Chanderi, Jaipur, and beyond. We honor generations of handloom weaving, block printing, and embroidery traditions.',
+        description:
+          'Every piece is sourced directly from artisan clusters across India - Banaras, Chanderi, Jaipur, and beyond. We honor generations of handloom weaving, block printing, and embroidery traditions.',
       },
       {
-        icon: 'heart',
         title: 'Personal Curation',
-        description: 'Vidhya personally selects every design, fabric, and color. No mass-produced trends - only pieces she would wear herself and gift to the women in her life.',
+        description:
+          'Vidhya personally selects every design, fabric, and color. No mass-produced trends - only pieces she would wear herself and gift to the women in her life.',
       },
       {
-        icon: 'clock',
         title: 'Timeless Over Trendy',
-        description: 'We create heirlooms, not fast fashion. Our silhouettes transcend seasons - a Banarasi saree today will be just as beautiful twenty years from now.',
+        description:
+          'We create heirlooms, not fast fashion. Our silhouettes transcend seasons - a Banarasi saree today will be just as beautiful twenty years from now.',
       },
       {
-        icon: 'users',
         title: 'Community First',
-        description: 'Every purchase supports artisan livelihoods. We work on fair-trade principles, ensuring craftspeople receive recognition and fair compensation for their mastery.',
+        description:
+          'Every purchase supports artisan livelihoods. We work on fair-trade principles, ensuring craftspeople receive recognition and fair compensation for their mastery.',
       },
     ],
-  },
-  journey: {
-    badge: 'OUR JOURNEY',
-    title: 'Milestones Along the Way',
-    milestones: [
-      { year: '2019', title: 'The Beginning', description: 'Vidhya starts curating ethnic wear for friends and family from her living room in Bangalore.', icon: '🏠' },
-      { year: '2020', title: 'First Pop-Up', description: 'First physical pop-up at a Bangalore boutique - 200 pieces sold in 3 days.', icon: '🛍️' },
-      { year: '2021', title: 'Artisan Partnerships', description: 'Direct partnerships established with 12 weaving clusters across Banaras, Chanderi, and Maheshwar.', icon: '🤝' },
-      { year: '2022', title: 'Online Launch', description: 'Angelika Fashions website goes live. First order shipped to Chennai within 4 hours.', icon: '💻' },
-      { year: '2023', title: "Vidhya's Picks", description: 'Monthly curated edit launches - personal styling notes from Vidhya for each piece.', icon: '✨' },
-      { year: '2024', title: '10,000+ Customers', description: 'Community grows to 10,000+ women across India and 15 countries. Angelika Circle loyalty program launches.', icon: '👑' },
-      { year: '2025', title: 'Flagship Studio', description: 'First experience studio opens in Indiranagar, Bangalore - by appointment only.', icon: '🏪' },
-      { year: '2026', title: 'Today', description: 'Continuing the journey - new collections, deeper artisan relationships, and more ways to serve our community.', icon: '🌟' },
-    ],
-  },
-  team: {
-    badge: 'MEET THE TEAM',
-    title: 'The People Behind Angelika',
-    members: [
-      { name: 'Vidhya R.', role: 'Founder & Creative Director', bio: 'Former textile designer turned entrepreneur. Believes every woman deserves to feel like royalty in her ethnic wear.', image: '/images/team-vidhya.jpg' },
-      { name: 'Priya S.', role: 'Head of Artisan Relations', bio: 'Travels to weaving villages monthly. Speaks 4 languages. Ensures every artisan feels valued and heard.', image: '/images/team-priya.jpg' },
-      { name: 'Meera K.', role: 'Customer Experience Lead', bio: 'Knows 500+ customers by name. Your styling questions, size doubts, gift dilemmas - she solves them all.', image: '/images/team-meera.jpg' },
-      { name: 'Arjun M.', role: 'Operations & Logistics', bio: 'Makes sure your order reaches you before the occasion. 99.2% on-time delivery rate. Obsessed with packaging.', image: '/images/team-arjun.jpg' },
-    ],
-  },
-  artisanSpotlight: {
-    badge: 'ARTISAN STORIES',
-    title: 'Hands That Create Magic',
-    image: '/images/artisan-workshop.jpg',
-    paragraphs: [
-      "Behind every Angelika piece are hands that have inherited generations of knowledge. In the narrow lanes of Banaras, master weavers like Ramesh-ji spend 14 days on a single saree, each thread placed with intention.",
-      "In Chanderi, Meera-behen leads a collective of 40 women who hand-block print our cotton kurtis using natural dyes - a skill passed from mother to daughter for three centuries.",
-      "These aren't suppliers. They're partners. We visit their workshops, share chai with their families, and celebrate their festivals. When you wear Angelika, you carry their stories, their patience, and their pride.",
-    ],
-    ctaText: 'Read More Artisan Stories',
-    ctaLink: '/artisan-stories',
-  },
-  bottomCta: {
-    title: 'Ready to Find Your Perfect Piece?',
-    description: "Whether it's for a wedding, a festival, or simply because you deserve beauty in your everyday - we're here to help you discover it.",
-    primaryCtaText: 'Shop Collection',
-    primaryCtaLink: '/shop',
-    secondaryCtaText: 'Find My Size',
-    secondaryCtaLink: '/size-finder',
-    whatsappText: 'Chat with Vidhya',
-    whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20help',
   },
   seo: {
     metaTitle: 'Our Story | Angelika Fashions',
-    metaDescription: 'Discover the story behind Angelika Fashions - founded by Vidhya, bringing premium ethnic wear with a personal touch.',
+    metaDescription:
+      'Discover the story behind Angelika Fashions - founded by Vidhya, bringing premium ethnic wear with a personal touch.',
   },
 };
 
@@ -313,8 +302,24 @@ const PRESET_HERO_IMAGES = [
   { label: 'Sunlit Sandstone Saree (Default)', url: '/images/hero-banner-luxury.jpg' },
   { label: 'Courtyard Banarasi Silk', url: '/images/hero-bg.jpg' },
   { label: 'Bridal Couture Silhouette', url: '/images/auth-editorial-couture.jpg' },
+  { label: 'Handloom Mauve Saree', url: '/images/hero-mauve-saree.jpg' },
   { label: 'Vidhya in Atelier', url: '/images/vidhya-story.jpg' },
 ];
+
+const PRESET_PORTRAIT_IMAGES = [
+  { label: 'Vidhya Portrait (Default)', url: '/images/vidhya-story.jpg' },
+  { label: 'Studio Portrait', url: '/images/team-vidhya.jpg' },
+];
+
+function moveArrayItem<T>(list: T[], index: number, direction: -1 | 1): T[] {
+  const nextIndex = index + direction;
+  if (nextIndex < 0 || nextIndex >= list.length) return list;
+  const copy = [...list];
+  const current = copy[index]!;
+  copy[index] = copy[nextIndex]!;
+  copy[nextIndex] = current;
+  return copy;
+}
 
 export function AboutPageEditor({
   onCancel,
@@ -337,56 +342,112 @@ export function AboutPageEditor({
         const res = await fetch('/api/admin/content');
         if (res.ok) {
           const json = await res.json();
-          if (json.success && json.content?.['about-page']) {
-            const raw = json.content['about-page'];
+          if (json.success && json.content) {
+            const siteContent = json.content as SiteContent;
+            const rawAbout = siteContent['about-page'];
+            const hasSavedAbout = Boolean((rawAbout as Record<string, unknown> | undefined)?.['_updated_at']);
+            const merged = mergeSyncedAboutPageContent(siteContent);
+
+            const parsedAuthorParts = (rawAbout?.founderNote?.quoteAuthor || '')
+              .replace(/^[—–-]\s*/, '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+
+            const initialHeroImage =
+              rawAbout?.hero?.backgroundImage && !rawAbout.hero.backgroundImage.includes('about-hero.jpg')
+                ? rawAbout.hero.backgroundImage
+                : DEFAULT_ABOUT_DATA.hero.backgroundImage;
+
+            const initialAnchorText =
+              rawAbout?.hero?.scrollText &&
+              rawAbout.hero.scrollText !== 'Scroll to discover our journey →'
+                ? rawAbout.hero.scrollText
+                : DEFAULT_ABOUT_DATA.hero.scrollText;
+
+            const initialHighlights =
+              Array.isArray(rawAbout?.hero?.highlights) &&
+              (rawAbout.hero.highlights.length > 0 || hasSavedAbout)
+                ? rawAbout.hero.highlights
+                : DEFAULT_ABOUT_DATA.hero.highlights || [];
+
+            const initialStoryParagraphs =
+              Array.isArray(merged.founderNote?.storyParagraphs) &&
+              (merged.founderNote.storyParagraphs.length > 0 || hasSavedAbout)
+                ? merged.founderNote.storyParagraphs
+                : DEFAULT_ABOUT_DATA.founderNote.storyParagraphs;
+
+            const initialValues =
+              Array.isArray(rawAbout?.values?.items) &&
+              (rawAbout.values.items.length > 0 || hasSavedAbout)
+                ? rawAbout.values.items
+                : DEFAULT_ABOUT_DATA.values.items;
+
+            const combinedQuote = (
+              typeof rawAbout?.founderNote?.quote === 'string'
+                ? rawAbout.founderNote.quote
+                : [
+                    merged.founderNote?.quotePart1,
+                    merged.founderNote?.quotePart2,
+                    merged.founderNote?.quotePart3,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+            ).trim();
+
             if (isMounted) {
               setFormData({
                 hero: {
                   ...DEFAULT_ABOUT_DATA.hero,
-                  ...(raw.hero || {}),
+                  ...(rawAbout?.hero || {}),
+                  backgroundImage: initialHeroImage,
+                  scrollText: initialAnchorText,
+                  highlights: initialHighlights,
                 },
                 founderNote: {
                   ...DEFAULT_ABOUT_DATA.founderNote,
-                  ...(raw.founderNote || {}),
-                  storyParagraphs: Array.isArray(raw.founderNote?.storyParagraphs) && raw.founderNote.storyParagraphs.length > 0
-                    ? raw.founderNote.storyParagraphs
-                    : DEFAULT_ABOUT_DATA.founderNote.storyParagraphs,
+                  ...(rawAbout?.founderNote || {}),
+                  image: merged.founderNote.image || DEFAULT_ABOUT_DATA.founderNote.image,
+                  founderName:
+                    rawAbout?.founderNote?.founderName !== undefined
+                      ? rawAbout.founderNote.founderName
+                      : merged._founderName || parsedAuthorParts[0] || 'Vidhya',
+                  founderRole:
+                    rawAbout?.founderNote?.founderRole !== undefined
+                      ? rawAbout.founderNote.founderRole
+                      : merged._founderRole || parsedAuthorParts[1] || 'Founder & Creative Director',
+                  quote: combinedQuote,
+                  quotePart1: combinedQuote,
+                  quotePart2: '',
+                  quotePart3: '',
+                  storyParagraphs: initialStoryParagraphs,
+                  ctaText:
+                    rawAbout?.founderNote?.ctaText !== undefined
+                      ? rawAbout.founderNote.ctaText
+                      : merged.founderNote.ctaText ?? DEFAULT_ABOUT_DATA.founderNote.ctaText,
+                  ctaLink: merged.founderNote.ctaLink || DEFAULT_ABOUT_DATA.founderNote.ctaLink,
+                  secondaryCtaText:
+                    rawAbout?.founderNote?.secondaryCtaText !== undefined
+                      ? rawAbout.founderNote.secondaryCtaText
+                      : DEFAULT_ABOUT_DATA.founderNote.secondaryCtaText,
+                  secondaryCtaLink:
+                    rawAbout?.founderNote?.secondaryCtaLink !== undefined
+                      ? rawAbout.founderNote.secondaryCtaLink
+                      : DEFAULT_ABOUT_DATA.founderNote.secondaryCtaLink,
                 },
                 values: {
-                  ...DEFAULT_ABOUT_DATA.values,
-                  ...(raw.values || {}),
-                  items: Array.isArray(raw.values?.items) && raw.values.items.length > 0
-                    ? raw.values.items
-                    : DEFAULT_ABOUT_DATA.values.items,
-                },
-                journey: {
-                  ...DEFAULT_ABOUT_DATA.journey,
-                  ...(raw.journey || {}),
-                  milestones: Array.isArray(raw.journey?.milestones) && raw.journey.milestones.length > 0
-                    ? raw.journey.milestones
-                    : DEFAULT_ABOUT_DATA.journey.milestones,
-                },
-                team: {
-                  ...DEFAULT_ABOUT_DATA.team,
-                  ...(raw.team || {}),
-                  members: Array.isArray(raw.team?.members) && raw.team.members.length > 0
-                    ? raw.team.members
-                    : DEFAULT_ABOUT_DATA.team.members,
-                },
-                artisanSpotlight: {
-                  ...DEFAULT_ABOUT_DATA.artisanSpotlight,
-                  ...(raw.artisanSpotlight || {}),
-                  paragraphs: Array.isArray(raw.artisanSpotlight?.paragraphs) && raw.artisanSpotlight.paragraphs.length > 0
-                    ? raw.artisanSpotlight.paragraphs
-                    : DEFAULT_ABOUT_DATA.artisanSpotlight.paragraphs,
-                },
-                bottomCta: {
-                  ...DEFAULT_ABOUT_DATA.bottomCta,
-                  ...(raw.bottomCta || {}),
+                  badge:
+                    rawAbout?.values?.badge !== undefined
+                      ? rawAbout.values.badge === 'OUR VALUES'
+                        ? 'OUR ETHOS'
+                        : rawAbout.values.badge
+                      : DEFAULT_ABOUT_DATA.values.badge,
+                  title: rawAbout?.values?.title ?? DEFAULT_ABOUT_DATA.values.title,
+                  items: initialValues,
                 },
                 seo: {
                   ...DEFAULT_ABOUT_DATA.seo,
-                  ...(raw.seo || {}),
+                  ...(rawAbout?.seo || {}),
                 },
               });
             }
@@ -408,20 +469,54 @@ export function AboutPageEditor({
   const handleSave = async () => {
     setIsSaving(true);
     setStatusMessage(null);
+
+    const cleanQuote = (formData.founderNote.quote || '').trim();
+    const cleanName = (formData.founderNote.founderName || '').trim();
+    const cleanRole = (formData.founderNote.founderRole || '').trim();
+    const authorLine = [cleanName, cleanRole].filter(Boolean).join(', ');
+
+    const payload: AboutPageContent = {
+      hero: {
+        ...formData.hero,
+        highlights: (formData.hero.highlights || []).map((h) => h.trim()).filter(Boolean),
+      },
+      founderNote: {
+        ...formData.founderNote,
+        founderName: cleanName,
+        founderRole: cleanRole,
+        quote: cleanQuote,
+        quotePart1: cleanQuote,
+        quotePart2: '',
+        quotePart3: '',
+        quoteAuthor: authorLine ? `— ${authorLine}` : '',
+        storyParagraphs: (formData.founderNote.storyParagraphs || [])
+          .map((p) => p.trim())
+          .filter(Boolean),
+      },
+      values: {
+        ...formData.values,
+        items: (formData.values.items || []).filter(
+          (item) => item.title.trim().length > 0 || item.description.trim().length > 0
+        ),
+      },
+      seo: formData.seo,
+    };
+
     try {
       const res = await fetch('/api/admin/content', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sectionId: 'about-page',
-          data: formData,
+          data: payload,
         }),
       });
       const data = await res.json();
       if (data.success) {
+        setFormData(payload);
         setStatusMessage({
           type: 'success',
-          text: '✓ About Us Page updates saved live! Refresh /about to see changes.',
+          text: 'About Us Page updates saved live! Refresh /about to see changes.',
         });
         onSaved();
       } else {
@@ -440,7 +535,84 @@ export function AboutPageEditor({
     }
   };
 
-  // Value item helpers
+  // Hero highlight helpers
+  const heroHighlights = formData.hero.highlights || [];
+  const handleAddHighlight = () => {
+    setFormData((prev) => ({
+      ...prev,
+      hero: {
+        ...prev.hero,
+        highlights: [...(prev.hero.highlights || []), 'New Atelier Proof'],
+      },
+    }));
+  };
+  const handleUpdateHighlight = (index: number, val: string) => {
+    setFormData((prev) => {
+      const next = [...(prev.hero.highlights || [])];
+      next[index] = val;
+      return { ...prev, hero: { ...prev.hero, highlights: next } };
+    });
+  };
+  const handleRemoveHighlight = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      hero: {
+        ...prev.hero,
+        highlights: (prev.hero.highlights || []).filter((_, i) => i !== index),
+      },
+    }));
+  };
+  const handleMoveHighlight = (index: number, dir: -1 | 1) => {
+    setFormData((prev) => ({
+      ...prev,
+      hero: {
+        ...prev.hero,
+        highlights: moveArrayItem(prev.hero.highlights || [], index, dir),
+      },
+    }));
+  };
+
+  // Founder story paragraph helpers
+  const storyParagraphs = formData.founderNote.storyParagraphs || [];
+  const handleAddParagraph = () => {
+    setFormData((prev) => ({
+      ...prev,
+      founderNote: {
+        ...prev.founderNote,
+        storyParagraphs: [...prev.founderNote.storyParagraphs, ''],
+      },
+    }));
+  };
+  const handleUpdateParagraph = (index: number, val: string) => {
+    setFormData((prev) => {
+      const next = [...prev.founderNote.storyParagraphs];
+      next[index] = val;
+      return {
+        ...prev,
+        founderNote: { ...prev.founderNote, storyParagraphs: next },
+      };
+    });
+  };
+  const handleRemoveParagraph = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      founderNote: {
+        ...prev.founderNote,
+        storyParagraphs: prev.founderNote.storyParagraphs.filter((_, i) => i !== index),
+      },
+    }));
+  };
+  const handleMoveParagraph = (index: number, dir: -1 | 1) => {
+    setFormData((prev) => ({
+      ...prev,
+      founderNote: {
+        ...prev.founderNote,
+        storyParagraphs: moveArrayItem(prev.founderNote.storyParagraphs, index, dir),
+      },
+    }));
+  };
+
+  // Ethos item helpers
   const handleUpdateValueItem = (index: number, field: keyof AboutValueItem, val: string) => {
     setFormData((prev) => {
       const items = [...prev.values.items];
@@ -456,9 +628,8 @@ export function AboutPageEditor({
 
   const handleAddValueItem = () => {
     const newItem: AboutValueItem = {
-      icon: 'shield',
-      title: 'New Core Value',
-      description: 'Describe the core belief or ethical commitment here.',
+      title: 'New Ethos Tenet',
+      description: 'Describe the core craft principle or boutique promise here.',
     };
     setFormData((prev) => ({
       ...prev,
@@ -470,6 +641,13 @@ export function AboutPageEditor({
     setFormData((prev) => ({
       ...prev,
       values: { ...prev.values, items: prev.values.items.filter((_, i) => i !== index) },
+    }));
+  };
+
+  const handleMoveValueItem = (index: number, dir: -1 | 1) => {
+    setFormData((prev) => ({
+      ...prev,
+      values: { ...prev.values, items: moveArrayItem(prev.values.items, index, dir) },
     }));
   };
 
@@ -499,7 +677,7 @@ export function AboutPageEditor({
             <span>About Us Page Editor</span>
           </h2>
           <p className="text-xs text-white/70">
-            Customize the opening hero spread, Vidhya&apos;s founder note, house ethos tenets, and SEO metadata.
+            Add, edit, or delete every element rendered on /about: Hero Spread, Founder Letter, House Ethos, and SEO metadata.
           </p>
         </div>
 
@@ -551,8 +729,8 @@ export function AboutPageEditor({
       {/* Editor Sub-Navigation Tabs */}
       <div className="flex items-center gap-1.5 p-1 bg-[var(--color-snow)] rounded-xl border border-[var(--color-whisper)] overflow-x-auto no-scrollbar">
         {[
-          { id: 'hero', label: 'Hero Spread' },
-          { id: 'founder', label: 'Founder — Vidhya' },
+          { id: 'hero', label: `Hero Spread (${heroHighlights.length})` },
+          { id: 'founder', label: `Founder — Vidhya (${storyParagraphs.length})` },
           { id: 'values', label: `House Ethos (${formData.values.items.length})` },
           { id: 'seo', label: 'SEO Metadata' },
         ].map((tab) => (
@@ -561,7 +739,7 @@ export function AboutPageEditor({
             type="button"
             onClick={() => setActiveTab(tab.id as 'hero' | 'founder' | 'values' | 'seo')}
             className={cn(
-              'px-4 py-2 text-xs font-medium rounded-lg transition-all shrink-0 flex items-center gap-1.5',
+              'px-4 py-2 text-xs font-medium rounded-lg transition-all shrink-0 flex items-center gap-1.5 cursor-pointer',
               activeTab === tab.id
                 ? 'bg-white text-[var(--color-ink)] shadow-xs font-semibold border border-[var(--color-whisper)]'
                 : 'text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-white/60'
@@ -572,34 +750,30 @@ export function AboutPageEditor({
         ))}
       </div>
 
-      {/* TAB 1: HERO BANNER */}
+      {/* TAB 1: HERO SPREAD */}
       {activeTab === 'hero' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Hero Banner</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Movement I — Hero Spread</h3>
             <p className="text-xs text-[var(--color-slate)]">
-              Top atmospheric full-screen banner on /about.
+              Left folio copy, italic headline accents, bottom proof strip, and right-side hero photograph on /about.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AdminFormField
-              label="Eyebrow Badge"
+              label="Top Eyebrow Badge"
               value={formData.hero.badge}
               onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, badge: val } }))}
-              placeholder="e.g. OUR STORY"
+              placeholder="e.g. THE HOUSE OF ANGELIKA"
+              helperText="Leave blank to hide top-left eyebrow label."
             />
             <AdminFormField
-              label="Title Highlight Word 1"
-              value={formData.hero.titleHighlight1 || ''}
-              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, titleHighlight1: val } }))}
-              placeholder="e.g. Intention"
-            />
-            <AdminFormField
-              label="Title Highlight Word 2"
-              value={formData.hero.titleHighlight2 || ''}
-              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, titleHighlight2: val } }))}
-              placeholder="e.g. Pride"
+              label="Top-Right Established Tag"
+              value={formData.hero.establishedText ?? ''}
+              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, establishedText: val } }))}
+              placeholder="e.g. EST. 2019"
+              helperText="Leave blank to hide top-right tag."
             />
           </div>
 
@@ -609,6 +783,23 @@ export function AboutPageEditor({
             onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, title: val } }))}
             placeholder="e.g. Crafted with Intention, Worn with Pride"
           />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <AdminFormField
+              label="Italic Accent Word 1"
+              value={formData.hero.titleHighlight1 || ''}
+              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, titleHighlight1: val } }))}
+              placeholder="e.g. Intention"
+              helperText="Matching word in Hero Title turns gold italic."
+            />
+            <AdminFormField
+              label="Italic Accent Word 2"
+              value={formData.hero.titleHighlight2 || ''}
+              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, titleHighlight2: val } }))}
+              placeholder="e.g. Pride"
+              helperText="Leave blank for no second accent word."
+            />
+          </div>
 
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-[var(--color-ink)]">
@@ -625,12 +816,13 @@ export function AboutPageEditor({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AdminFormField
               label="Primary CTA Text"
-              value={formData.hero.primaryCtaText}
+              value={formData.hero.primaryCtaText ?? ''}
               onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, primaryCtaText: val } }))}
+              helperText="Clear text to hide primary CTA link."
             />
             <AdminFormField
               label="Primary CTA Link"
-              value={formData.hero.primaryCtaLink}
+              value={formData.hero.primaryCtaLink ?? ''}
               onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, primaryCtaLink: val } }))}
             />
           </div>
@@ -638,28 +830,95 @@ export function AboutPageEditor({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AdminFormField
               label="Secondary CTA Text"
-              value={formData.hero.secondaryCtaText}
+              value={formData.hero.secondaryCtaText ?? ''}
               onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, secondaryCtaText: val } }))}
+              helperText="Clear text to hide secondary CTA link."
             />
             <AdminFormField
               label="Secondary CTA Link"
-              value={formData.hero.secondaryCtaLink}
+              value={formData.hero.secondaryCtaLink ?? ''}
               onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, secondaryCtaLink: val } }))}
             />
           </div>
 
-          <AdminFormField
-            label="Scroll Prompt Indicator Text"
-            value={formData.hero.scrollText || ''}
-            onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, scrollText: val } }))}
-            placeholder="e.g. Scroll to discover our journey →"
-          />
+          {/* Bottom Proof Strip (Add / Edit / Delete) */}
+          <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
+                  Bottom Proof Strip ({heroHighlights.length})
+                </h4>
+                <p className="text-[11px] text-[var(--color-slate)]">
+                  Short trust highlights shown at the bottom of the left hero column (e.g. 40+ Master Looms).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddHighlight}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[var(--color-whisper)] text-xs font-semibold text-[var(--color-gold)] hover:border-[var(--color-gold)] transition-colors cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Highlight</span>
+              </button>
+            </div>
 
-          <div className="space-y-3 pt-2">
+            {heroHighlights.length === 0 ? (
+              <p className="text-xs text-[var(--color-slate)] italic py-2">
+                No proof highlights — this bottom bar will be hidden on /about.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {heroHighlights.map((highlight, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono text-[var(--color-slate)] w-5 text-center">
+                      {idx + 1}.
+                    </span>
+                    <input
+                      type="text"
+                      value={highlight}
+                      onChange={(e) => handleUpdateHighlight(idx, e.target.value)}
+                      placeholder="e.g. 100% Pure Handloom"
+                      className="flex-1 h-9 text-xs px-3 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleMoveHighlight(idx, -1)}
+                      disabled={idx === 0}
+                      className="p-2 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] disabled:opacity-40 cursor-pointer"
+                      title="Move up"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveHighlight(idx, 1)}
+                      disabled={idx === heroHighlights.length - 1}
+                      className="p-2 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] disabled:opacity-40 cursor-pointer"
+                      title="Move down"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveHighlight(idx)}
+                      className="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                      title="Delete highlight"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right Editorial Photograph & Overlay Captions */}
+          <div className="space-y-4 pt-2 border-t border-[var(--color-whisper)]">
             <ImageUploader
-              title="Hero Background Image"
+              title="Hero Editorial Photograph"
               aspectRatio="aspect-[16/7]"
               imageUrl={formData.hero.backgroundImage}
+              defaultFallbackUrl={DEFAULT_ABOUT_DATA.hero.backgroundImage}
               onChange={(url) => setFormData((p) => ({ ...p, hero: { ...p.hero, backgroundImage: url } }))}
             />
             <div className="flex flex-wrap gap-2">
@@ -669,7 +928,7 @@ export function AboutPageEditor({
                   type="button"
                   onClick={() => setFormData((p) => ({ ...p, hero: { ...p.hero, backgroundImage: preset.url } }))}
                   className={cn(
-                    'px-2.5 py-1 text-[11px] rounded-md border transition-all',
+                    'px-2.5 py-1 text-[11px] rounded-md border transition-all cursor-pointer',
                     formData.hero.backgroundImage === preset.url
                       ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
                       : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
@@ -679,186 +938,364 @@ export function AboutPageEditor({
                 </button>
               ))}
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AdminFormField
+                label="Image Bottom-Left Caption"
+                value={formData.hero.imageCaption ?? ''}
+                onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, imageCaption: val } }))}
+                placeholder="e.g. Handloom Katan & Pure Zari Couture"
+                helperText="Clear to hide caption over hero photo."
+              />
+              <AdminFormField
+                label="Image Bottom-Right Anchor Link Text"
+                value={formData.hero.scrollText ?? ''}
+                onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, scrollText: val } }))}
+                placeholder="e.g. The Founder"
+                helperText="Scrolls smoothly down to Movement II (#founder). Clear to hide."
+              />
+            </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: FOUNDER'S NOTE */}
+      {/* TAB 2: FOUNDER — VIDHYA */}
       {activeTab === 'founder' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Founder&apos;s Note Section</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Movement II — Founder &amp; Narrative</h3>
             <p className="text-xs text-[var(--color-slate)]">
-              Personal letter from Vidhya with floating quote card and artisan story.
+              Left sticky portrait card (name, role, quote, and CTAs) and right editorial letter paragraphs on /about.
             </p>
           </div>
 
+          <ImageUploader
+            title="Founder Portrait Image (481 × 602 Editorial Frame)"
+            aspectRatio="aspect-[4/5]"
+            imageUrl={formData.founderNote.image}
+            defaultFallbackUrl={DEFAULT_ABOUT_DATA.founderNote.image}
+            onChange={(url) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, image: url } }))}
+          />
+          <div className="flex flex-wrap gap-2">
+            {PRESET_PORTRAIT_IMAGES.map((preset) => (
+              <button
+                key={preset.url}
+                type="button"
+                onClick={() => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, image: preset.url } }))}
+                className={cn(
+                  'px-2.5 py-1 text-[11px] rounded-md border transition-all cursor-pointer',
+                  formData.founderNote.image === preset.url
+                    ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
+                    : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
+                )}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Identity & Quote Card */}
+          <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
+              Founder Identity &amp; Pull Quote
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AdminFormField
+                label="Founder Name"
+                value={formData.founderNote.founderName ?? ''}
+                onChange={(val) =>
+                  setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, founderName: val } }))
+                }
+                placeholder="e.g. Vidhya"
+              />
+              <AdminFormField
+                label="Founder Role / Title"
+                value={formData.founderNote.founderRole ?? ''}
+                onChange={(val) =>
+                  setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, founderRole: val } }))
+                }
+                placeholder="e.g. Founder & Creative Director"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-[var(--color-ink)]">
+                  Founder Pull Quote
+                </label>
+                {formData.founderNote.quote && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((p) => ({
+                        ...p,
+                        founderNote: { ...p.founderNote, quote: '', quotePart1: '', quotePart2: '', quotePart3: '' },
+                      }))
+                    }
+                    className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Remove Quote
+                  </button>
+                )}
+              </div>
+              <textarea
+                rows={2}
+                value={formData.founderNote.quote ?? ''}
+                onChange={(e) =>
+                  setFormData((p) => ({
+                    ...p,
+                    founderNote: { ...p.founderNote, quote: e.target.value },
+                  }))
+                }
+                placeholder='e.g. "I started Angelika because I couldn&apos;t find ethnic wear that felt like me."'
+                className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AdminFormField
+                label="Primary Portrait CTA (WhatsApp)"
+                value={formData.founderNote.ctaText ?? ''}
+                onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, ctaText: val } }))}
+                placeholder="e.g. Chat with Vidhya"
+                helperText="Clear text to hide."
+              />
+              <AdminFormField
+                label="Primary CTA Link"
+                value={formData.founderNote.ctaLink ?? ''}
+                onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, ctaLink: val } }))}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <AdminFormField
+                label="Secondary Portrait CTA"
+                value={formData.founderNote.secondaryCtaText ?? ''}
+                onChange={(val) =>
+                  setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, secondaryCtaText: val } }))
+                }
+                placeholder="e.g. Shop Collection"
+                helperText="Clear text to hide."
+              />
+              <AdminFormField
+                label="Secondary CTA Link"
+                value={formData.founderNote.secondaryCtaLink ?? ''}
+                onChange={(val) =>
+                  setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, secondaryCtaLink: val } }))
+                }
+                placeholder="/shop"
+              />
+            </div>
+          </div>
+
+          {/* Right Column Editorial Narrative */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AdminFormField
-              label="Section Badge"
+              label="Narrative Eyebrow"
               value={formData.founderNote.badge}
               onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, badge: val } }))}
               placeholder="e.g. A Note from Vidhya"
             />
             <AdminFormField
-              label="Section Title"
+              label="Narrative Heading"
               value={formData.founderNote.title}
               onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, title: val } }))}
               placeholder="e.g. Why Angelika Exists"
             />
           </div>
 
-          <ImageUploader
-            title="Founder Portrait Image"
-            aspectRatio="aspect-[3/4]"
-            imageUrl={formData.founderNote.image}
-            onChange={(url) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, image: url } }))}
-          />
-
-          {/* Floating Quote Card */}
-          <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-              Floating Quote Card Overlay
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <AdminFormField
-                label="Quote Line 1"
-                value={formData.founderNote.quotePart1}
-                onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, quotePart1: val } }))}
-              />
-              <AdminFormField
-                label="Quote Line 2"
-                value={formData.founderNote.quotePart2}
-                onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, quotePart2: val } }))}
-              />
-              <AdminFormField
-                label="Quote Line 3"
-                value={formData.founderNote.quotePart3}
-                onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, quotePart3: val } }))}
-              />
-            </div>
-            <AdminFormField
-              label="Quote Author"
-              value={formData.founderNote.quoteAuthor}
-              onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, quoteAuthor: val } }))}
-            />
-          </div>
-
-          {/* Story Paragraphs */}
+          {/* Story Paragraphs (Add / Edit / Move / Delete) */}
           <div className="space-y-3">
-            <label className="block text-xs font-semibold text-[var(--color-ink)]">
-              Story Paragraphs (Separated by Blank Lines)
-            </label>
-            <textarea
-              rows={8}
-              value={formData.founderNote.storyParagraphs.join('\n\n')}
-              onChange={(e) => {
-                const paragraphs = e.target.value.split('\n\n').filter((p) => p.trim().length > 0);
-                setFormData((p) => ({
-                  ...p,
-                  founderNote: { ...p.founderNote, storyParagraphs: paragraphs },
-                }));
-              }}
-              className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] font-sans leading-relaxed focus:outline-none focus:border-[var(--color-gold)] transition-colors"
-            />
-          </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
+                  Story Paragraphs ({storyParagraphs.length})
+                </span>
+                <p className="text-[11px] text-[var(--color-slate)]">
+                  First paragraph automatically renders with a gold editorial drop-cap.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddParagraph}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] text-xs font-semibold text-[var(--color-gold)] hover:border-[var(--color-gold)] transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Paragraph</span>
+              </button>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="WhatsApp CTA Text"
-              value={formData.founderNote.ctaText}
-              onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, ctaText: val } }))}
-            />
-            <AdminFormField
-              label="WhatsApp CTA Link"
-              value={formData.founderNote.ctaLink}
-              onChange={(val) => setFormData((p) => ({ ...p, founderNote: { ...p.founderNote, ctaLink: val } }))}
-            />
+            {storyParagraphs.length === 0 ? (
+              <p className="text-xs text-[var(--color-slate)] italic p-4 rounded-xl border border-dashed border-[var(--color-whisper)] text-center">
+                No narrative paragraphs — click &ldquo;Add Paragraph&rdquo; to write Vidhya&apos;s story.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {storyParagraphs.map((para, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-gold)]">
+                        Paragraph #{idx + 1}
+                        {idx === 0 ? ' (Drop-Cap Opening)' : ''}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveParagraph(idx, -1)}
+                          disabled={idx === 0}
+                          className="p-1.5 rounded-md border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] disabled:opacity-40 cursor-pointer"
+                          title="Move up"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveParagraph(idx, 1)}
+                          disabled={idx === storyParagraphs.length - 1}
+                          className="p-1.5 rounded-md border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] disabled:opacity-40 cursor-pointer"
+                          title="Move down"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveParagraph(idx)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] font-medium cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={para}
+                      onChange={(e) => handleUpdateParagraph(idx, e.target.value)}
+                      placeholder="Write paragraph text..."
+                      className="w-full text-xs p-2.5 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] leading-relaxed focus:outline-none focus:border-[var(--color-gold)]"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* TAB 3: OUR VALUES */}
+      {/* TAB 3: HOUSE ETHOS */}
       {activeTab === 'values' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Our Core Values</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-ink)]">House Ethos</h3>
             <p className="text-xs text-[var(--color-slate)]">
-              The four pillars defining Angelika Fashions.
+              Add, reorder, edit, or delete the numbered ethos tenets rendered below Vidhya&apos;s letter on /about.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <AdminFormField
-              label="Section Badge"
+              label="Section Eyebrow"
               value={formData.values.badge}
               onChange={(val) => setFormData((p) => ({ ...p, values: { ...p.values, badge: val } }))}
+              placeholder="e.g. OUR ETHOS"
             />
             <AdminFormField
-              label="Section Title"
+              label="Section Italic Subtitle"
               value={formData.values.title}
               onChange={(val) => setFormData((p) => ({ ...p, values: { ...p.values, title: val } }))}
+              placeholder="e.g. What We Stand For"
             />
           </div>
 
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                Value Cards ({formData.values.items.length})
+                Ethos Tenets ({formData.values.items.length})
               </span>
               <button
                 type="button"
                 onClick={handleAddValueItem}
-                className="text-xs text-[var(--color-gold)] hover:underline font-semibold"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] text-xs font-semibold text-[var(--color-gold)] hover:border-[var(--color-gold)] transition-colors cursor-pointer"
               >
-                + Add Value Card
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Tenet</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {formData.values.items.map((item, idx) => (
-                <div key={idx} className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] space-y-3 relative">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-[var(--color-gold)] uppercase tracking-wider">
-                      Card #{idx + 1}
-                    </span>
-                    {formData.values.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveValueItem(idx)}
-                        className="text-[11px] text-rose-500 hover:text-rose-700 underline"
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </div>
+            {formData.values.items.length === 0 ? (
+              <p className="text-xs text-[var(--color-slate)] italic p-4 rounded-xl border border-dashed border-[var(--color-whisper)] text-center">
+                No ethos tenets — the House Ethos section will be hidden on /about until you add one.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {formData.values.items.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] space-y-3 relative"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-[var(--color-gold)] uppercase tracking-wider">
+                        {String(idx + 1).padStart(2, '0')} &middot; Tenet
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveValueItem(idx, -1)}
+                          disabled={idx === 0}
+                          className="p-1.5 rounded-md border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] disabled:opacity-40 cursor-pointer"
+                          title="Move left/up"
+                        >
+                          <ArrowUp className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveValueItem(idx, 1)}
+                          disabled={idx === formData.values.items.length - 1}
+                          className="p-1.5 rounded-md border border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] disabled:opacity-40 cursor-pointer"
+                          title="Move right/down"
+                        >
+                          <ArrowDown className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveValueItem(idx)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] font-medium cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </div>
 
-                  <AdminFormField
-                    label="Tenet Title"
-                    value={item.title}
-                    onChange={(val) => handleUpdateValueItem(idx, 'title', val)}
-                  />
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-[var(--color-ink)] block">
-                      Description
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={item.description}
-                      onChange={(e) => handleUpdateValueItem(idx, 'description', e.target.value)}
-                      className="w-full text-xs p-2.5 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+                    <AdminFormField
+                      label="Tenet Title"
+                      value={item.title}
+                      onChange={(val) => handleUpdateValueItem(idx, 'title', val)}
                     />
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-[var(--color-ink)] block">
+                        Description
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={item.description}
+                        onChange={(e) => handleUpdateValueItem(idx, 'description', e.target.value)}
+                        className="w-full text-xs p-2.5 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* TAB 4: SEO METADATA */}
-
       {activeTab === 'seo' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="border-b border-[var(--color-whisper)] pb-3">
@@ -918,4 +1355,3 @@ export function AboutPageEditor({
     </div>
   );
 }
-

@@ -572,7 +572,7 @@ export interface ShopPageContent {
 }
 
 export interface AboutValueItem {
-  icon: string;
+  icon?: string;
   title: string;
   description: string;
 }
@@ -594,11 +594,14 @@ export interface AboutTeamMember {
 export interface AboutPageContent {
   hero: {
     badge: string;
+    establishedText?: string;
     title: string;
     titleHighlight1?: string;
     titleHighlight2?: string;
     description: string;
     backgroundImage: string;
+    imageCaption?: string;
+    highlights?: string[];
     primaryCtaText?: string;
     primaryCtaLink?: string;
     secondaryCtaText?: string;
@@ -609,6 +612,9 @@ export interface AboutPageContent {
     badge: string;
     title: string;
     image: string;
+    founderName?: string;
+    founderRole?: string;
+    quote?: string;
     quotePart1?: string;
     quotePart2?: string;
     quotePart3?: string;
@@ -616,24 +622,26 @@ export interface AboutPageContent {
     storyParagraphs: string[];
     ctaText?: string;
     ctaLink?: string;
+    secondaryCtaText?: string;
+    secondaryCtaLink?: string;
   };
   values: {
     badge: string;
     title: string;
     items: AboutValueItem[];
   };
-  journey: {
+  journey?: {
     badge: string;
     title: string;
     milestones: AboutMilestoneItem[];
   };
-  team: {
+  team?: {
     badge: string;
     title: string;
     description?: string;
     members: AboutTeamMember[];
   };
-  artisanSpotlight: {
+  artisanSpotlight?: {
     badge: string;
     title: string;
     image: string;
@@ -643,7 +651,7 @@ export interface AboutPageContent {
     ctaText?: string;
     ctaLink?: string;
   };
-  bottomCta: {
+  bottomCta?: {
     title: string;
     subtitle?: string;
     description?: string;

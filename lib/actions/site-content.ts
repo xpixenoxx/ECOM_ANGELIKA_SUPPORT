@@ -427,57 +427,44 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
           ? parsed['shop-page'].products
           : DEFAULT_SITE_CONTENT['shop-page']!.products,
       },
-      'about-page': {
-        ...DEFAULT_SITE_CONTENT['about-page'],
-        ...(parsed['about-page'] || {}),
-        hero: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.hero,
-          ...(parsed['about-page']?.hero || {}),
-        },
-        founderNote: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.founderNote,
-          ...(parsed['about-page']?.founderNote || {}),
-          storyParagraphs: (parsed['about-page']?.founderNote?.storyParagraphs && parsed['about-page'].founderNote.storyParagraphs.length > 0)
-            ? parsed['about-page'].founderNote.storyParagraphs
-            : DEFAULT_SITE_CONTENT['about-page']!.founderNote.storyParagraphs,
-        },
-        values: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.values,
-          ...(parsed['about-page']?.values || {}),
-          items: (parsed['about-page']?.values?.items && parsed['about-page'].values.items.length > 0)
-            ? parsed['about-page'].values.items
-            : DEFAULT_SITE_CONTENT['about-page']!.values.items,
-        },
-        journey: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.journey,
-          ...(parsed['about-page']?.journey || {}),
-          milestones: (parsed['about-page']?.journey?.milestones && parsed['about-page'].journey.milestones.length > 0)
-            ? parsed['about-page'].journey.milestones
-            : DEFAULT_SITE_CONTENT['about-page']!.journey.milestones,
-        },
-        team: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.team,
-          ...(parsed['about-page']?.team || {}),
-          members: (parsed['about-page']?.team?.members && parsed['about-page'].team.members.length > 0)
-            ? parsed['about-page'].team.members
-            : DEFAULT_SITE_CONTENT['about-page']!.team.members,
-        },
-        artisanSpotlight: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.artisanSpotlight,
-          ...(parsed['about-page']?.artisanSpotlight || {}),
-          paragraphs: (parsed['about-page']?.artisanSpotlight?.paragraphs && parsed['about-page'].artisanSpotlight.paragraphs.length > 0)
-            ? parsed['about-page'].artisanSpotlight.paragraphs
-            : DEFAULT_SITE_CONTENT['about-page']!.artisanSpotlight.paragraphs,
-        },
-        bottomCta: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.bottomCta,
-          ...(parsed['about-page']?.bottomCta || {}),
-        },
-        seo: {
-          ...DEFAULT_SITE_CONTENT['about-page']!.seo,
-          ...(parsed['about-page']?.seo || {}),
-        },
-      },
+      'about-page': (() => {
+        const rawAbout = parsed['about-page'] || {};
+        const hasSavedAbout = Boolean(rawAbout?._updated_at);
+        const defAbout = DEFAULT_SITE_CONTENT['about-page']!;
+        return {
+          ...defAbout,
+          ...rawAbout,
+          hero: {
+            ...defAbout.hero,
+            ...(rawAbout.hero || {}),
+            highlights:
+              Array.isArray(rawAbout.hero?.highlights) && (rawAbout.hero.highlights.length > 0 || hasSavedAbout)
+                ? rawAbout.hero.highlights
+                : defAbout.hero.highlights,
+          },
+          founderNote: {
+            ...defAbout.founderNote,
+            ...(rawAbout.founderNote || {}),
+            storyParagraphs:
+              Array.isArray(rawAbout.founderNote?.storyParagraphs) &&
+              (rawAbout.founderNote.storyParagraphs.length > 0 || hasSavedAbout)
+                ? rawAbout.founderNote.storyParagraphs
+                : defAbout.founderNote.storyParagraphs,
+          },
+          values: {
+            ...defAbout.values,
+            ...(rawAbout.values || {}),
+            items:
+              Array.isArray(rawAbout.values?.items) && (rawAbout.values.items.length > 0 || hasSavedAbout)
+                ? rawAbout.values.items
+                : defAbout.values.items,
+          },
+          seo: {
+            ...defAbout.seo,
+            ...(rawAbout.seo || {}),
+          },
+        };
+      })(),
       'shipping-page': {
         ...DEFAULT_SITE_CONTENT['shipping-page'],
         ...(parsed['shipping-page'] || {}),
@@ -1304,20 +1291,22 @@ export async function updateSectionContent(
             await upsertPeerBlock('designer-vidhya-page', 'text_block', 'designer-vidhya-page', syncedDesigner as unknown as Record<string, unknown>);
           } else if (sectionId === 'about-page') {
             const fn = normalizedData.founderNote || {};
-            const combinedQuote = [fn.quotePart1, fn.quotePart2, fn.quotePart3].filter(Boolean).join(' ').trim();
-            const paragraphs =
-              Array.isArray(fn.storyParagraphs) && fn.storyParagraphs.length > 0
-                ? fn.storyParagraphs
-                : existingBrand.storyParagraphs;
+            const hasExplicitQuote = typeof fn.quote === 'string';
+            const combinedQuote = hasExplicitQuote
+              ? fn.quote.trim()
+              : [fn.quotePart1, fn.quotePart2, fn.quotePart3].filter(Boolean).join(' ').trim();
+            const paragraphs = Array.isArray(fn.storyParagraphs)
+              ? fn.storyParagraphs
+              : existingBrand.storyParagraphs;
 
             const syncedBrand = {
               ...existingBrand,
-              ...(fn.image ? { image: fn.image } : {}),
-              ...(combinedQuote ? { quote: combinedQuote } : {}),
+              ...(typeof fn.image === 'string' && fn.image ? { image: fn.image } : {}),
+              ...(hasExplicitQuote || combinedQuote ? { quote: combinedQuote } : {}),
               storyParagraphs: paragraphs,
               story: (paragraphs || []).join('\n\n'),
-              ...(fn.ctaText ? { whatsappCtaText: fn.ctaText } : {}),
-              ...(fn.ctaLink ? { whatsappLink: fn.ctaLink } : {}),
+              ...(typeof fn.ctaText === 'string' ? { whatsappCtaText: fn.ctaText } : {}),
+              ...(typeof fn.ctaLink === 'string' && fn.ctaLink ? { whatsappLink: fn.ctaLink } : {}),
               primaryCtaLink: '/about',
             };
             updatedContent['brand-story'] = syncedBrand;
@@ -1327,7 +1316,9 @@ export async function updateSectionContent(
               ...existingDesigner,
               story: {
                 ...existingDesigner.story,
-                ...(fn.image ? { image: fn.image } : {}),
+                ...(typeof fn.founderName === 'string' && fn.founderName.trim() ? { designerName: fn.founderName.trim() } : {}),
+                ...(typeof fn.founderRole === 'string' && fn.founderRole.trim() ? { designerRole: fn.founderRole.trim() } : {}),
+                ...(typeof fn.image === 'string' && fn.image ? { image: fn.image } : {}),
                 paragraphs: paragraphs || existingDesigner.story.paragraphs,
               },
             };

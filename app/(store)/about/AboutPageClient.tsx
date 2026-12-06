@@ -32,6 +32,10 @@ function resolveVidhyaPortrait(rawSrc?: string): string {
   return clean;
 }
 
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export default function AboutPageClient({
   content,
 }: {
@@ -62,22 +66,57 @@ export default function AboutPageClient({
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  const founderDisplayName = content._founderName || parsedAuthorParts[0] || 'Vidhya';
-  const founderDisplayRole =
-    content._founderRole || parsedAuthorParts[1] || 'Founder & Creative Director';
 
-  const heroTitle = hero?.title || 'Crafted with Intention, Worn with Pride';
-  const highlight1 = hero?.titleHighlight1 || 'Intention';
-  const highlight2 = hero?.titleHighlight2 || 'Pride';
+  const founderDisplayName =
+    founderNote?.founderName !== undefined
+      ? founderNote.founderName
+      : content._founderName !== undefined
+      ? content._founderName
+      : parsedAuthorParts[0] || 'Vidhya';
+
+  const founderDisplayRole =
+    founderNote?.founderRole !== undefined
+      ? founderNote.founderRole
+      : content._founderRole !== undefined
+      ? content._founderRole
+      : parsedAuthorParts[1] || 'Founder & Creative Director';
+
+  const heroBadge = hero?.badge !== undefined ? hero.badge : 'THE HOUSE OF ANGELIKA';
+  const heroEstablished =
+    hero?.establishedText !== undefined ? hero.establishedText : 'EST. 2019';
+  const heroTitle =
+    hero?.title !== undefined ? hero.title : 'Crafted with Intention, Worn with Pride';
+  const highlight1 = hero?.titleHighlight1?.trim() || '';
+  const highlight2 = hero?.titleHighlight2?.trim() || '';
+
+  const heroHighlights = Array.isArray(hero?.highlights)
+    ? hero.highlights.map((h) => h.trim()).filter(Boolean)
+    : ['40+ Master Looms', '100% Pure Handloom', 'Bengaluru'];
+
+  const heroPrimaryCtaText =
+    hero?.primaryCtaText !== undefined ? hero.primaryCtaText : 'Explore Collection';
+  const heroPrimaryCtaLink = hero?.primaryCtaLink || '/shop';
+  const heroSecondaryCtaText =
+    hero?.secondaryCtaText !== undefined ? hero.secondaryCtaText : "Vidhya's Picks";
+  const heroSecondaryCtaLink = hero?.secondaryCtaLink || '/vidhyas-picks';
+
+  const heroImageCaption =
+    hero?.imageCaption !== undefined
+      ? hero.imageCaption
+      : 'Handloom Katan & Pure Zari Couture';
+  const heroAnchorText =
+    hero?.scrollText !== undefined ? hero.scrollText : 'The Founder';
 
   const renderEditorialHeadline = (title: string, h1?: string, h2?: string) => {
-    if (!h1 && !h2) return title;
+    const terms = [h1, h2].filter((t): t is string => Boolean(t && t.trim()));
+    if (terms.length === 0) return title;
+    const regex = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi');
     return (
       <span>
-        {title.split(new RegExp(`(${h1 || '___'}|${h2 || '___'})`, 'gi')).map((part, idx) => {
-          const isHighlight =
-            (h1 && part.toLowerCase() === h1.toLowerCase()) ||
-            (h2 && part.toLowerCase() === h2.toLowerCase());
+        {title.split(regex).map((part, idx) => {
+          const isHighlight = terms.some(
+            (term) => part.toLowerCase() === term.toLowerCase()
+          );
           if (isHighlight) {
             return (
               <em key={idx} className="font-normal italic text-[#8A6512]">
@@ -91,15 +130,40 @@ export default function AboutPageClient({
     );
   };
 
+  const founderQuoteText = (
+    founderNote?.quote !== undefined
+      ? founderNote.quote
+      : [founderNote?.quotePart1, founderNote?.quotePart2, founderNote?.quotePart3]
+          .filter(Boolean)
+          .join(' ')
+  ).trim();
+
+  const founderPrimaryCtaText =
+    founderNote?.ctaText !== undefined ? founderNote.ctaText : 'Chat with Vidhya';
   const founderWaHref =
     founderNote?.ctaLink && !founderNote.ctaLink.includes('91XXXXXXXXXX')
       ? founderNote.ctaLink
       : 'https://wa.me/919704644780?text=Hi%20Vidhya';
 
+  const founderSecondaryCtaText =
+    founderNote?.secondaryCtaText !== undefined
+      ? founderNote.secondaryCtaText
+      : 'Shop Collection';
+  const founderSecondaryCtaLink = founderNote?.secondaryCtaLink || '/shop';
+
+  const founderBadge =
+    founderNote?.badge !== undefined ? founderNote.badge : 'A Note from Vidhya';
+  const founderTitle =
+    founderNote?.title !== undefined ? founderNote.title : 'Why Angelika Exists';
+
   const storyParagraphs = (founderNote?.storyParagraphs || []).filter(
     (p) => typeof p === 'string' && p.trim().length > 0
   );
-  const ethosItems: AboutValueItem[] = values?.items || [];
+  const ethosItems: AboutValueItem[] = (values?.items || []).filter(
+    (item) => (item?.title || '').trim().length > 0 || (item?.description || '').trim().length > 0
+  );
+  const ethosBadge = values?.badge !== undefined ? values.badge : 'OUR ETHOS';
+  const ethosTitle = values?.title !== undefined ? values.title : 'What We Stand For';
 
   return (
     <article className="bg-[#F7F3EC] text-[#14110E] selection:bg-[#E6D4A8] selection:text-[#14110E] overflow-x-clip">
@@ -116,90 +180,104 @@ export default function AboutPageClient({
           style={prefersReducedMotion ? undefined : { opacity: heroTextOpacity }}
           className="lg:col-span-5 flex flex-col justify-between px-6 sm:px-10 lg:px-14 xl:px-16 py-12 lg:py-16 bg-[#F7F3EC]"
         >
-          <div>
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE_COUTURE }}
-              className="flex items-center justify-between gap-4 pb-4 text-[10.5px] font-bold uppercase tracking-[0.26em] text-[#6E5110]"
-            >
-              <span>{hero?.badge || 'THE HOUSE OF ANGELIKA'}</span>
-              <span>EST. 2019</span>
-            </motion.div>
-            <motion.div
-              initial={prefersReducedMotion ? false : { scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.95, ease: EASE_COUTURE, delay: 0.1 }}
-              style={{ originX: 0 }}
-              className="h-px w-full bg-[#D5C6AB]"
-            />
-          </div>
+          {(heroBadge || heroEstablished) && (
+            <div>
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, ease: EASE_COUTURE }}
+                className="flex items-center justify-between gap-4 pb-4 text-[10.5px] font-bold uppercase tracking-[0.26em] text-[#6E5110]"
+              >
+                <span>{heroBadge}</span>
+                {heroEstablished && <span>{heroEstablished}</span>}
+              </motion.div>
+              <motion.div
+                initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.95, ease: EASE_COUTURE, delay: 0.1 }}
+                style={{ originX: 0 }}
+                className="h-px w-full bg-[#D5C6AB]"
+              />
+            </div>
+          )}
 
           <div className="py-12 lg:py-14 space-y-7">
-            <div className="overflow-hidden">
-              <motion.h1
-                initial={prefersReducedMotion ? false : { y: '100%', opacity: 0 }}
-                animate={{ y: '0%', opacity: 1 }}
-                transition={{ duration: 0.95, ease: EASE_COUTURE, delay: 0.14 }}
-                className="font-cormorant text-[46px] sm:text-[58px] xl:text-[68px] font-medium text-[#14110E] leading-[0.98] tracking-[-0.02em]"
+            {heroTitle && (
+              <div className="overflow-hidden">
+                <motion.h1
+                  initial={prefersReducedMotion ? false : { y: '100%', opacity: 0 }}
+                  animate={{ y: '0%', opacity: 1 }}
+                  transition={{ duration: 0.95, ease: EASE_COUTURE, delay: 0.14 }}
+                  className="font-cormorant text-[46px] sm:text-[58px] xl:text-[68px] font-medium text-[#14110E] leading-[0.98] tracking-[-0.02em]"
+                >
+                  {renderEditorialHeadline(heroTitle, highlight1, highlight2)}
+                </motion.h1>
+              </div>
+            )}
+
+            {hero?.description && (
+              <motion.p
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.85, ease: EASE_COUTURE, delay: 0.3 }}
+                className="text-[15px] sm:text-[15.5px] text-[#352E26] leading-[1.75] max-w-md font-medium"
               >
-                {renderEditorialHeadline(heroTitle, highlight1, highlight2)}
-              </motion.h1>
+                {hero.description}
+              </motion.p>
+            )}
+
+            {(heroPrimaryCtaText.trim() || heroSecondaryCtaText.trim()) && (
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.8, ease: EASE_COUTURE, delay: 0.44 }}
+                className="pt-2 flex flex-wrap items-center gap-x-9 gap-y-4"
+              >
+                {heroPrimaryCtaText.trim() && (
+                  <Link
+                    href={heroPrimaryCtaLink}
+                    className="group relative inline-block text-xs font-bold uppercase tracking-[0.22em] text-[#14110E] pb-2 transition-colors duration-300 hover:text-[#74590E]"
+                  >
+                    <span>{heroPrimaryCtaText}</span>
+                    <span className="absolute left-0 bottom-0 h-px w-full bg-[#14110E] transition-colors duration-300 group-hover:bg-[#74590E]" />
+                    <span className="absolute left-0 bottom-0 h-[1.5px] w-full origin-left scale-x-0 bg-[#8A6512] transition-transform duration-500 ease-out group-hover:scale-x-100" />
+                  </Link>
+                )}
+
+                {heroSecondaryCtaText.trim() && (
+                  <Link
+                    href={heroSecondaryCtaLink}
+                    className="group relative inline-block text-xs font-bold uppercase tracking-[0.22em] text-[#6E5110] pb-2 transition-colors duration-300 hover:text-[#14110E]"
+                  >
+                    <span>{heroSecondaryCtaText}</span>
+                    <span className="absolute left-0 bottom-0 h-px w-full origin-left scale-x-0 bg-[#14110E] transition-transform duration-500 ease-out group-hover:scale-x-100" />
+                  </Link>
+                )}
+              </motion.div>
+            )}
+          </div>
+
+          {heroHighlights.length > 0 && (
+            <div>
+              <motion.div
+                initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.95, ease: EASE_COUTURE, delay: 0.48 }}
+                style={{ originX: 0 }}
+                className="h-px w-full bg-[#D5C6AB] mb-4"
+              />
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.85, ease: EASE_COUTURE, delay: 0.56 }}
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[10.5px] font-bold tracking-[0.18em] uppercase text-[#564B3E]"
+              >
+                {heroHighlights.map((highlight, idx) => (
+                  <span key={`${highlight}-${idx}`}>{highlight}</span>
+                ))}
+              </motion.div>
             </div>
-
-            <motion.p
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, ease: EASE_COUTURE, delay: 0.3 }}
-              className="text-[15px] sm:text-[15.5px] text-[#352E26] leading-[1.75] max-w-md font-medium"
-            >
-              {hero?.description}
-            </motion.p>
-
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: EASE_COUTURE, delay: 0.44 }}
-              className="pt-2 flex flex-wrap items-center gap-x-9 gap-y-4"
-            >
-              <Link
-                href={hero?.primaryCtaLink || '/shop'}
-                className="group relative inline-block text-xs font-bold uppercase tracking-[0.22em] text-[#14110E] pb-2 transition-colors duration-300 hover:text-[#74590E]"
-              >
-                <span>{hero?.primaryCtaText || 'Explore Collection'}</span>
-                <span className="absolute left-0 bottom-0 h-px w-full bg-[#14110E] transition-colors duration-300 group-hover:bg-[#74590E]" />
-                <span className="absolute left-0 bottom-0 h-[1.5px] w-full origin-left scale-x-0 bg-[#8A6512] transition-transform duration-500 ease-out group-hover:scale-x-100" />
-              </Link>
-
-              <Link
-                href={hero?.secondaryCtaLink || '/vidhyas-picks'}
-                className="group relative inline-block text-xs font-bold uppercase tracking-[0.22em] text-[#6E5110] pb-2 transition-colors duration-300 hover:text-[#14110E]"
-              >
-                <span>{hero?.secondaryCtaText || "Vidhya's Picks"}</span>
-                <span className="absolute left-0 bottom-0 h-px w-full origin-left scale-x-0 bg-[#14110E] transition-transform duration-500 ease-out group-hover:scale-x-100" />
-              </Link>
-            </motion.div>
-          </div>
-
-          <div>
-            <motion.div
-              initial={prefersReducedMotion ? false : { scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.95, ease: EASE_COUTURE, delay: 0.48 }}
-              style={{ originX: 0 }}
-              className="h-px w-full bg-[#D5C6AB] mb-4"
-            />
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.85, ease: EASE_COUTURE, delay: 0.56 }}
-              className="flex items-center justify-between gap-6 text-[10.5px] font-bold tracking-[0.18em] uppercase text-[#564B3E]"
-            >
-              <span>40+ Master Looms</span>
-              <span>100% Pure Handloom</span>
-              <span className="hidden sm:inline">Bengaluru</span>
-            </motion.div>
-          </div>
+          )}
         </motion.div>
 
         {/* Right Full-Bleed Silk-Curtain Unveil Photograph */}
@@ -242,23 +320,33 @@ export default function AboutPageClient({
             )}
           </motion.div>
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#12100E]/60 to-transparent" />
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, ease: EASE_COUTURE, delay: 0.65 }}
-            className="absolute bottom-6 left-6 right-6 flex items-center justify-between text-[#FAF6EF]"
-          >
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] border-l-2 border-[#C9A84C] pl-3">
-              Handloom Katan &amp; Pure Zari Couture
-            </p>
-            <a
-              href="#founder"
-              className="hidden sm:inline-block text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#E9CF84] hover:text-white transition-colors duration-300"
-            >
-              The Founder
-            </a>
-          </motion.div>
+          {(heroImageCaption.trim() || heroAnchorText.trim()) && (
+            <>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#12100E]/60 to-transparent" />
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.9, ease: EASE_COUTURE, delay: 0.65 }}
+                className="absolute bottom-6 left-6 right-6 flex items-center justify-between text-[#FAF6EF]"
+              >
+                {heroImageCaption.trim() ? (
+                  <p className="text-[11px] font-bold uppercase tracking-[0.22em] border-l-2 border-[#C9A84C] pl-3">
+                    {heroImageCaption}
+                  </p>
+                ) : (
+                  <span />
+                )}
+                {heroAnchorText.trim() && (
+                  <a
+                    href="#founder"
+                    className="hidden sm:inline-block text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#E9CF84] hover:text-white transition-colors duration-300"
+                  >
+                    {heroAnchorText}
+                  </a>
+                )}
+              </motion.div>
+            </>
+          )}
         </div>
       </section>
 
@@ -297,67 +385,81 @@ export default function AboutPageClient({
                 transition={{ duration: 0.85, ease: EASE_COUTURE, delay: 0.12 }}
                 className="space-y-4 pt-1"
               >
-                <div className="flex items-baseline justify-between gap-4 border-b border-[#E5DAC7] pb-3">
-                  <span className="font-cormorant text-2xl font-semibold text-[#14110E]">
-                    {founderDisplayName}
-                  </span>
-                  <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#74590E]">
-                    {founderDisplayRole}
-                  </span>
-                </div>
+                {(founderDisplayName.trim() || founderDisplayRole.trim()) && (
+                  <div className="flex items-baseline justify-between gap-4 border-b border-[#E5DAC7] pb-3">
+                    <span className="font-cormorant text-2xl font-semibold text-[#14110E]">
+                      {founderDisplayName}
+                    </span>
+                    {founderDisplayRole.trim() && (
+                      <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#74590E]">
+                        {founderDisplayRole}
+                      </span>
+                    )}
+                  </div>
+                )}
 
-                {(founderNote?.quotePart1 || founderNote?.quotePart2 || founderNote?.quotePart3) && (
+                {founderQuoteText && (
                   <blockquote className="font-cormorant italic text-[22px] leading-snug text-[#2A231B]">
-                    {founderNote.quotePart1} {founderNote.quotePart2} {founderNote.quotePart3}
+                    {founderQuoteText}
                   </blockquote>
                 )}
 
-                <div className="pt-2 flex flex-wrap items-center gap-x-7 gap-y-3">
-                  <a
-                    href={founderWaHref}
-                    target={founderWaHref.startsWith('http') ? '_blank' : undefined}
-                    rel={founderWaHref.startsWith('http') ? 'noopener noreferrer' : undefined}
-                    className="group relative inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#14110E] pb-1.5 transition-colors duration-300 hover:text-[#74590E]"
-                  >
-                    <span>{founderNote?.ctaText || 'Chat with Vidhya'}</span>
-                    <span className="absolute left-0 bottom-0 h-px w-full bg-[#14110E] transition-colors duration-300 group-hover:bg-[#74590E]" />
-                  </a>
+                {(founderPrimaryCtaText.trim() || founderSecondaryCtaText.trim()) && (
+                  <div className="pt-2 flex flex-wrap items-center gap-x-7 gap-y-3">
+                    {founderPrimaryCtaText.trim() && (
+                      <a
+                        href={founderWaHref}
+                        target={founderWaHref.startsWith('http') ? '_blank' : undefined}
+                        rel={founderWaHref.startsWith('http') ? 'noopener noreferrer' : undefined}
+                        className="group relative inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#14110E] pb-1.5 transition-colors duration-300 hover:text-[#74590E]"
+                      >
+                        <span>{founderPrimaryCtaText}</span>
+                        <span className="absolute left-0 bottom-0 h-px w-full bg-[#14110E] transition-colors duration-300 group-hover:bg-[#74590E]" />
+                      </a>
+                    )}
 
-                  <Link
-                    href="/shop"
-                    className="group relative inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E5110] pb-1.5 transition-colors duration-300 hover:text-[#14110E]"
-                  >
-                    <span>Shop Collection</span>
-                    <span className="absolute left-0 bottom-0 h-px w-full origin-left scale-x-0 bg-[#14110E] transition-transform duration-500 ease-out group-hover:scale-x-100" />
-                  </Link>
-                </div>
+                    {founderSecondaryCtaText.trim() && (
+                      <Link
+                        href={founderSecondaryCtaLink}
+                        className="group relative inline-block text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E5110] pb-1.5 transition-colors duration-300 hover:text-[#14110E]"
+                      >
+                        <span>{founderSecondaryCtaText}</span>
+                        <span className="absolute left-0 bottom-0 h-px w-full origin-left scale-x-0 bg-[#14110E] transition-transform duration-500 ease-out group-hover:scale-x-100" />
+                      </Link>
+                    )}
+                  </div>
+                )}
               </motion.div>
             </div>
 
             {/* Right Continuous Editorial Narrative + Choreographed House Ethos */}
             <div className="lg:col-span-7 space-y-14">
               <div className="space-y-6">
-                <motion.p
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.3 }}
-                  transition={{ duration: 0.7, ease: EASE_COUTURE }}
-                  className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#74590E]"
-                >
-                  {founderNote?.badge || 'A Note from Vidhya'}
-                </motion.p>
-
-                <div className="overflow-hidden">
-                  <motion.h2
-                    initial={prefersReducedMotion ? false : { y: '100%', opacity: 0 }}
-                    whileInView={{ y: '0%', opacity: 1 }}
+                {founderBadge.trim() && (
+                  <motion.p
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                    whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.3 }}
-                    transition={{ duration: 0.9, ease: EASE_COUTURE, delay: 0.08 }}
-                    className="font-cormorant text-4xl sm:text-5xl font-medium text-[#14110E] leading-[1.06]"
+                    transition={{ duration: 0.7, ease: EASE_COUTURE }}
+                    className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#74590E]"
                   >
-                    {founderNote?.title || 'Why Angelika Exists'}
-                  </motion.h2>
-                </div>
+                    {founderBadge}
+                  </motion.p>
+                )}
+
+                {founderTitle.trim() && (
+                  <div className="overflow-hidden">
+                    <motion.h2
+                      initial={prefersReducedMotion ? false : { y: '100%', opacity: 0 }}
+                      whileInView={{ y: '0%', opacity: 1 }}
+                      viewport={{ once: true, amount: 0.3 }}
+                      transition={{ duration: 0.9, ease: EASE_COUTURE, delay: 0.08 }}
+                      className="font-cormorant text-4xl sm:text-5xl font-medium text-[#14110E] leading-[1.06]"
+                    >
+                      {founderTitle}
+                    </motion.h2>
+                  </div>
+                )}
 
                 <div className="space-y-5 text-[15.5px] sm:text-base text-[#2E2720] leading-[1.82] font-medium">
                   {storyParagraphs.map((paragraph, idx) => (
@@ -403,10 +505,10 @@ export default function AboutPageClient({
                       className="flex items-baseline justify-between gap-4"
                     >
                       <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#74590E]">
-                        {values?.badge || 'OUR ETHOS'}
+                        {ethosBadge}
                       </p>
                       <span className="font-cormorant italic text-xl text-[#4A3F33]">
-                        {values?.title || 'What We Stand For'}
+                        {ethosTitle}
                       </span>
                     </motion.div>
                   </div>
