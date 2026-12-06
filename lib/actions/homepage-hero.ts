@@ -210,7 +210,7 @@ export async function saveHomepageHeroData(
     }
     if (Array.isArray(data.navigation)) {
       for (const navItem of data.navigation) {
-        if (!SafeUrlOrPathSchema.safeParse(navItem.href).success) {
+        if (navItem?.href && !SafeUrlOrPathSchema.safeParse(navItem.href).success) {
           return { success: false, error: `Invalid or unsafe URL in navigation item "${navItem.label}"` };
         }
       }

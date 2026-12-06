@@ -16,10 +16,6 @@ import {
   defaultHeroData,
   NavItemEdit,
 } from '@/lib/actions/homepage-hero-types';
-import {
-  getHomepageHeroData,
-  saveHomepageHeroData,
-} from '@/lib/actions/homepage-hero';
 
 interface HomepageHeroEditorProps {
   onCancel?: () => void;
@@ -51,15 +47,19 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
   const [uploadingTarget, setUploadingTarget] = useState<'hero' | 'logo' | null>(null);
   const [uploadMessage, setUploadMessage] = useState<{ target: 'hero' | 'logo'; text: string; error?: boolean } | null>(null);
 
-  // Load existing data
+  // Load existing data via Edge API route (avoids Next-Action skew/Edge Server Action issues)
   useEffect(() => {
     let isMounted = true;
     async function loadData() {
       try {
         setIsLoading(true);
-        const data = await getHomepageHeroData();
-        if (isMounted) {
-          setFormData(data);
+        const res = await fetch('/api/admin/homepage-hero', {
+          method: 'GET',
+          headers: { 'Cache-Control': 'no-store' },
+        });
+        const json = await res.json().catch(() => null);
+        if (isMounted && res.ok && json?.success && json.data) {
+          setFormData(json.data);
         }
       } catch (err) {
         console.error('Failed to load hero data:', err);
@@ -181,8 +181,17 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
     setIsSaving(true);
     setSaveStatus(null);
     try {
-      const res = await saveHomepageHeroData(formData);
-      if (res?.success && res.data) {
+      const response = await fetch('/api/admin/homepage-hero', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        },
+        body: JSON.stringify(formData),
+      });
+      const res = await response.json().catch(() => null);
+      if (response.ok && res?.success && res.data) {
+        setFormData(res.data);
         setSaveStatus({
           type: 'success',
           message: '✓ Changes saved successfully! Storefront has been updated.',
@@ -191,7 +200,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
       } else {
         setSaveStatus({
           type: 'error',
-          message: res?.error || 'Failed to save changes. Please try again.',
+          message: res?.error || `Failed to save changes (HTTP ${response.status}). Please try again.`,
         });
       }
     } catch (err: any) {
