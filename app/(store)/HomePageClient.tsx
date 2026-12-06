@@ -292,8 +292,10 @@ export default function HomePageClient({
     : (heroContent.secondaryCtaText || "Vidhya's Picks");
   const rawSecondaryCtaLink = heroData?.secondaryCtaLink?.trim() || heroContent.secondaryCtaLink || '/vidhyas-picks';
 
-  // Unified hero typography, alignment & CTA content shared across ALL hero slide images
-  const currentAlignment: 'left' | 'right' | 'center' = heroAlignment;
+  // Unified hero copy & CTA content shared across ALL hero slide images,
+  // with per-slide customizable screen position (left / center / right).
+  const currentSlide = (heroImages[activeSlide] as any) || heroImages[0] || {};
+  const currentAlignment: 'left' | 'right' | 'center' = currentSlide?.textAlignment || heroAlignment;
 
   const currentHeadlinePrimary = rawHeadline;
   const currentHeadlineHighlight = rawHighlight;

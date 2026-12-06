@@ -36,6 +36,71 @@ const PRESET_LOGOS = [
   { label: 'Alternative Logo (JPG)', url: '/images/logo.jpg' },
 ];
 
+const HERO_ALIGNMENT_OPTIONS: Array<{
+  value: 'left' | 'center' | 'right';
+  label: string;
+  badgeLabel: string;
+}> = [
+  { value: 'left', label: '← Text on Left', badgeLabel: '← Text on Left' },
+  { value: 'center', label: '↔ Center', badgeLabel: '↔ Centered' },
+  { value: 'right', label: 'Text on Right →', badgeLabel: 'Text on Right →' },
+];
+
+function HeroAlignmentControl({
+  title,
+  hint,
+  value,
+  onChange,
+  compact = false,
+}: {
+  title: string;
+  hint: string;
+  value: 'left' | 'center' | 'right';
+  onChange: (alignment: 'left' | 'center' | 'right') => void;
+  compact?: boolean;
+}) {
+  const activeBadge =
+    HERO_ALIGNMENT_OPTIONS.find((opt) => opt.value === value)?.badgeLabel || '← Text on Left';
+
+  return (
+    <div
+      className={cn(
+        'rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2',
+        compact ? 'p-3.5' : 'p-4'
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-[var(--color-gold)]" />
+          <span>{title}</span>
+        </label>
+        <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white border border-[var(--color-whisper)] text-[var(--color-ink)] shadow-2xs">
+          {activeBadge}
+        </span>
+      </div>
+      <div className={cn('grid grid-cols-3 gap-2 max-w-md', compact ? 'pt-0.5' : 'pt-1')}>
+        {HERO_ALIGNMENT_OPTIONS.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              'px-3 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+              compact ? 'py-2' : 'py-2.5',
+              value === opt.value
+                ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
+                : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
+            )}
+          >
+            <span>{opt.label}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-[10px] text-[var(--color-slate)]">{hint}</p>
+    </div>
+  );
+}
+
 export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProps) {
   const [formData, setFormData] = useState<HomepageHeroData>(defaultHeroData);
   const [isLoading, setIsLoading] = useState(true);
@@ -186,6 +251,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         .map((slide) => ({
           url: slide.url,
           ...(slide.alt ? { alt: slide.alt } : {}),
+          ...(slide.textAlignment ? { textAlignment: slide.textAlignment } : {}),
         }));
       const payload: HomepageHeroData = {
         ...formData,
@@ -374,62 +440,13 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
             </label>
           </div>
 
-          {/* Hero Text Position on Screen: Left vs Center vs Right */}
-          <div className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[var(--color-gold)]" />
-                <span>Hero Text Position on Screen</span>
-              </label>
-              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white border border-[var(--color-whisper)] text-[var(--color-ink)] shadow-2xs">
-                {(formData.textAlignment || 'left') === 'left' ? '← Text on Left' : formData.textAlignment === 'center' ? '↔ Centered' : 'Text on Right →'}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 max-w-md pt-1">
-              <button
-                type="button"
-                onClick={() => handleChange('textAlignment', 'left')}
-                className={cn(
-                  'px-3.5 py-2.5 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
-                  (formData.textAlignment || 'left') === 'left'
-                    ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
-                    : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
-                )}
-              >
-                <span>←</span>
-                <span>Text on Left</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleChange('textAlignment', 'center')}
-                className={cn(
-                  'px-3.5 py-2.5 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
-                  formData.textAlignment === 'center'
-                    ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
-                    : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
-                )}
-              >
-                <span>↔</span>
-                <span>Center</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleChange('textAlignment', 'right')}
-                className={cn(
-                  'px-3.5 py-2.5 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
-                  formData.textAlignment === 'right'
-                    ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
-                    : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
-                )}
-              >
-                <span>Text on Right</span>
-                <span>→</span>
-              </button>
-            </div>
-            <p className="text-[10px] text-[var(--color-slate)]">
-              Move the entire headline, description, and buttons to the left, center, or right of the screen. Individual slides can also override this in the Slides tab.
-            </p>
-          </div>
+          {/* Hero Text Position on Screen (Default for All Slides): Left vs Center vs Right */}
+          <HeroAlignmentControl
+            title="Default Hero Text Position on Screen"
+            hint="Default text placement across all hero slides. You can also customize Left / Center / Right individually per slide image in the Slides tab."
+            value={formData.textAlignment || 'left'}
+            onChange={(alignment) => handleChange('textAlignment', alignment)}
+          />
 
           <div className="grid sm:grid-cols-2 gap-4">
             <Input
@@ -720,9 +737,18 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                     </div>
                   </div>
 
+                  {/* Per-Slide Hero Text Position on Screen */}
+                  <HeroAlignmentControl
+                    compact
+                    title={`Hero Text Position on Screen (Slide ${idx + 1})`}
+                    hint={`Choose where the shared headline, description, badge, and CTA buttons sit on Slide ${idx + 1}.`}
+                    value={img.textAlignment || formData.textAlignment || 'left'}
+                    onChange={(alignment) => handleUpdateSlide(idx, 'textAlignment', alignment)}
+                  />
+
                   <div className="pt-2.5 mt-1 border-t border-[var(--color-whisper)] flex items-center justify-between text-[11px] text-[var(--color-slate)]">
                     <span>
-                      Hero badge, headline, description, text position, and CTA buttons are shared uniformly across all slides.
+                      Hero badge, headline, description, and CTA buttons are shared across all slides.
                     </span>
                     <button
                       type="button"

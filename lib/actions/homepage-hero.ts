@@ -211,6 +211,7 @@ export async function saveHomepageHeroData(
           normalizedSlides.push({
             url: img.url,
             ...(img.alt ? { alt: img.alt } : {}),
+            ...(img.textAlignment ? { textAlignment: img.textAlignment } : {}),
           });
         }
       }
