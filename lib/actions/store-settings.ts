@@ -16,6 +16,10 @@ import { safeRevalidatePath, safeRevalidateTag } from '@/lib/utils/revalidate';
 import { defaultHeroData, type HomepageHeroData } from './homepage-hero-types';
 import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
 import type { FooterContent } from './site-content-types';
+import {
+  extractDynamicCategoryFilters,
+  type DynamicCategoryFilters,
+} from '@/lib/utils/product-filters';
 
 export interface StoreShellCategory {
   id: string;
@@ -31,12 +35,13 @@ export interface StoreShellData {
   heroData: HomepageHeroData;
   footerContent: FooterContent | undefined;
   storeCategories: StoreShellCategory[];
+  dynamicCategoryFilters: Record<string, DynamicCategoryFilters>;
 }
 
 const STORE_SHELL_TTL_MS = 45_000;
 let cachedStoreShell: { data: StoreShellData; expiresAt: number } | null = null;
 
-function invalidateStoreShellCache() {
+export async function invalidateStoreShellCache(): Promise<void> {
   cachedStoreShell = null;
 }
 
@@ -58,11 +63,12 @@ export async function getStoreShellData(): Promise<StoreShellData> {
   let settings: StoreSettings | null = null;
   let navbarItems: NavbarItem[] = [];
   let storeCategories: StoreShellCategory[] = [];
+  let dynamicCategoryFilters: Record<string, DynamicCategoryFilters> = {};
 
   if (hasValidSupabaseConfig()) {
     try {
       const supabase = createPublicClient();
-      const [settingsRes, navRes, blocksRes, categoriesRes] = await Promise.all([
+      const [settingsRes, navRes, blocksRes, categoriesRes, productsRes] = await Promise.all([
         supabase.from('store_settings').select('*').limit(1).maybeSingle(),
         supabase.from('navbar_items').select('*').order('sort_order', { ascending: true }),
         supabase
@@ -74,6 +80,10 @@ export async function getStoreShellData(): Promise<StoreShellData> {
           .from('categories')
           .select('id, name, slug, is_active, sort_order')
           .order('sort_order', { ascending: true }),
+        supabase
+          .from('products')
+          .select('category_id, fabric, occasion, tags')
+          .eq('is_active', true),
       ]);
 
       if (!settingsRes.error && settingsRes.data) {
@@ -86,6 +96,13 @@ export async function getStoreShellData(): Promise<StoreShellData> {
 
       if (!categoriesRes.error && Array.isArray(categoriesRes.data)) {
         storeCategories = categoriesRes.data as StoreShellCategory[];
+      }
+
+      if (!productsRes.error && Array.isArray(productsRes.data) && storeCategories.length > 0) {
+        dynamicCategoryFilters = extractDynamicCategoryFilters(
+          productsRes.data,
+          storeCategories
+        );
       }
 
       if (!blocksRes.error && Array.isArray(blocksRes.data)) {
@@ -138,6 +155,7 @@ export async function getStoreShellData(): Promise<StoreShellData> {
     heroData,
     footerContent,
     storeCategories,
+    dynamicCategoryFilters,
   };
 
   cachedStoreShell = { data: result, expiresAt: now + STORE_SHELL_TTL_MS };

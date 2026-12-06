@@ -22,6 +22,7 @@ import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { ShopProductCard, ShopFilters } from '@/lib/actions/shop-types';
 import type { SalwarsPageContent, LehengasPageContent, SareesPageContent, DupattasPageContent, ShopPageContent } from '@/lib/actions/site-content-types';
 import { SHOP_SORT_OPTIONS, SHOP_CATEGORIES, SHOP_FABRICS, SHOP_COLORS, SHOP_SIZES, SHOP_OCCASIONS } from '@/lib/actions/shop-types';
+import { formatFilterLabel } from '@/lib/utils/product-filters';
 import type { KurtisPageContent } from '@/lib/actions/site-content';
 import type { Database } from '@/types/database';
 
@@ -341,7 +342,12 @@ export function CategoryPageClient({
         const fabricStr = JSON.stringify(product.fabric || '').toLowerCase();
         const tagsStr = (product.tags || []).join(' ').toLowerCase();
         const nameStr = (product.name || '').toLowerCase();
-        const matches = selected.some((f: string) => fabricStr.includes(f) || tagsStr.includes(f) || nameStr.includes(f));
+        const combined = `${fabricStr} ${tagsStr} ${nameStr}`;
+        const normalizedCombined = combined.replace(/[-_]+/g, ' ');
+        const matches = selected.some((f: string) => {
+          const spaced = f.replace(/[-_]+/g, ' ');
+          return combined.includes(f) || normalizedCombined.includes(spaced);
+        });
         if (!matches) return false;
       }
 
@@ -396,11 +402,13 @@ export function CategoryPageClient({
         const nameStr = (product.name || '').toLowerCase();
         const styleStr = ((product as any).style || '').toLowerCase();
         const hay = `${occStr} ${tagsStr} ${nameStr} ${styleStr}`;
+        const normalizedHay = hay.replace(/[-_]+/g, ' ');
         const matchesOcc = selectedOccasions.some((o: string) => {
-          if (o === 'casual' && (hay.includes('casual') || hay.includes('daily'))) return true;
-          if (o === 'office' && (hay.includes('office') || hay.includes('work') || hay.includes('formal'))) return true;
-          if (o === 'party' && (hay.includes('party') || hay.includes('festive') || hay.includes('wedding') || hay.includes('reception') || hay.includes('evening') || hay.includes('sangeet') || hay.includes('cocktail'))) return true;
-          return hay.includes(o);
+          const spaced = o.replace(/[-_]+/g, ' ');
+          if (o === 'casual' && (normalizedHay.includes('casual') || normalizedHay.includes('daily'))) return true;
+          if (o === 'office' && (normalizedHay.includes('office') || normalizedHay.includes('work') || normalizedHay.includes('formal'))) return true;
+          if (o === 'party' && (normalizedHay.includes('party') || normalizedHay.includes('festive') || normalizedHay.includes('wedding') || normalizedHay.includes('reception') || normalizedHay.includes('evening') || normalizedHay.includes('sangeet') || normalizedHay.includes('cocktail'))) return true;
+          return hay.includes(o) || normalizedHay.includes(spaced);
         });
         if (!matchesOcc) return false;
       }
@@ -408,12 +416,15 @@ export function CategoryPageClient({
       // 9. Type / Length subcategory filters from URL
       const subFilters = [...(filters.type || []), ...(filters.length || [])].map((s: string) => s.toLowerCase());
       if (subFilters.length > 0) {
-        const text = `${product.name} ${product.slug} ${(product.tags || []).join(' ')} ${((product as any).style || '')}`.toLowerCase();
+        const fabricStr = JSON.stringify(product.fabric || '');
+        const text = `${product.name} ${product.slug} ${(product.tags || []).join(' ')} ${fabricStr} ${((product as any).style || '')} ${((product as any).description || '')}`.toLowerCase();
+        const normalizedText = text.replace(/[-_]+/g, ' ');
         const matchesType = subFilters.some((s: string) => {
-          if (s === 'coord-sets' && (text.includes('coord') || text.includes('co-ord') || text.includes('set') || text.includes('pants'))) return true;
-          if (s === 'anarkali' && (text.includes('anarkali') || text.includes('frock') || text.includes('flared'))) return true;
-          if (s === 'frock' && (text.includes('frock') || text.includes('anarkali') || text.includes('flared'))) return true;
-          return text.includes(s);
+          const spaced = s.replace(/[-_]+/g, ' ');
+          if (s === 'coord-sets' && (normalizedText.includes('coord') || normalizedText.includes('co ord') || normalizedText.includes('set') || normalizedText.includes('pants'))) return true;
+          if (s === 'anarkali' && (normalizedText.includes('anarkali') || normalizedText.includes('frock') || normalizedText.includes('flared'))) return true;
+          if (s === 'frock' && (normalizedText.includes('frock') || normalizedText.includes('anarkali') || normalizedText.includes('flared'))) return true;
+          return text.includes(s) || normalizedText.includes(spaced);
         });
         if (!matchesType) return false;
       }
@@ -502,7 +513,15 @@ export function CategoryPageClient({
       return;
     }
     setFilters((prev) => {
-      if (key === 'categories' || key === 'fabrics' || key === 'colors' || key === 'sizes' || key === 'occasion') {
+      if (
+        key === 'categories' ||
+        key === 'fabrics' ||
+        key === 'colors' ||
+        key === 'sizes' ||
+        key === 'occasion' ||
+        key === 'type' ||
+        key === 'length'
+      ) {
         const current = (prev[key] || []) as string[];
         return { ...prev, [key]: current.filter((item) => item !== valueToRemove) };
       }
@@ -543,6 +562,12 @@ export function CategoryPageClient({
       if (filters.occasion && filters.occasion.length > 0) {
         params.set('occasion', filters.occasion.join(','));
       }
+      if (filters.type && filters.type.length > 0) {
+        params.set('type', filters.type.join(','));
+      }
+      if (filters.length && filters.length.length > 0) {
+        params.set('length', filters.length.join(','));
+      }
       if (filters.priceRange && Array.isArray(filters.priceRange) && (filters.priceRange[0] > 0 || filters.priceRange[1] < 25000)) {
         params.set('priceRange', filters.priceRange.join(','));
       }
@@ -570,6 +595,8 @@ export function CategoryPageClient({
       colors: [],
       sizes: [],
       occasion: [],
+      type: [],
+      length: [],
       priceRange: [0, 25000],
       inStockOnly: false,
       vidhyasPicksOnly: false,
@@ -859,7 +886,7 @@ export function CategoryPageClient({
                   ))}
                   {/* Occasion Pills */}
                   {filters.occasion?.map((occVal) => {
-                    const label = SHOP_OCCASIONS.find((o) => o.value === occVal)?.label || occVal;
+                    const label = SHOP_OCCASIONS.find((o) => o.value === occVal)?.label || formatFilterLabel(occVal);
                     return (
                       <button
                         key={`pill-occ-${occVal}`}
@@ -871,6 +898,28 @@ export function CategoryPageClient({
                       </button>
                     );
                   })}
+                  {/* Style / Type Pills */}
+                  {filters.type?.map((typeVal) => (
+                    <button
+                      key={`pill-type-${typeVal}`}
+                      onClick={() => handleRemoveFilter('type', typeVal)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--color-gold)] text-[var(--color-ink)] text-xs font-medium hover:bg-[var(--color-gold)]/10 transition-colors group shadow-sm"
+                    >
+                      <span>Style: {formatFilterLabel(typeVal)}</span>
+                      <span className="text-[var(--color-gold)] group-hover:text-[var(--color-ink)] font-bold text-xs">✕</span>
+                    </button>
+                  ))}
+                  {/* Length Pills */}
+                  {filters.length?.map((lenVal) => (
+                    <button
+                      key={`pill-len-${lenVal}`}
+                      onClick={() => handleRemoveFilter('length', lenVal)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[var(--color-gold)] text-[var(--color-ink)] text-xs font-medium hover:bg-[var(--color-gold)]/10 transition-colors group shadow-sm"
+                    >
+                      <span>Length: {formatFilterLabel(lenVal)}</span>
+                      <span className="text-[var(--color-gold)] group-hover:text-[var(--color-ink)] font-bold text-xs">✕</span>
+                    </button>
+                  ))}
                   {/* In Stock Pill */}
                   {filters.inStockOnly && (
                     <button

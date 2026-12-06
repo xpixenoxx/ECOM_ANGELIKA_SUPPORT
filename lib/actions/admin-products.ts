@@ -284,6 +284,8 @@ export async function createProduct(payload: {
   is_vidyas_pick?: boolean;
   images?: string[];
   tags?: string[];
+  fabric?: string | Record<string, unknown> | null;
+  occasion?: string[];
   sizes?: string[];
   return_window_days?: number;
   variants?: Array<{
@@ -330,6 +332,16 @@ export async function createProduct(payload: {
   const returnDays = payload.return_window_days !== undefined ? payload.return_window_days : 7;
   const finalTags = [...rawTags, `return-days:${returnDays}`];
 
+  const normalizedFabric =
+    payload.fabric === undefined
+      ? null
+      : typeof payload.fabric === 'string'
+      ? (payload.fabric.trim() ? { name: payload.fabric.trim() } : null)
+      : payload.fabric;
+  const normalizedOccasion = Array.isArray(payload.occasion)
+    ? payload.occasion.map((o) => String(o).trim()).filter(Boolean)
+    : [];
+
   const insertProduct = (targetSku: string) =>
     supabase
       .from('products')
@@ -343,6 +355,8 @@ export async function createProduct(payload: {
         is_featured: payload.is_featured ?? false,
         is_vidyas_pick: payload.is_vidyas_pick ?? false,
         tags: finalTags,
+        fabric: normalizedFabric as any,
+        occasion: normalizedOccasion,
       })
       .select()
       .single();
@@ -439,9 +453,17 @@ export async function createProduct(payload: {
 
   await syncCategoriesForIds(supabase, [newProd.category_id]);
 
+  try {
+    const { invalidateStoreShellCache } = await import('./store-settings');
+    await invalidateStoreShellCache();
+  } catch {
+    // Non-fatal
+  }
+
   safeRevalidatePath('/admin/products');
   safeRevalidatePath('/admin/content');
   safeRevalidatePath('/shop');
+  safeRevalidatePath('/', 'layout');
   safeRevalidatePath('/');
   safeRevalidatePath('/new-arrivals');
   safeRevalidatePath('/vidhyas-picks');
@@ -464,6 +486,8 @@ export async function updateProduct(
     is_vidyas_pick?: boolean;
     images?: string[];
     tags?: string[];
+    fabric?: string | Record<string, unknown> | null;
+    occasion?: string[];
     sizes?: string[];
     return_window_days?: number;
     variants?: Array<{
@@ -495,6 +519,17 @@ export async function updateProduct(
   if (payload.is_active !== undefined) prodUpdates.is_active = payload.is_active;
   if (payload.is_featured !== undefined) prodUpdates.is_featured = payload.is_featured;
   if (payload.is_vidyas_pick !== undefined) prodUpdates.is_vidyas_pick = payload.is_vidyas_pick;
+  if (payload.fabric !== undefined) {
+    prodUpdates.fabric =
+      typeof payload.fabric === 'string'
+        ? (payload.fabric.trim() ? { name: payload.fabric.trim() } : null)
+        : payload.fabric;
+  }
+  if (payload.occasion !== undefined) {
+    prodUpdates.occasion = Array.isArray(payload.occasion)
+      ? payload.occasion.map((o) => String(o).trim()).filter(Boolean)
+      : [];
+  }
   if (payload.tags !== undefined || payload.return_window_days !== undefined) {
     let currentTags = payload.tags;
     if (currentTags === undefined) {
@@ -671,10 +706,18 @@ export async function updateProduct(
 
   await syncCategoriesForIds(supabase, [prevProd?.category_id, payload.category_id]);
 
+  try {
+    const { invalidateStoreShellCache } = await import('./store-settings');
+    await invalidateStoreShellCache();
+  } catch {
+    // Non-fatal
+  }
+
   safeRevalidatePath('/admin/products');
   safeRevalidatePath(`/admin/products/${id}/edit`);
   safeRevalidatePath('/admin/content');
   safeRevalidatePath('/shop');
+  safeRevalidatePath('/', 'layout');
   safeRevalidatePath('/');
   safeRevalidatePath('/new-arrivals');
   safeRevalidatePath('/vidhyas-picks');
@@ -931,6 +974,8 @@ export interface BulkProductInput {
   is_vidyas_pick?: boolean;
   images?: string[];
   tags?: string[];
+  fabric?: string | Record<string, unknown> | null;
+  occasion?: string[];
   sizes?: string[];
 }
 

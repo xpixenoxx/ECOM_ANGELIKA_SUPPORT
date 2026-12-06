@@ -32,6 +32,103 @@ import {
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import type { AdminCategory } from '@/lib/actions/admin-products';
+import {
+  buildProductFilterPayload,
+  getPresetsForCategory,
+  parseProductFilterMeta,
+  slugifyFilterValue,
+  type ProductFilterOption,
+} from '@/lib/utils/product-filters';
+
+function FilterChipGroup({
+  title,
+  hint,
+  presets,
+  selected,
+  onToggle,
+  onAddCustom,
+  customPlaceholder,
+}: {
+  title: string;
+  hint?: string;
+  presets: ProductFilterOption[];
+  selected: ProductFilterOption[];
+  onToggle: (opt: ProductFilterOption) => void;
+  onAddCustom?: (label: string) => void;
+  customPlaceholder?: string;
+}) {
+  const [draft, setDraft] = useState('');
+  const selectedSlugs = new Set(selected.map((s) => s.slug));
+  const mergedOptions: ProductFilterOption[] = [
+    ...presets,
+    ...selected.filter((s) => !presets.some((p) => p.slug === s.slug)),
+  ];
+
+  const handleAdd = () => {
+    const clean = draft.trim();
+    if (!clean || !onAddCustom) return;
+    onAddCustom(clean);
+    setDraft('');
+  };
+
+  return (
+    <div className="space-y-2">
+      <div>
+        <label className="block text-xs font-semibold text-[var(--color-slate,#666666)]">
+          {title}
+        </label>
+        {hint && (
+          <p className="text-[11px] text-[var(--color-slate,#666666)] mt-0.5">{hint}</p>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {mergedOptions.map((opt) => {
+          const isSelected = selectedSlugs.has(opt.slug);
+          return (
+            <button
+              key={opt.slug}
+              type="button"
+              onClick={() => onToggle(opt)}
+              className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+                isSelected
+                  ? 'bg-[var(--color-ink,#111111)] text-white border-[var(--color-ink,#111111)] shadow-xs'
+                  : 'bg-[var(--color-snow,#FAFAFA)] text-[var(--color-ink,#111111)] border-[var(--color-whisper,#E5E5E5)] hover:border-[var(--color-gold,#C9A84C)]'
+              }`}
+            >
+              {isSelected ? '✓ ' : '+ '}
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+      {onAddCustom && (
+        <div className="flex gap-1.5 pt-0.5">
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAdd();
+              }
+            }}
+            placeholder={customPlaceholder || 'Add new option...'}
+            className="flex-1 border border-[var(--color-whisper,#E5E5E5)] rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--color-gold,#C9A84C)]/30 focus:border-[var(--color-gold,#C9A84C)] bg-white"
+          />
+          <button
+            type="button"
+            onClick={handleAdd}
+            disabled={!draft.trim()}
+            className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[var(--color-gold,#C9A84C)] text-[var(--color-ink,#111111)] hover:bg-[var(--color-gold,#C9A84C)]/10 disabled:opacity-40 cursor-pointer shrink-0"
+          >
+            + Add
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Props {
   initialProduct?: any;
@@ -163,9 +260,43 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
   const [uploading, setUploading] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
 
-  const cleanInitialTags = (initialProduct?.tags || [])
-    .filter((t: string) => typeof t === 'string' && !t.startsWith('return-days:'))
-    .join(', ');
+  const initialCategorySlug =
+    categories.find((c) => c.id === (initialProduct?.category_id || categories[0]?.id))?.slug || '';
+  const initialFilterMeta = parseProductFilterMeta(initialProduct, initialCategorySlug);
+
+  const [selectedTypes, setSelectedTypes] = useState<ProductFilterOption[]>(initialFilterMeta.types);
+  const [selectedLengths, setSelectedLengths] = useState<ProductFilterOption[]>(initialFilterMeta.lengths);
+  const [selectedFabrics, setSelectedFabrics] = useState<ProductFilterOption[]>(initialFilterMeta.fabrics);
+  const [selectedOccasions, setSelectedOccasions] = useState<ProductFilterOption[]>(initialFilterMeta.occasions);
+
+  const selectedCategorySlug =
+    categories.find((c) => c.id === categoryId)?.slug || initialCategorySlug;
+  const categoryFilterPresets = getPresetsForCategory(selectedCategorySlug);
+
+  const toggleFilterOption = (
+    setter: React.Dispatch<React.SetStateAction<ProductFilterOption[]>>,
+    opt: ProductFilterOption
+  ) => {
+    setter((prev) =>
+      prev.some((item) => item.slug === opt.slug)
+        ? prev.filter((item) => item.slug !== opt.slug)
+        : [...prev, opt]
+    );
+  };
+
+  const addCustomFilterOption = (
+    setter: React.Dispatch<React.SetStateAction<ProductFilterOption[]>>,
+    rawLabel: string
+  ) => {
+    const label = rawLabel.trim();
+    const slug = slugifyFilterValue(label);
+    if (!slug) return;
+    setter((prev) =>
+      prev.some((item) => item.slug === slug) ? prev : [...prev, { slug, label }]
+    );
+  };
+
+  const cleanInitialTags = initialFilterMeta.plainTags.join(', ');
 
   const [tags, setTags] = useState(
     cleanInitialTags || (initialProduct ? '' : 'festive, handcrafted, luxury')
@@ -506,6 +637,14 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
       tagList = tagList.filter((t: string) => t.toLowerCase() !== 'bestseller' && t.toLowerCase() !== 'best-seller');
     }
 
+    const filterPayload = buildProductFilterPayload({
+      types: selectedTypes,
+      lengths: selectedLengths,
+      fabrics: selectedFabrics,
+      occasions: selectedOccasions,
+      plainTags: tagList,
+    });
+
     const formattedVariants = sizeVariants.map((v) => ({
       id: v.id,
       size: v.size.trim(),
@@ -543,7 +682,9 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
               is_featured: isFeatured,
               is_vidyas_pick: isVidhyasPick,
               images,
-              tags: tagList,
+              tags: filterPayload.tags,
+              fabric: filterPayload.fabric,
+              occasion: filterPayload.occasion,
               return_window_days: returnDays,
               sizes: formattedVariants.map((v) => v.size),
               variants: formattedVariants,
@@ -579,7 +720,9 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
               is_featured: isFeatured,
               is_vidyas_pick: isVidhyasPick,
               images,
-              tags: tagList,
+              tags: filterPayload.tags,
+              fabric: filterPayload.fabric,
+              occasion: filterPayload.occasion,
               return_window_days: returnDays,
               sizes: formattedVariants.map((v) => v.size),
               variants: formattedVariants,
@@ -1378,16 +1521,69 @@ export default function ProductFormClient({ initialProduct, categories, isNew = 
 
             <div>
               <label className="block text-xs font-semibold text-[var(--color-slate,#666666)] mb-1">
-                Tags (comma separated)
+                Additional Search &amp; Badge Tags (comma separated)
               </label>
               <input
                 type="text"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="festive, silk, banarasi, embroidered"
+                placeholder="festive, handcrafted, luxury"
                 className="w-full border border-[var(--color-whisper,#E5E5E5)] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold,#C9A84C)]/30 focus:border-[var(--color-gold,#C9A84C)]"
               />
+              <p className="text-[11px] text-[var(--color-slate,#666666)] mt-1">
+                Used for storefront search &amp; showcase routing (New Arrivals / Best Sellers / Sale). Structured filters below power the Header MegaMenu &amp; Shop Filters.
+              </p>
             </div>
+          </div>
+
+          {/* Storefront Filters & MegaMenu Discovery */}
+          <div className="bg-white rounded-2xl border border-[var(--color-whisper,#E5E5E5)] p-6 shadow-sm space-y-5">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--color-ink,#111111)]">
+                Storefront Filters &amp; MegaMenu
+              </h2>
+              <p className="text-[11px] text-[var(--color-slate,#666666)] mt-0.5">
+                Assign styles, occasions, and fabrics for this garment. Any new custom option you add here automatically appears in the Header dropdown &amp; Shop filters.
+              </p>
+            </div>
+
+            <FilterChipGroup
+              title={`By ${categoryFilterPresets.typeColumnTitle}`}
+              presets={categoryFilterPresets.types}
+              selected={selectedTypes}
+              onToggle={(opt) => toggleFilterOption(setSelectedTypes, opt)}
+              onAddCustom={(label) => addCustomFilterOption(setSelectedTypes, label)}
+              customPlaceholder="Add new style/weave (e.g. Patola Silk Sarees)"
+            />
+
+            {categoryFilterPresets.lengths && categoryFilterPresets.lengths.length > 0 && (
+              <FilterChipGroup
+                title="By Length"
+                presets={categoryFilterPresets.lengths}
+                selected={selectedLengths}
+                onToggle={(opt) => toggleFilterOption(setSelectedLengths, opt)}
+                onAddCustom={(label) => addCustomFilterOption(setSelectedLengths, label)}
+                customPlaceholder="Add new length (e.g. Full Floor Length)"
+              />
+            )}
+
+            <FilterChipGroup
+              title="By Occasion"
+              presets={categoryFilterPresets.occasions}
+              selected={selectedOccasions}
+              onToggle={(opt) => toggleFilterOption(setSelectedOccasions, opt)}
+              onAddCustom={(label) => addCustomFilterOption(setSelectedOccasions, label)}
+              customPlaceholder="Add new occasion (e.g. Haldi & Mehendi)"
+            />
+
+            <FilterChipGroup
+              title="By Fabric & Weave"
+              presets={categoryFilterPresets.fabrics}
+              selected={selectedFabrics}
+              onToggle={(opt) => toggleFilterOption(setSelectedFabrics, opt)}
+              onAddCustom={(label) => addCustomFilterOption(setSelectedFabrics, label)}
+              customPlaceholder="Add new fabric (e.g. Tussar Silk)"
+            />
           </div>
 
           {/* Visibility & Badges */}

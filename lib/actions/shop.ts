@@ -488,8 +488,9 @@ export async function getProductsByCategory(
   if (subFilters.length > 0) {
     const filtered = mappedProducts.filter((p: any) => {
       const pRaw = rawProducts.find((r: any) => r.id === p.id);
-      const text = `${p.name} ${p.slug} ${(pRaw?.tags || []).join(' ')}`.toLowerCase();
-      return subFilters.some((s: string) => text.includes(s));
+      const text = `${p.name} ${p.slug} ${(pRaw?.tags || []).join(' ')} ${JSON.stringify(pRaw?.fabric || '')}`.toLowerCase();
+      const normalizedText = text.replace(/[-_]+/g, ' ');
+      return subFilters.some((s: string) => text.includes(s) || normalizedText.includes(s.replace(/[-_]+/g, ' ')));
     });
     if (filtered.length > 0) {
       mappedProducts = filtered;
@@ -729,8 +730,9 @@ export async function getAllProducts(
   if (subFilters.length > 0) {
     const filtered = mappedProducts.filter((p: any) => {
       const pRaw = rawProducts.find((r: any) => r.id === p.id);
-      const text = `${p.name} ${p.slug} ${(pRaw?.tags || []).join(' ')}`.toLowerCase();
-      return subFilters.some((s: string) => text.includes(s));
+      const text = `${p.name} ${p.slug} ${(pRaw?.tags || []).join(' ')} ${JSON.stringify(pRaw?.fabric || '')}`.toLowerCase();
+      const normalizedText = text.replace(/[-_]+/g, ' ');
+      return subFilters.some((s: string) => text.includes(s) || normalizedText.includes(s.replace(/[-_]+/g, ' ')));
     });
     if (filtered.length > 0) {
       mappedProducts = filtered;

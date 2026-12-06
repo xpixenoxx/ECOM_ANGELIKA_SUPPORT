@@ -4,14 +4,101 @@ import { AnnouncementBar } from '@/components/composite/AnnouncementBar';
 import { WhatsAppFloatButton } from '@/components/composite/WhatsAppFloatButton';
 import { StoreChrome } from '@/components/composite/StoreChrome';
 import { getStoreShellData } from '@/lib/actions/store-settings';
-import { defaultNavigation } from '@/components/composite/header/header-navigation';
+import { defaultNavigation, type NavItem } from '@/components/composite/header/header-navigation';
+import type { DynamicCategoryFilters } from '@/lib/utils/product-filters';
 import type { ReactNode } from 'react';
 
 export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
+function mergeDynamicFiltersIntoNavItem(
+  baseItem: NavItem,
+  slug: string,
+  dynamic?: DynamicCategoryFilters
+): NavItem {
+  if (!dynamic) return baseItem;
+  const hasAny =
+    dynamic.types.length > 0 ||
+    dynamic.lengths.length > 0 ||
+    dynamic.occasions.length > 0 ||
+    dynamic.fabrics.length > 0;
+  if (!hasAny) return baseItem;
+
+  const appendUniqueLinks = (
+    existing: Array<{ label: string; href: string }>,
+    additions: Array<{ label: string; href: string }>
+  ) => {
+    const seenHrefs = new Set(existing.map((l) => l.href.toLowerCase()));
+    const seenLabels = new Set(existing.map((l) => l.label.toLowerCase()));
+    const merged = [...existing];
+    for (const add of additions) {
+      if (!seenHrefs.has(add.href.toLowerCase()) && !seenLabels.has(add.label.toLowerCase())) {
+        merged.push(add);
+        seenHrefs.add(add.href.toLowerCase());
+        seenLabels.add(add.label.toLowerCase());
+      }
+    }
+    return merged;
+  };
+
+  const typeLinks = [
+    ...dynamic.lengths.map((l) => ({ label: l.label, href: `/shop/${slug}?length=${encodeURIComponent(l.slug)}` })),
+    ...dynamic.types.map((t) => ({ label: t.label, href: `/shop/${slug}?type=${encodeURIComponent(t.slug)}` })),
+  ];
+  const occasionLinks = dynamic.occasions.map((o) => ({
+    label: o.label,
+    href: `/shop/${slug}?occasion=${encodeURIComponent(o.slug)}`,
+  }));
+  const fabricLinks = dynamic.fabrics.map((f) => ({
+    label: f.label,
+    href: `/shop/${slug}?fabric=${encodeURIComponent(f.slug)}`,
+  }));
+
+  if (baseItem.megaMenu && baseItem.megaMenu.columns.length > 0) {
+    const columns = baseItem.megaMenu.columns.map((col, idx) => {
+      const titleLower = col.title.toLowerCase();
+      if (idx === 0 || titleLower.includes('weave') || titleLower.includes('style') || titleLower.includes('length') || titleLower.includes('craft')) {
+        return { ...col, links: appendUniqueLinks(col.links, typeLinks) };
+      }
+      if (titleLower.includes('occasion')) {
+        return { ...col, links: appendUniqueLinks(col.links, occasionLinks) };
+      }
+      if (titleLower.includes('fabric')) {
+        return { ...col, links: appendUniqueLinks(col.links, fabricLinks) };
+      }
+      return col;
+    });
+
+    const children = appendUniqueLinks(
+      baseItem.children || [{ label: `All ${baseItem.label}`, href: baseItem.href }],
+      typeLinks.slice(0, 6)
+    );
+
+    return {
+      ...baseItem,
+      children,
+      megaMenu: {
+        ...baseItem.megaMenu,
+        columns,
+      },
+    };
+  }
+
+  // Custom category without hardcoded megaMenu: build dynamic columns automatically
+  const dynamicColumns: Array<{ title: string; links: Array<{ label: string; href: string }> }> = [];
+  if (typeLinks.length > 0) dynamicColumns.push({ title: 'By Style & Type', links: typeLinks });
+  if (occasionLinks.length > 0) dynamicColumns.push({ title: 'By Occasion', links: occasionLinks });
+  if (fabricLinks.length > 0) dynamicColumns.push({ title: 'By Fabric', links: fabricLinks });
+
+  return {
+    ...baseItem,
+    children: [{ label: `All ${baseItem.label}`, href: baseItem.href }, ...typeLinks.slice(0, 6)],
+    megaMenu: dynamicColumns.length > 0 ? { columns: dynamicColumns } : undefined,
+  };
+}
+
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  const { settings, navbarItems, heroData, footerContent, storeCategories } =
+  const { settings, navbarItems, heroData, footerContent, storeCategories, dynamicCategoryFilters } =
     await getStoreShellData();
 
   // Derive top navigation directly from active storeCategories in database order
@@ -30,38 +117,47 @@ export default async function StoreLayout({ children }: { children: ReactNode })
     navigation = activeCats.map((c) => {
       const slug = c.slug.toLowerCase();
       const existing = defaultNavBySlug.get(slug);
-      if (existing) {
-        return {
-          ...existing,
-          label: c.name || existing.label,
-          href: existing.href,
-        };
-      }
-      return {
-        label: c.name,
-        href: `/shop/${c.slug}`,
-      };
+      const baseItem: NavItem = existing
+        ? {
+            ...existing,
+            label: c.name || existing.label,
+            href: existing.href,
+          }
+        : {
+            label: c.name,
+            href: `/shop/${c.slug}`,
+          };
+      return mergeDynamicFiltersIntoNavItem(baseItem, slug, dynamicCategoryFilters[slug]);
     });
   } else if (heroData?.navigation && heroData.navigation.length > 0) {
     navigation = heroData.navigation
       .filter((item) => item.is_active !== false)
       .map((item) => {
         const match = item.href.match(/^\/(?:shop\/)?([^/?#]+)/);
-        const existing = match?.[1] ? defaultNavBySlug.get(match[1].toLowerCase()) : undefined;
-        if (existing) {
-          return {
-            ...existing,
-            label: item.label || existing.label,
-            href: item.href,
-          };
-        }
-        return {
-          label: item.label,
-          href: item.href,
-        };
+        const slug = match?.[1]?.toLowerCase() || '';
+        const existing = slug ? defaultNavBySlug.get(slug) : undefined;
+        const baseItem: NavItem = existing
+          ? {
+              ...existing,
+              label: item.label || existing.label,
+              href: item.href,
+            }
+          : {
+              label: item.label,
+              href: item.href,
+            };
+        return slug
+          ? mergeDynamicFiltersIntoNavItem(baseItem, slug, dynamicCategoryFilters[slug])
+          : baseItem;
       });
   } else {
-    navigation = defaultNavigation.map((item) => ({ ...item }));
+    navigation = defaultNavigation.map((item) => {
+      const match = item.href.match(/^\/(?:shop\/)?([^/?#]+)/);
+      const slug = match?.[1]?.toLowerCase() || '';
+      return slug
+        ? mergeDynamicFiltersIntoNavItem(item, slug, dynamicCategoryFilters[slug])
+        : { ...item };
+    });
   }
 
   const brandName = heroData?.brandName || settings?.site_name || 'Angelika';
