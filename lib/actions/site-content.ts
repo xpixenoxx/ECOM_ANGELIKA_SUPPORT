@@ -752,16 +752,24 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
           ? parsed['brand-story'].storyParagraphs
           : (DEFAULT_SITE_CONTENT['brand-story']?.storyParagraphs || []),
       },
-      'kurtis-page': {
-        ...DEFAULT_SITE_CONTENT['kurtis-page'],
-        ...(parsed['kurtis-page'] || {}),
-        highlights: (parsed['kurtis-page']?.highlights && parsed['kurtis-page'].highlights.length > 0)
-          ? parsed['kurtis-page'].highlights
-          : (DEFAULT_SITE_CONTENT['kurtis-page']?.highlights || []),
-        products: ((parsed['kurtis-page']?._products_synced_at && Array.isArray(parsed['kurtis-page']?.products)) || (parsed['kurtis-page']?.products && parsed['kurtis-page'].products.length > 0))
-          ? parsed['kurtis-page'].products
-          : (DEFAULT_SITE_CONTENT['kurtis-page']?.products || []),
-      },
+      'kurtis-page': (() => {
+        const rawKP = parsed['kurtis-page'] || {};
+        const hasSavedKP = Boolean(rawKP?._updated_at);
+        const defKP = DEFAULT_SITE_CONTENT['kurtis-page'];
+        return {
+          ...defKP,
+          ...rawKP,
+          highlights:
+            Array.isArray(rawKP.highlights) && (rawKP.highlights.length > 0 || hasSavedKP)
+              ? rawKP.highlights
+              : (defKP?.highlights || []),
+          products:
+            (rawKP._products_synced_at && Array.isArray(rawKP.products)) ||
+            (rawKP.products && rawKP.products.length > 0)
+              ? rawKP.products
+              : (defKP?.products || []),
+        };
+      })(),
       footer: (() => {
         const parsedFooter = parsed.footer || {};
         const isLegacyV1FooterRow =
@@ -959,7 +967,7 @@ export async function updateSectionContent(
     // If updating kurtis-page, ensure all fields, highlights and products are valid
     if (sectionId === 'kurtis-page') {
       const defaultKP = DEFAULT_SITE_CONTENT['kurtis-page'];
-      const highlights = Array.isArray(sectionData?.highlights) && sectionData.highlights.length > 0
+      const highlights = Array.isArray(sectionData?.highlights)
         ? sectionData.highlights
         : (defaultKP?.highlights || []);
       const products = Array.isArray(sectionData?.products)

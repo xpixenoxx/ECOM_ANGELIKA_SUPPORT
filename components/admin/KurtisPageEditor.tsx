@@ -1,32 +1,233 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import Image from 'next/image';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
-import { Input, Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
-import type { KurtisPageContent, KurtisProductItem } from '@/lib/actions/site-content';
+import type {
+  KurtisPageContent,
+  KurtisProductItem,
+  KurtisHighlightItem,
+} from '@/lib/actions/site-content';
 
 interface KurtisPageEditorProps {
   onCancel?: () => void;
   onSaved?: (data: KurtisPageContent) => void;
 }
 
+function AdminFormField({
+  label,
+  value,
+  onChange,
+  placeholder = '',
+  type = 'text',
+  prefix,
+  helperText,
+  disabled = false,
+  className = '',
+}: {
+  label: string;
+  value?: string | number;
+  onChange: (val: string) => void;
+  placeholder?: string;
+  type?: string;
+  prefix?: string;
+  helperText?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cn('space-y-1', className)}>
+      <label className="block text-xs font-semibold text-[var(--color-ink)] tracking-wide">
+        {label}
+      </label>
+      <div className="relative flex items-center">
+        {prefix && (
+          <span className="absolute left-3 text-xs font-medium text-[var(--color-slate)] select-none pointer-events-none">
+            {prefix}
+          </span>
+        )}
+        <input
+          type={type}
+          disabled={disabled}
+          value={value ?? ''}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            'w-full h-10 text-xs px-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] placeholder:text-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)] transition-colors',
+            prefix && 'pl-7',
+            disabled && 'opacity-60 cursor-not-allowed bg-[var(--color-snow)]'
+          )}
+        />
+      </div>
+      {helperText && (
+        <p className="text-[10px] text-[var(--color-slate)] leading-tight">{helperText}</p>
+      )}
+    </div>
+  );
+}
+
+function KurtisImageUploader({
+  imageUrl,
+  onChange,
+  aspectRatio = 'aspect-[3/4]',
+  title = 'Kurti Image',
+  target = 'kurtis',
+}: {
+  imageUrl: string;
+  onChange: (url: string) => void;
+  aspectRatio?: string;
+  title?: string;
+  target?: string;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [pasteSuccess, setPasteSuccess] = useState(false);
+
+  const uploadFile = async (file: File) => {
+    setIsUploading(true);
+    setUploadError(null);
+
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('target', target);
+
+      let res: Response | null = null;
+      try {
+        res = await fetch('/api/admin/content/upload', {
+          method: 'POST',
+          body: fd,
+        });
+      } catch {
+        // try fallback upload route
+      }
+
+      if (!res || !res.ok) {
+        try {
+          const fallbackRes = await fetch('/api/admin/upload', {
+            method: 'POST',
+            body: fd,
+          });
+          if (fallbackRes.ok) res = fallbackRes;
+        } catch {
+          // ignore
+        }
+      }
+
+      if (res && res.ok && res.headers.get('content-type')?.includes('application/json')) {
+        const data = await res.json();
+        if (data.success && data.url) {
+          onChange(data.url);
+          setPasteSuccess(true);
+          setTimeout(() => setPasteSuccess(false), 3000);
+          return;
+        }
+      }
+      setUploadError('Image upload failed. Please paste a direct image URL below.');
+    } catch {
+      setUploadError('Network error during upload. Please paste an image URL instead.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        setUploadError('Only image files are allowed');
+        return;
+      }
+      uploadFile(file);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div
+        className={cn(
+          'relative w-full rounded-xl overflow-hidden border border-[var(--color-whisper)] bg-[var(--color-snow)] group',
+          aspectRatio
+        )}
+      >
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={title}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-[var(--color-slate)]">
+            <span className="text-2xl mb-1">🖼️</span>
+            <span className="text-xs font-medium">No image selected</span>
+          </div>
+        )}
+        {isUploading && (
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center text-white text-xs font-semibold">
+            <div className="flex flex-col items-center gap-2">
+              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span>Uploading...</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleFileSelect}
+          className="hidden"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isUploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="w-full text-xs font-medium border-[var(--color-whisper)] hover:border-[var(--color-gold)] hover:bg-[var(--color-gold-light)]/40"
+        >
+          {isUploading ? 'Uploading Photo...' : 'Upload Photo from Device'}
+        </Button>
+
+        <div>
+          <input
+            type="text"
+            value={imageUrl || ''}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="Or paste /images/... or https://..."
+            className="w-full h-8 text-[11px] font-mono px-2.5 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] placeholder:text-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)]"
+          />
+        </div>
+
+        {pasteSuccess && (
+          <p className="text-[11px] text-emerald-600 font-medium">✓ Photo uploaded!</p>
+        )}
+        {uploadError && (
+          <p className="text-[11px] text-rose-600 font-medium">{uploadError}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const DEFAULT_KURTIS_CONTENT: KurtisPageContent = {
-  badge: 'HANDCRAFTED LUXURY EDIT',
+  badge: 'Handcrafted Luxury Edit',
   title: 'Kurtis',
-  description: 'Discover our complete range of handcrafted Indian ethnic kurtis, tunics, and anarkalis, thoughtfully made with artisanal perfection and breathable natural textiles.',
+  description:
+    'Discover our complete range of handcrafted Indian ethnic kurtis, tunics, and anarkalis, thoughtfully made with artisanal perfection and breathable natural textiles.',
   heroImage: '/images/hero-new-couture.jpg',
   cardImage: '/images/collection-kurtis.jpg',
-  cardBadge: 'CURATED BY VIDHYA',
+  cardBadge: 'Curated by Vidhya',
   cardSubtitle: '48 Handcrafted Pieces',
   showPromoBanner: true,
-  promoBadge: 'FESTIVE OFFER',
+  promoBadge: 'Festive Offer',
   promoText: 'Enjoy 15% off on all handcrafted Chanderi and Silk Kurtis. Use code: KURTI15',
-  promoCtaText: 'SHOP KURTIS',
+  promoCtaText: 'Shop Kurtis',
   promoCtaLink: '/shop/kurtis',
   showCategoryStrip: true,
   showSidebar: true,
@@ -132,7 +333,8 @@ const DEFAULT_KURTIS_CONTENT: KurtisPageContent = {
   showStylingGuide: true,
   stylingBadge: 'COUTURE NOTES & STYLING',
   stylingTitle: "Vidhya's Styling Guide for Kurtis",
-  stylingNote: 'Our kurtis are cut from pure breathable Chanderi, Mulmul and Tussar silk. For a contemporary festive look, pair straight-cut kurtis with cigarette pants, or flared anarkalis with statement jhumkas.',
+  stylingNote:
+    'Our kurtis are cut from pure breathable Chanderi, Mulmul and Tussar silk. For a contemporary festive look, pair straight-cut kurtis with cigarette pants, or flared anarkalis with statement jhumkas.',
   stylingImage: '/images/vidhya-story.jpg',
   highlights: [
     {
@@ -149,7 +351,8 @@ const DEFAULT_KURTIS_CONTENT: KurtisPageContent = {
     },
   ],
   metaTitle: 'Designer Kurtis and Tunics Online | Angelika Fashions',
-  metaDescription: 'Shop handcrafted Indian ethnic kurtis, anarkalis and tunics by Vidhya at Angelika Fashions. Pure Chanderi silk and mulmul cotton with express delivery.',
+  metaDescription:
+    'Shop handcrafted Indian ethnic kurtis, anarkalis and tunics by Vidhya at Angelika Fashions. Pure Chanderi silk and mulmul cotton with express delivery.',
 };
 
 const PRESET_HERO_IMAGES = [
@@ -157,7 +360,6 @@ const PRESET_HERO_IMAGES = [
   { label: 'Kurtis Collection', url: '/images/collection-kurtis.jpg' },
   { label: 'Boutique Workshop', url: '/images/artisan-workshop.jpg' },
   { label: 'Cat Kurtis Portrait', url: '/images/cat-kurtis.jpg' },
-  { label: 'Cat Lehengas', url: '/images/cat-lehengas.jpg' },
   { label: 'Vidhya Boutique', url: '/images/vidhya-story.jpg' },
 ];
 
@@ -165,68 +367,62 @@ const PRESET_CARD_IMAGES = [
   { label: 'Kurtis Featured Card', url: '/images/collection-kurtis.jpg' },
   { label: 'Cat Kurtis Boutique', url: '/images/cat-kurtis.jpg' },
   { label: 'Hero Couture Drape', url: '/images/hero-new-couture.jpg' },
-  { label: 'Salwars Ensemble', url: '/images/collection-salwars.jpg' },
   { label: 'Artisan Workshop', url: '/images/artisan-workshop.jpg' },
 ];
 
 export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
-  const [data, setData] = useState<KurtisPageContent>(DEFAULT_KURTIS_CONTENT);
-  const [activeTab, setActiveTab] = useState<'hero' | 'promo' | 'products' | 'styling' | 'nav' | 'preview'>('hero');
-  const [selectedProductIndex, setSelectedProductIndex] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
-  const [uploadMessage, setUploadMessage] = useState<{ text: string; error?: boolean } | null>(null);
-  const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    'products' | 'hero' | 'announcement' | 'navigation' | 'sidebar' | 'seo'
+  >('products');
+  const [productSearch, setProductSearch] = useState('');
+  const [expandedProductIndex, setExpandedProductIndex] = useState<number | null>(0);
+  const [formData, setData] = useState<KurtisPageContent>(DEFAULT_KURTIS_CONTENT);
 
-  const heroInputRef = useRef<HTMLInputElement | null>(null);
-  const cardInputRef = useRef<HTMLInputElement | null>(null);
-  const stylingInputRef = useRef<HTMLInputElement | null>(null);
-  const productInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Load existing content on mount
   useEffect(() => {
     let isMounted = true;
-    async function loadContent() {
+    const fetchContent = async () => {
       try {
-        setIsLoading(true);
         const res = await fetch('/api/admin/content');
         if (res.ok) {
           const json = await res.json();
-          if (json.success && json.content?.['kurtis-page']) {
+          if (json.success && json.content?.['kurtis-page'] && isMounted) {
             const raw = json.content['kurtis-page'];
-            if (isMounted) {
-              setData({
-                badge: raw.badge || DEFAULT_KURTIS_CONTENT.badge,
-                title: raw.title || DEFAULT_KURTIS_CONTENT.title,
-                description: raw.description || DEFAULT_KURTIS_CONTENT.description,
-                heroImage: raw.heroImage || DEFAULT_KURTIS_CONTENT.heroImage,
-                cardImage: raw.cardImage || DEFAULT_KURTIS_CONTENT.cardImage,
-                cardBadge: raw.cardBadge || DEFAULT_KURTIS_CONTENT.cardBadge,
-                cardSubtitle: raw.cardSubtitle || DEFAULT_KURTIS_CONTENT.cardSubtitle,
-                showPromoBanner: raw.showPromoBanner !== undefined ? Boolean(raw.showPromoBanner) : true,
-                promoBadge: raw.promoBadge || DEFAULT_KURTIS_CONTENT.promoBadge,
-                promoText: raw.promoText || DEFAULT_KURTIS_CONTENT.promoText,
-                promoCtaText: raw.promoCtaText || DEFAULT_KURTIS_CONTENT.promoCtaText,
-                promoCtaLink: raw.promoCtaLink || DEFAULT_KURTIS_CONTENT.promoCtaLink,
-                showCategoryStrip: raw.showCategoryStrip !== undefined ? Boolean(raw.showCategoryStrip) : true,
-                showSidebar: raw.showSidebar !== undefined ? Boolean(raw.showSidebar) : true,
-                productsMode: raw.productsMode || 'custom',
-                products: Array.isArray(raw.products) && raw.products.length > 0
+            const hasSavedKP = Boolean((raw as Record<string, unknown> | undefined)?.['_updated_at']);
+            setData({
+              badge: raw.badge || DEFAULT_KURTIS_CONTENT.badge,
+              title: raw.title || DEFAULT_KURTIS_CONTENT.title,
+              description: raw.description || DEFAULT_KURTIS_CONTENT.description,
+              heroImage: raw.heroImage || DEFAULT_KURTIS_CONTENT.heroImage,
+              cardImage: raw.cardImage || DEFAULT_KURTIS_CONTENT.cardImage,
+              cardBadge: raw.cardBadge || DEFAULT_KURTIS_CONTENT.cardBadge,
+              cardSubtitle: raw.cardSubtitle || DEFAULT_KURTIS_CONTENT.cardSubtitle,
+              showPromoBanner: raw.showPromoBanner !== undefined ? Boolean(raw.showPromoBanner) : true,
+              promoBadge: raw.promoBadge || DEFAULT_KURTIS_CONTENT.promoBadge,
+              promoText: raw.promoText || DEFAULT_KURTIS_CONTENT.promoText,
+              promoCtaText: raw.promoCtaText || DEFAULT_KURTIS_CONTENT.promoCtaText,
+              promoCtaLink: raw.promoCtaLink || DEFAULT_KURTIS_CONTENT.promoCtaLink,
+              showCategoryStrip: raw.showCategoryStrip !== undefined ? Boolean(raw.showCategoryStrip) : true,
+              showSidebar: raw.showSidebar !== undefined ? Boolean(raw.showSidebar) : true,
+              productsMode: raw.productsMode || 'custom',
+              products:
+                Array.isArray(raw.products) && raw.products.length > 0
                   ? raw.products
                   : DEFAULT_KURTIS_CONTENT.products,
-                showStylingGuide: raw.showStylingGuide !== undefined ? Boolean(raw.showStylingGuide) : true,
-                stylingBadge: raw.stylingBadge || DEFAULT_KURTIS_CONTENT.stylingBadge,
-                stylingTitle: raw.stylingTitle || DEFAULT_KURTIS_CONTENT.stylingTitle,
-                stylingNote: raw.stylingNote || DEFAULT_KURTIS_CONTENT.stylingNote,
-                stylingImage: raw.stylingImage || DEFAULT_KURTIS_CONTENT.stylingImage,
-                highlights: Array.isArray(raw.highlights) && raw.highlights.length > 0
+              showStylingGuide: raw.showStylingGuide !== undefined ? Boolean(raw.showStylingGuide) : true,
+              stylingBadge: raw.stylingBadge || DEFAULT_KURTIS_CONTENT.stylingBadge,
+              stylingTitle: raw.stylingTitle || DEFAULT_KURTIS_CONTENT.stylingTitle,
+              stylingNote: raw.stylingNote || DEFAULT_KURTIS_CONTENT.stylingNote,
+              stylingImage: raw.stylingImage || DEFAULT_KURTIS_CONTENT.stylingImage,
+              highlights:
+                Array.isArray(raw.highlights) && (raw.highlights.length > 0 || hasSavedKP)
                   ? raw.highlights
                   : DEFAULT_KURTIS_CONTENT.highlights,
-                metaTitle: raw.metaTitle || DEFAULT_KURTIS_CONTENT.metaTitle,
-                metaDescription: raw.metaDescription || DEFAULT_KURTIS_CONTENT.metaDescription,
-              });
-            }
+              metaTitle: raw.metaTitle || DEFAULT_KURTIS_CONTENT.metaTitle,
+              metaDescription: raw.metaDescription || DEFAULT_KURTIS_CONTENT.metaDescription,
+            });
           }
         }
       } catch (err) {
@@ -234,51 +430,77 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
       } finally {
         if (isMounted) setIsLoading(false);
       }
-    }
-    loadContent();
+    };
+    fetchContent();
     return () => {
       isMounted = false;
     };
   }, []);
 
-  const handleChange = (key: keyof KurtisPageContent, value: any) => {
-    setData((prev) => ({ ...prev, [key]: value }));
+  const handleSave = async () => {
+    setIsSaving(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch('/api/admin/content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sectionId: 'kurtis-page',
+          data: formData,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        const nextSection = json.content?.['kurtis-page'] || formData;
+        setData(nextSection);
+        setStatusMessage({
+          type: 'success',
+          text: '✓ All Kurtis Page updates saved live! Refresh /shop/kurtis to see changes.',
+        });
+        if (onSaved) onSaved(nextSection);
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: json.error || 'Failed to save changes. Please try again.',
+        });
+      }
+    } catch (err: any) {
+      setStatusMessage({
+        type: 'error',
+        text: err?.message || 'Network error saving changes.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleProductChange = (index: number, field: keyof KurtisProductItem, value: any) => {
+  // Product manipulation helpers
+  const handleUpdateProduct = (index: number, field: keyof KurtisProductItem, value: any) => {
     setData((prev) => {
       const updated = [...prev.products];
-      const cur = updated[index] || {
-        id: `kp-${Date.now()}`,
-        name: 'New Kurti',
-        category: 'KURTIS',
-        price: 3999,
-        image: '/images/collection-kurtis.jpg',
-      };
+      const current = updated[index];
+      if (!current) return prev;
 
-      let finalDiscount = cur.discount;
+      const target: KurtisProductItem = { ...current, [field]: value };
+
       if (field === 'price' || field === 'originalPrice') {
-        const p = field === 'price' ? Number(value) : cur.price;
-        const op = field === 'originalPrice' ? Number(value) : cur.originalPrice;
-        if (op && op > p) {
-          finalDiscount = Math.round(((op - p) / op) * 100);
+        const price = Number(field === 'price' ? value : target.price);
+        const orig = Number(field === 'originalPrice' ? value : target.originalPrice);
+        if (orig > price && price > 0) {
+          target.discount = Math.round(((orig - price) / orig) * 100);
         } else {
-          finalDiscount = 0;
+          target.discount = 0;
         }
       }
 
-      updated[index] = {
-        ...cur,
-        [field]: value,
-        discount: finalDiscount,
-      };
+      updated[index] = target;
       return { ...prev, products: updated };
     });
   };
 
   const handleAddProduct = () => {
     const newId = `kp-${Date.now()}`;
-    const newProd: KurtisProductItem = {
+    const newProduct: KurtisProductItem = {
       id: newId,
       name: 'New Handcrafted Kurti',
       category: 'KURTIS',
@@ -291,167 +513,131 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
       isVidhyasPick: false,
       fabric: 'Cotton',
       rating: 4.8,
-      reviewCount: 10,
+      reviewCount: 12,
       inStock: true,
     };
     setData((prev) => ({
       ...prev,
-      products: [...prev.products, newProd],
+      products: [newProduct, ...prev.products],
     }));
-    setSelectedProductIndex(data.products.length);
+    setExpandedProductIndex(0);
   };
 
   const handleRemoveProduct = (index: number) => {
-    setData((prev) => ({
-      ...prev,
-      products: prev.products.filter((_, i) => i !== index),
-    }));
-    setSelectedProductIndex((prev) => {
-      if (data.products.length <= 1) return 0;
-      if (prev >= index && prev > 0) return prev - 1;
-      return Math.min(prev, Math.max(0, data.products.length - 2));
-    });
+    const item = formData.products[index];
+    if (confirm(`Are you sure you want to delete "${item?.name || 'this kurti'}" from the catalog?`)) {
+      setData((prev) => ({
+        ...prev,
+        products: prev.products.filter((_, i) => i !== index),
+      }));
+    }
   };
 
-  const handleHighlightChange = (index: number, field: 'title' | 'description', text: string) => {
+  const handleDuplicateProduct = (index: number) => {
+    const target = formData.products[index];
+    if (!target) return;
+    const duplicated: KurtisProductItem = {
+      ...target,
+      id: `kp-${Date.now()}`,
+      name: `${target.name} (Copy)`,
+      href: target.href ? `${target.href}-copy` : `/product/kurti-copy-${Math.floor(Math.random() * 1000)}`,
+    };
     setData((prev) => {
-      const updated = [...prev.highlights];
+      const updated = [...prev.products];
+      updated.splice(index + 1, 0, duplicated);
+      return { ...prev, products: updated };
+    });
+    setExpandedProductIndex(index + 1);
+  };
+
+  const handleMoveProduct = (index: number, direction: 'up' | 'down') => {
+    setData((prev) => {
+      const updated = [...prev.products];
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= updated.length) return prev;
+      const itemToMove = updated[index];
+      if (!itemToMove) return prev;
+      updated.splice(index, 1);
+      updated.splice(targetIndex, 0, itemToMove);
+      return { ...prev, products: updated };
+    });
+    setExpandedProductIndex(direction === 'up' ? index - 1 : index + 1);
+  };
+
+  const handleHighlightChange = (index: number, field: keyof KurtisHighlightItem, val: string) => {
+    setData((prev) => {
+      const updated = [...(prev.highlights || [])];
       const current = updated[index] || { title: '', description: '' };
-      updated[index] = { ...current, [field]: text };
+      updated[index] = { ...current, [field]: val };
       return { ...prev, highlights: updated };
     });
   };
 
-  // Upload local device image
-  const handleFileUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-    fieldKey: 'heroImage' | 'cardImage' | 'stylingImage' | 'productImage',
-    targetName: string,
-    prodIndex?: number
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingTarget(fieldKey);
-    setUploadMessage({ text: 'Uploading from local device...' });
-
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('target', targetName);
-
-      let res = await fetch('/api/admin/content/upload', {
-        method: 'POST',
-        body,
-      });
-
-      if (!res.ok) {
-        res = await fetch('/api/admin/upload', {
-          method: 'POST',
-          body,
-        });
-      }
-
-      if (!res.ok) {
-        res = await fetch('/api/admin/media/upload', {
-          method: 'POST',
-          body,
-        });
-      }
-
-      const resJson = await res.json().catch(() => ({}));
-      if (resJson.success && resJson.url) {
-        if (fieldKey === 'productImage' && typeof prodIndex === 'number') {
-          handleProductChange(prodIndex, 'image', resJson.url);
-        } else if (fieldKey !== 'productImage') {
-          handleChange(fieldKey, resJson.url);
-        }
-        setUploadMessage({ text: '✓ Photo uploaded and applied successfully!' });
-        setTimeout(() => setUploadMessage(null), 3500);
-      } else {
-        setUploadMessage({ text: '✕ Upload failed: ' + (resJson.error || 'Please check media storage permissions') });
-        setTimeout(() => setUploadMessage(null), 4000);
-      }
-    } catch {
-      setUploadMessage({ text: '✕ Upload error: Please verify network connection and storage setup' });
-      setTimeout(() => setUploadMessage(null), 4000);
-    } finally {
-      setUploadingTarget(null);
-      e.target.value = '';
-    }
+  const handleAddHighlight = () => {
+    setData((prev) => ({
+      ...prev,
+      highlights: [
+        ...(prev.highlights || []),
+        { title: 'New Craftsmanship Pillar', description: 'Describe fabric craft or bespoke finishing.' },
+      ],
+    }));
   };
 
-  // Save changes
-  const handleSave = async () => {
-    setIsSaving(true);
-    setSaveStatus(null);
-
-    try {
-      const res = await fetch('/api/admin/content', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sectionId: 'kurtis-page',
-          data,
-        }),
-      });
-
-      const json = await res.json();
-      if (json.success) {
-        const nextSection = json.content?.['kurtis-page'] || data;
-        setData(nextSection);
-        setSaveStatus({ type: 'success', message: 'Kurtis page content and products saved and live on storefront!' });
-        if (onSaved) onSaved(nextSection);
-        setTimeout(() => setSaveStatus(null), 4000);
-      } else {
-        setSaveStatus({ type: 'error', message: json.error || 'Failed to save changes.' });
-      }
-    } catch (err: any) {
-      setSaveStatus({ type: 'error', message: err.message || 'Error communicating with server.' });
-    } finally {
-      setIsSaving(false);
-    }
+  const handleRemoveHighlight = (index: number) => {
+    setData((prev) => ({
+      ...prev,
+      highlights: (prev.highlights || []).filter((_, i) => i !== index),
+    }));
   };
+
+  const filteredProducts = formData.products.filter((p) => {
+    if (!productSearch) return true;
+    const q = productSearch.toLowerCase();
+    return (
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.fabric || '').toLowerCase().includes(q) ||
+      (p.category || '').toLowerCase().includes(q) ||
+      (p.href || '').toLowerCase().includes(q)
+    );
+  });
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-[var(--color-slate)] space-y-3">
-        <div className="w-8 h-8 border-2 border-[var(--color-gold)] border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm">Loading Kurtis page content...</p>
+      <div className="p-12 text-center space-y-3">
+        <div className="w-8 h-8 mx-auto border-2 border-[var(--color-gold)] border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-[var(--color-slate)]">Loading Kurtis Page settings...</p>
       </div>
     );
   }
 
-  const selectedProduct = data.products[selectedProductIndex] || data.products[0];
-
   return (
     <div className="space-y-6">
-      {/* Top Header & Save Actions Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-whisper)]">
+      {/* Top Header & Sticky Action Bar */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-whisper)]">
         <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-[var(--font-display)] text-lg font-medium text-[var(--color-ink)]">
-              Kurtis Page Editor
-            </h3>
-            <Badge variant="outline" className="text-xs text-[var(--color-gold)] border-[var(--color-gold)]/40">
+          <div className="flex items-center gap-2 mb-1">
+            <h2 className="text-xl font-semibold text-[var(--color-ink)] font-display">
+              Kurtis Page
+            </h2>
+            <Badge
+              variant="outline"
+              className="text-[11px] uppercase bg-[var(--color-gold-light)] text-[var(--color-gold)] border-[var(--color-gold)]/40 font-mono"
+            >
               /shop/kurtis
             </Badge>
-            <Badge variant="outline" className="text-xs text-emerald-700 bg-emerald-50 border-emerald-200">
-              {data.products.length} Products
-            </Badge>
           </div>
-          <p className="text-xs text-[var(--color-slate)] mt-0.5">
-            Full control: Edit hero header, promo bar, all 6 product cards, filters, and Vidhya&apos;s styling guide
+          <p className="text-xs text-[var(--color-slate)]">
+            Manage the hero banner, announcement strip, navigation &amp; styling guide, SEO metadata, and all {(formData.products || []).length} kurtis.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 self-end sm:self-auto">
           <Link
             href="/shop/kurtis"
             target="_blank"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--color-slate)] hover:text-[var(--color-ink)] border border-[var(--color-whisper)] rounded-lg hover:bg-[var(--color-snow)] transition-colors"
+            className="text-xs font-medium text-[var(--color-slate)] hover:text-[var(--color-ink)] px-3 py-2 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] hover:bg-[var(--color-snow)] transition-colors inline-flex items-center gap-1.5 shadow-2xs"
           >
-            <span>View Live Page</span>
+            <span>Live Page</span>
             <span>↗</span>
           </Link>
           {onCancel && (
@@ -464,86 +650,54 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
             size="sm"
             onClick={handleSave}
             disabled={isSaving}
-            className="min-w-[130px] bg-[var(--color-gold)] hover:bg-[var(--color-gold-hover)] text-white font-medium"
+            className="shadow-xs font-semibold"
           >
-            {isSaving ? (
-              <span className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Saving...
-              </span>
-            ) : (
-              'Save Changes'
-            )}
+            {isSaving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </div>
 
-      {/* Notifications */}
-      <AnimatePresence>
-        {saveStatus && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className={cn(
-              'p-3.5 rounded-xl text-xs font-medium flex items-center justify-between',
-              saveStatus.type === 'success'
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                : 'bg-rose-50 text-rose-800 border border-rose-200'
-            )}
+      {/* Status Notification */}
+      {statusMessage && (
+        <div
+          className={cn(
+            'p-3.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-2 border shadow-2xs',
+            statusMessage.type === 'success'
+              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+              : 'bg-rose-50 text-rose-900 border-rose-200'
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <span>{statusMessage.type === 'success' ? '✓' : '⚠️'}</span>
+            <span>{statusMessage.text}</span>
+          </div>
+          <button
+            onClick={() => setStatusMessage(null)}
+            className="text-xs font-semibold hover:underline"
           >
-            <div className="flex items-center gap-2">
-              <span>{saveStatus.type === 'success' ? '✓' : '⚠️'}</span>
-              <span>{saveStatus.message}</span>
-            </div>
-            <button
-              onClick={() => setSaveStatus(null)}
-              className="text-xs opacity-60 hover:opacity-100"
-            >
-              ✕
-            </button>
-          </motion.div>
-        )}
+            ✕
+          </button>
+        </div>
+      )}
 
-        {uploadMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="p-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-medium flex items-center justify-between"
-          >
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              <span>{uploadMessage.text}</span>
-            </div>
-            <button
-              onClick={() => setUploadMessage(null)}
-              className="text-xs opacity-60 hover:opacity-100"
-            >
-              ✕
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Sub-Tabs Navigation */}
-      <div className="flex flex-wrap gap-2 border-b border-[var(--color-whisper)] pb-3">
+      {/* Editor Sub-Tabs Navigation (Unified with Salwars/Lehengas/Sarees/Dupattas) */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-whisper)] pb-3">
         {[
-          { id: 'hero', label: '1. Hero & Header', icon: '✨' },
-          { id: 'promo', label: '2. Promo Banner', icon: '🏷️' },
-          { id: 'products', label: `3. Kurtis Products (${data.products.length})`, icon: '👗' },
-          { id: 'styling', label: '4. Couture Notes & Styling', icon: '🧵' },
-          { id: 'nav', label: '5. Nav & Sidebar', icon: '🧭' },
-          { id: 'preview', label: '6. Live Storefront Preview', icon: '👁️' },
+          { id: 'products', label: `Products Catalog (${(formData.products || []).length})`, icon: '👗' },
+          { id: 'hero', label: 'Hero Banner & Card', icon: '✨' },
+          { id: 'announcement', label: 'Announcement Bar', icon: '📢' },
+          { id: 'navigation', label: 'Collections Strip', icon: '🧭' },
+          { id: 'sidebar', label: 'Sidebar & Styling', icon: '🏷️' },
+          { id: 'seo', label: 'SEO Metadata', icon: '🔍' },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id as any)}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5',
+              'px-3.5 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer',
               activeTab === tab.id
-                ? 'bg-[var(--color-ink)] text-white shadow-sm'
+                ? 'bg-[var(--color-ink)] text-white font-semibold shadow-xs'
                 : 'bg-[var(--color-snow)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-[var(--color-whisper)]'
             )}
           >
@@ -553,1163 +707,701 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
         ))}
       </div>
 
-      {/* TAB 1: Hero & Header */}
-      {activeTab === 'hero' && (
-        <div className="space-y-6">
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-              <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-              Headings & Category Description
-            </h4>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                  Eyebrow Badge
-                </label>
-                <Input
-                  value={data.badge}
-                  onChange={(e) => handleChange('badge', e.target.value)}
-                  placeholder="e.g. HANDCRAFTED LUXURY EDIT"
-                  className="bg-white font-mono uppercase text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                  Page Title
-                </label>
-                <Input
-                  value={data.title}
-                  onChange={(e) => handleChange('title', e.target.value)}
-                  placeholder="e.g. Kurtis"
-                  className="bg-white font-medium"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                Category Description / Subtitle
-              </label>
-              <Textarea
-                rows={3}
-                value={data.description}
-                onChange={(e) => handleChange('description', e.target.value)}
-                placeholder="Write a descriptive introduction to the Kurtis collection..."
-                className="bg-white text-sm"
-              />
-            </div>
-          </div>
-
-          {/* Hero Ambient Background Image */}
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-                Hero Ambient Background Image
-              </h4>
-              <Badge variant="outline" className="text-[10px]">
-                Soft overlay behind hero banner
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-              <div className="md:col-span-1">
-                <div className="relative aspect-[16/9] rounded-xl overflow-hidden border border-[var(--color-whisper)] shadow-sm bg-black">
-                  <Image
-                    src={data.heroImage || '/images/hero-new-couture.jpg'}
-                    alt="Hero background"
-                    fill
-                    unoptimized
-                    className="object-cover opacity-60"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-2.5">
-                    <span className="text-[11px] text-white/90 font-medium">Hero Background</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="md:col-span-2 space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Upload from Local Device
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => heroInputRef.current?.click()}
-                      disabled={uploadingTarget === 'heroImage'}
-                      className="border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
-                    >
-                      {uploadingTarget === 'heroImage' ? 'Uploading...' : '📁 Choose Local File...'}
-                    </Button>
-                    <input
-                      ref={heroInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'heroImage', 'kurtis-hero')}
-                    />
-                    <span className="text-xs text-[var(--color-slate)]">JPG, PNG, WebP</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Or Enter Image URL / Path
-                  </label>
-                  <Input
-                    value={data.heroImage}
-                    onChange={(e) => handleChange('heroImage', e.target.value)}
-                    placeholder="/images/hero-new-couture.jpg"
-                    className="bg-white text-xs"
-                  />
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-[var(--color-slate)] block mb-1.5 font-medium">
-                    Presets:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PRESET_HERO_IMAGES.map((p) => (
-                      <button
-                        key={p.url}
-                        type="button"
-                        onClick={() => handleChange('heroImage', p.url)}
-                        className={cn(
-                          'px-2.5 py-1 text-[11px] rounded-md border transition-all',
-                          data.heroImage === p.url
-                            ? 'bg-[var(--color-gold)] text-white border-[var(--color-gold)] font-medium shadow-sm'
-                            : 'bg-white text-[var(--color-slate)] border-[var(--color-whisper)] hover:border-[var(--color-gold)]'
-                        )}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Featured Category Card (Right side of banner) */}
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-                Featured Category Card (Header Right)
-              </h4>
-              <Badge variant="outline" className="text-[10px]">
-                Editorial Showcase Card
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-              <div className="md:col-span-1">
-                <div className="relative rounded-xl overflow-hidden border border-[var(--color-gold)]/50 shadow-xl bg-black/60">
-                  <div className="aspect-[4/3] relative">
-                    <Image
-                      src={data.cardImage || '/images/collection-kurtis.jpg'}
-                      alt="Category Card"
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="p-2.5 bg-black/85 backdrop-blur-sm flex items-center justify-between text-xs">
-                    <span className="text-[var(--color-gold)] font-medium text-[11px] uppercase tracking-wider">
-                      {data.cardBadge || 'CURATED BY VIDHYA'}
-                    </span>
-                    <span className="text-white/80 text-[11px]">
-                      {data.cardSubtitle || '48 Handcrafted Pieces'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="md:col-span-2 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Card Badge
-                    </label>
-                    <Input
-                      value={data.cardBadge}
-                      onChange={(e) => handleChange('cardBadge', e.target.value)}
-                      placeholder="e.g. CURATED BY VIDHYA"
-                      className="bg-white text-xs font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Card Subtitle / Piece Label
-                    </label>
-                    <Input
-                      value={data.cardSubtitle}
-                      onChange={(e) => handleChange('cardSubtitle', e.target.value)}
-                      placeholder="e.g. 48 Handcrafted Pieces"
-                      className="bg-white text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Upload Card Photo from Local Device
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => cardInputRef.current?.click()}
-                      disabled={uploadingTarget === 'cardImage'}
-                      className="border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
-                    >
-                      {uploadingTarget === 'cardImage' ? 'Uploading...' : '📁 Choose Local File...'}
-                    </Button>
-                    <input
-                      ref={cardInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleFileUpload(e, 'cardImage', 'kurtis-card')}
-                    />
-                    <span className="text-xs text-[var(--color-slate)]">Aspect: 4:3</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Card Image URL
-                  </label>
-                  <Input
-                    value={data.cardImage}
-                    onChange={(e) => handleChange('cardImage', e.target.value)}
-                    placeholder="/images/collection-kurtis.jpg"
-                    className="bg-white text-xs"
-                  />
-                </div>
-
-                <div>
-                  <span className="text-[11px] text-[var(--color-slate)] block mb-1.5 font-medium">
-                    Presets:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PRESET_CARD_IMAGES.map((p) => (
-                      <button
-                        key={p.url}
-                        type="button"
-                        onClick={() => handleChange('cardImage', p.url)}
-                        className={cn(
-                          'px-2.5 py-1 text-[11px] rounded-md border transition-all',
-                          data.cardImage === p.url
-                            ? 'bg-[var(--color-gold)] text-white border-[var(--color-gold)] font-medium shadow-sm'
-                            : 'bg-white text-[var(--color-slate)] border-[var(--color-whisper)] hover:border-[var(--color-gold)]'
-                        )}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: Promotional Banner */}
-      {activeTab === 'promo' && (
-        <div className="space-y-6">
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-                  <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-                  Promotional Announcement Banner
-                </h4>
-                <p className="text-xs text-[var(--color-slate)] mt-0.5">
-                  Display an announcement bar directly between hero header and products
-                </p>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={data.showPromoBanner}
-                  onChange={(e) => handleChange('showPromoBanner', e.target.checked)}
-                  className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)] border-[var(--color-whisper)]"
-                />
-                <span className="text-xs font-semibold text-[var(--color-ink)]">
-                  {data.showPromoBanner ? 'Banner Active' : 'Banner Disabled'}
-                </span>
-              </label>
-            </div>
-
-            {data.showPromoBanner && (
-              <div className="space-y-4 pt-3 border-t border-[var(--color-whisper)]">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Promo Badge Text
-                    </label>
-                    <Input
-                      value={data.promoBadge}
-                      onChange={(e) => handleChange('promoBadge', e.target.value)}
-                      placeholder="e.g. FESTIVE OFFER"
-                      className="bg-white font-mono uppercase text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      CTA Button Text
-                    </label>
-                    <Input
-                      value={data.promoCtaText}
-                      onChange={(e) => handleChange('promoCtaText', e.target.value)}
-                      placeholder="e.g. SHOP KURTIS"
-                      className="bg-white font-mono uppercase text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Announcement Message
-                  </label>
-                  <Textarea
-                    rows={2}
-                    value={data.promoText}
-                    onChange={(e) => handleChange('promoText', e.target.value)}
-                    placeholder="e.g. Enjoy 15% off on all handcrafted Chanderi and Silk Kurtis. Use code: KURTI15"
-                    className="bg-white text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    CTA Button Link
-                  </label>
-                  <Input
-                    value={data.promoCtaLink}
-                    onChange={(e) => handleChange('promoCtaLink', e.target.value)}
-                    placeholder="/shop/kurtis"
-                    className="bg-white text-xs"
-                  />
-                </div>
-
-                {/* Banner Preview */}
-                <div className="pt-2">
-                  <span className="text-[11px] font-semibold text-[var(--color-slate)] block mb-1.5 uppercase tracking-wider">
-                    Banner Preview:
-                  </span>
-                  <div className="bg-gradient-to-r from-[var(--color-ink)] via-[#2b241c] to-[var(--color-ink)] text-white p-3.5 rounded-xl border border-[var(--color-gold)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-                    <div className="flex items-center gap-2.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--color-gold)] text-[var(--color-ink)] text-[10px] font-bold uppercase tracking-wider">
-                        {data.promoBadge || 'OFFER'}
-                      </span>
-                      <p className="text-xs text-white/95 font-medium">
-                        {data.promoText || 'Promotional message preview...'}
-                      </p>
-                    </div>
-                    {data.promoCtaText && (
-                      <span className="inline-flex items-center text-xs font-semibold text-[var(--color-gold)] hover:text-white uppercase tracking-wider transition-colors shrink-0">
-                        {data.promoCtaText} →
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: Kurtis Products Management (6 Cards) */}
+      {/* ========================================================================= */}
+      {/* TAB 1: PRODUCTS CATALOG                                                   */}
+      {/* ========================================================================= */}
       {activeTab === 'products' && (
-        <div className="space-y-6">
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] flex items-center justify-between">
+        <div className="space-y-4">
+          {/* Subheader & Search */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 bg-[var(--color-snow)] rounded-xl border border-[var(--color-whisper)]">
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-                <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-                Kurtis Product Catalog ({data.products.length} Cards)
-              </h4>
-              <p className="text-xs text-[var(--color-slate)] mt-0.5">
-                Customize titles, prices, images, badges (New / Vidhya&apos;s Pick), and fabric for all items on `/shop/kurtis`
+              <h3 className="font-semibold text-sm text-[var(--color-ink)] flex items-center gap-2">
+                <span>Kurti Pieces</span>
+                <span className="text-xs font-mono font-normal text-[var(--color-slate)]">
+                  ({formData.products.length} configured)
+                </span>
+              </h3>
+              <p className="text-xs text-[var(--color-slate)]">
+                Click any product to expand details, update photo, pricing, or reorder.
               </p>
             </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleAddProduct}
-              className="border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 text-xs font-medium"
-            >
-              + Add Product Card
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <select
+                value={formData.productsMode || 'custom'}
+                onChange={(e) =>
+                  setData((prev) => ({
+                    ...prev,
+                    productsMode: e.target.value as 'custom' | 'database',
+                  }))
+                }
+                aria-label="Product source mode"
+                className="text-xs px-2.5 h-9 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+              >
+                <option value="custom">Mode: Custom CMS</option>
+                <option value="database">Mode: Live DB</option>
+              </select>
+              <input
+                type="text"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder="Search by name, fabric..."
+                className="text-xs px-3 h-9 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] w-full sm:w-48 focus:outline-none focus:border-[var(--color-gold)]"
+              />
+              <Button variant="primary" size="sm" onClick={handleAddProduct} className="shrink-0 h-9 font-semibold">
+                + Add Kurti
+              </Button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Products Selector Sidebar */}
-            <div className="lg:col-span-5 space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-slate)] block mb-1">
-                Select Product to Edit:
-              </span>
-              <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
-                {data.products.map((p, idx) => (
+          {filteredProducts.length === 0 && (
+            <div className="p-8 text-center text-xs text-[var(--color-slate)] bg-[var(--color-snow)] rounded-xl border border-dashed border-[var(--color-whisper)]">
+              No kurtis found matching &ldquo;{productSearch}&rdquo;.
+            </div>
+          )}
+
+          {/* Product Cards List */}
+          <div className="space-y-4">
+            {filteredProducts.map((product) => {
+              const originalIndex = formData.products.findIndex((p) => p.id === product.id);
+              const i = originalIndex !== -1 ? originalIndex : 0;
+              const isExpanded = expandedProductIndex === i;
+
+              return (
+                <div
+                  key={product.id || i}
+                  className={cn(
+                    'rounded-xl border transition-all overflow-hidden bg-[var(--color-white)]',
+                    isExpanded
+                      ? 'border-[var(--color-gold)] shadow-sm'
+                      : 'border-[var(--color-whisper)] hover:border-[var(--color-gold)]/40 shadow-2xs'
+                  )}
+                >
+                  {/* Card Header (Clickable Accordion) */}
                   <div
-                    key={p.id || idx}
-                    onClick={() => setSelectedProductIndex(idx)}
-                    className={cn(
-                      'p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3',
-                      selectedProductIndex === idx
-                        ? 'bg-[var(--color-gold)]/10 border-[var(--color-gold)] shadow-sm'
-                        : 'bg-white border-[var(--color-whisper)] hover:border-[var(--color-gold)]/50'
-                    )}
+                    onClick={() => setExpandedProductIndex(isExpanded ? null : i)}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 cursor-pointer hover:bg-[var(--color-snow)]/60 transition-colors select-none"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-14 rounded-lg overflow-hidden relative shrink-0 border border-[var(--color-whisper)] bg-black/10">
-                        <Image
-                          src={p.image || '/images/collection-kurtis.jpg'}
-                          alt={p.name}
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
+                      <span className="w-7 h-7 rounded-full bg-[var(--color-ink)] text-white text-xs font-mono font-bold flex items-center justify-center shrink-0">
+                        {i + 1}
+                      </span>
+
+                      <div className="w-10 h-12 rounded-lg overflow-hidden bg-[var(--color-whisper)] shrink-0 border border-[var(--color-whisper)]">
+                        {product.image ? (
+                          <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xs text-[var(--color-mist)]">👗</div>
+                        )}
                       </div>
+
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className="text-[10px] font-bold text-[var(--color-gold)]">#{idx + 1}</span>
-                          {p.isVidhyasPick && (
-                            <span className="text-[9px] px-1 rounded bg-[var(--color-ink)] text-[var(--color-gold)] font-bold">
-                              PICK
-                            </span>
-                          )}
-                          {p.isNew && (
-                            <span className="text-[9px] px-1 rounded bg-amber-100 text-amber-800 font-bold">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-semibold text-sm text-[var(--color-ink)] truncate">
+                            {product.name || 'Untitled Kurti'}
+                          </h4>
+                          {product.isNew && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--color-gold-light)] text-[var(--color-gold)]">
                               NEW
                             </span>
                           )}
-                        </div>
-                        <h5 className="text-xs font-medium text-[var(--color-ink)] truncate max-w-[180px]">
-                          {p.name}
-                        </h5>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-xs font-semibold text-[var(--color-ink)]">
-                            ₹{p.price.toLocaleString()}
-                          </span>
-                          {p.originalPrice && (
-                            <span className="text-[10px] text-[var(--color-slate)] line-through">
-                              ₹{p.originalPrice.toLocaleString()}
+                          {product.isVidhyasPick && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
+                              ★ Vidhya&apos;s Pick
                             </span>
                           )}
-                          {p.discount ? (
-                            <span className="text-[10px] font-bold text-rose-600">
-                              -{p.discount}%
+                        </div>
+                        <p className="text-xs text-[var(--color-slate)] mt-0.5">
+                          <span className="font-semibold text-[var(--color-ink)]">₹{Number(product.price).toLocaleString()}</span>
+                          {product.originalPrice && (
+                            <span className="ml-1.5 line-through text-[var(--color-mist)] text-[11px]">
+                              ₹{Number(product.originalPrice).toLocaleString()}
+                            </span>
+                          )}
+                          {product.discount ? (
+                            <span className="ml-1.5 text-rose-600 font-semibold text-[11px]">
+                              (-{product.discount}%)
                             </span>
                           ) : null}
+                          <span className="mx-2 text-[var(--color-mist)]">·</span>
+                          <span>{product.fabric || 'Cotton'}</span>
+                          <span className="mx-2 text-[var(--color-mist)]">·</span>
+                          <span>{product.inStock !== false ? 'In Stock' : 'Out of Stock'}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex items-center gap-1.5 self-end sm:self-auto shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        disabled={i === 0}
+                        onClick={() => handleMoveProduct(i, 'up')}
+                        title="Move Up"
+                        className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-[var(--color-white)] hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        disabled={i === formData.products.length - 1}
+                        onClick={() => handleMoveProduct(i, 'down')}
+                        title="Move Down"
+                        className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-[var(--color-white)] hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+                      >
+                        ▼
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateProduct(i)}
+                        title="Duplicate"
+                        className="px-2.5 h-7 rounded border border-[var(--color-whisper)] bg-[var(--color-white)] hover:bg-[var(--color-snow)] text-[var(--color-ink)] text-xs font-medium"
+                      >
+                        Duplicate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveProduct(i)}
+                        title="Delete"
+                        className="px-2.5 h-7 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium"
+                      >
+                        Delete
+                      </button>
+                      <span className="text-xs text-[var(--color-slate)] ml-1 font-mono">
+                        {isExpanded ? '▲' : '▼'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Expanded Card Body */}
+                  {isExpanded && (
+                    <div className="p-5 border-t border-[var(--color-whisper)] bg-[var(--color-snow)]/40 space-y-5">
+                      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                        {/* Column 1: Kurti Photo Uploader */}
+                        <div className="md:col-span-4 xl:col-span-3 space-y-1">
+                          <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                            Kurti Photo
+                          </label>
+                          <KurtisImageUploader
+                            imageUrl={product.image || ''}
+                            onChange={(url) => handleUpdateProduct(i, 'image', url)}
+                            aspectRatio="aspect-[3/4]"
+                            title={product.name}
+                            target="kurtis-product"
+                          />
+                        </div>
+
+                        {/* Column 2: Product Details */}
+                        <div className="md:col-span-8 xl:col-span-9 space-y-4">
+                          {/* 1. Identity */}
+                          <div className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-white)] space-y-3">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)] pb-1 border-b border-[var(--color-whisper)]">
+                              1. Title &amp; Product Route
+                            </h5>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <AdminFormField
+                                label="Kurti Title"
+                                value={product.name}
+                                onChange={(val) => handleUpdateProduct(i, 'name', val)}
+                                placeholder="Kutch Ajrakh Modal Silk Kurti"
+                              />
+                              <AdminFormField
+                                label="Product Link (href)"
+                                value={product.href || ''}
+                                onChange={(val) => handleUpdateProduct(i, 'href', val)}
+                                placeholder="/product/kutch-ajrakh-modal-silk-kurti"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 2. Pricing & Discount */}
+                          <div className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-white)] space-y-3">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)] pb-1 border-b border-[var(--color-whisper)]">
+                              2. Pricing &amp; Fabric
+                            </h5>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                              <AdminFormField
+                                label="Sale Price (₹)"
+                                type="number"
+                                prefix="₹"
+                                value={product.price}
+                                onChange={(val) => handleUpdateProduct(i, 'price', Number(val))}
+                              />
+                              <AdminFormField
+                                label="Original Price (₹)"
+                                type="number"
+                                prefix="₹"
+                                value={product.originalPrice || ''}
+                                onChange={(val) => handleUpdateProduct(i, 'originalPrice', Number(val))}
+                              />
+                              <AdminFormField
+                                label="Discount (%)"
+                                type="number"
+                                value={product.discount ?? ''}
+                                onChange={(val) => handleUpdateProduct(i, 'discount', Number(val))}
+                                helperText="Auto-computed from prices"
+                              />
+                              <AdminFormField
+                                label="Fabric"
+                                value={product.fabric || ''}
+                                onChange={(val) => handleUpdateProduct(i, 'fabric', val)}
+                                placeholder="Silk, Cotton, Chanderi"
+                              />
+                            </div>
+                          </div>
+
+                          {/* 3. Ratings & Merchandising Toggles */}
+                          <div className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-white)] space-y-3">
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)] pb-1 border-b border-[var(--color-whisper)]">
+                              3. Ratings &amp; Storefront Badges
+                            </h5>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                              <AdminFormField
+                                label="Category Tag"
+                                value={product.category}
+                                onChange={(val) => handleUpdateProduct(i, 'category', val)}
+                                placeholder="KURTIS"
+                              />
+                              <AdminFormField
+                                label="Rating ★ (1.0 - 5.0)"
+                                type="number"
+                                value={product.rating ?? 4.8}
+                                onChange={(val) => handleUpdateProduct(i, 'rating', Number(val))}
+                              />
+                              <AdminFormField
+                                label="Review Count"
+                                type="number"
+                                value={product.reviewCount ?? 12}
+                                onChange={(val) => handleUpdateProduct(i, 'reviewCount', Number(val))}
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-[var(--color-whisper)]">
+                              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--color-ink)] select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={product.inStock ?? true}
+                                  onChange={(e) => handleUpdateProduct(i, 'inStock', e.target.checked)}
+                                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] focus:ring-[var(--color-gold)] w-4 h-4 cursor-pointer"
+                                />
+                                <span>In Stock (Available for Purchase)</span>
+                              </label>
+
+                              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--color-ink)] select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={product.isNew ?? false}
+                                  onChange={(e) => handleUpdateProduct(i, 'isNew', e.target.checked)}
+                                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] focus:ring-[var(--color-gold)] w-4 h-4 cursor-pointer"
+                                />
+                                <span>Mark as New Arrival</span>
+                              </label>
+
+                              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[var(--color-ink)] select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={product.isVidhyasPick ?? false}
+                                  onChange={(e) => handleUpdateProduct(i, 'isVidhyasPick', e.target.checked)}
+                                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] focus:ring-[var(--color-gold)] w-4 h-4 cursor-pointer"
+                                />
+                                <span>⭐ Mark as Vidhya&apos;s Pick</span>
+                              </label>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRemoveProduct(idx);
-                      }}
-                      className="text-slate-400 hover:text-rose-500 p-1.5 transition-colors text-xs"
-                      title="Delete product card"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Selected Product Form */}
-            {selectedProduct && (
-              <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-[var(--color-whisper)] shadow-sm space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)]">
-                      Editing Card #{selectedProductIndex + 1}
-                    </span>
-                    <Badge variant="outline" className="text-[10px]">
-                      {selectedProduct.category || 'KURTIS'}
-                    </Badge>
-                  </div>
-                  <span className="text-[11px] text-[var(--color-slate)]">
-                    Card ID: <code className="bg-slate-100 px-1 py-0.5 rounded">{selectedProduct.id}</code>
-                  </span>
+                  )}
                 </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Product Title / Name
-                  </label>
-                  <Input
-                    value={selectedProduct.name}
-                    onChange={(e) => handleProductChange(selectedProductIndex, 'name', e.target.value)}
-                    placeholder="e.g. Kutch Ajrakh Modal Silk Kurti"
-                    className="font-medium text-sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Selling Price (₹)
-                    </label>
-                    <Input
-                      type="number"
-                      value={selectedProduct.price}
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'price', Number(e.target.value) || 0)}
-                      placeholder="4999"
-                      className="text-xs font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Original Price (₹)
-                    </label>
-                    <Input
-                      type="number"
-                      value={selectedProduct.originalPrice || ''}
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'originalPrice', Number(e.target.value) || 0)}
-                      placeholder="5999"
-                      className="text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Discount % (auto)
-                    </label>
-                    <Input
-                      type="number"
-                      disabled
-                      value={selectedProduct.discount || 0}
-                      className="text-xs bg-slate-50 font-bold text-rose-600"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Fabric
-                    </label>
-                    <Input
-                      value={
-                        typeof selectedProduct.fabric === 'string' &&
-                        selectedProduct.fabric.trim() !== '[object Object]'
-                          ? selectedProduct.fabric
-                          : (typeof (selectedProduct.fabric as any)?.main === 'string'
-                              ? (selectedProduct.fabric as any).main
-                              : 'Cotton & Silk')
-                      }
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'fabric', e.target.value)}
-                      placeholder="Silk, Cotton, Chanderi, Velvet..."
-                      className="text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Category Tag
-                    </label>
-                    <Input
-                      value={selectedProduct.category || 'KURTIS'}
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'category', e.target.value)}
-                      placeholder="KURTIS"
-                      className="text-xs font-mono uppercase"
-                    />
-                  </div>
-                </div>
-
-                {/* Product Image Upload */}
-                <div className="pt-2 border-t border-[var(--color-whisper)] space-y-2">
-                  <label className="block text-xs font-semibold text-[var(--color-slate)]">
-                    Product Image
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <div className="w-16 h-20 rounded-lg overflow-hidden relative shrink-0 border border-[var(--color-gold)] shadow-sm bg-black/10">
-                      <Image
-                        src={selectedProduct.image || '/images/collection-kurtis.jpg'}
-                        alt={selectedProduct.name}
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => productInputRef.current?.click()}
-                          disabled={uploadingTarget === 'productImage'}
-                          className="border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 text-xs"
-                        >
-                          {uploadingTarget === 'productImage' ? 'Uploading...' : '📁 Upload Local Photo...'}
-                        </Button>
-                        <input
-                          ref={productInputRef}
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => handleFileUpload(e, 'productImage', `kurtis-prod-${selectedProduct.id}`, selectedProductIndex)}
-                        />
-                      </div>
-                      <Input
-                        value={selectedProduct.image}
-                        onChange={(e) => handleProductChange(selectedProductIndex, 'image', e.target.value)}
-                        placeholder="/images/collection-kurtis.jpg"
-                        className="text-xs"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Badges & Flags */}
-                <div className="pt-2 border-t border-[var(--color-whisper)] grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg border border-[var(--color-whisper)] hover:bg-[var(--color-snow)]">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(selectedProduct.isNew)}
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'isNew', e.target.checked)}
-                      className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)]"
-                    />
-                    <span className="text-xs font-semibold text-[var(--color-ink)]">
-                      &quot;NEW&quot; Badge
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg border border-[var(--color-whisper)] hover:bg-[var(--color-snow)]">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(selectedProduct.isVidhyasPick)}
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'isVidhyasPick', e.target.checked)}
-                      className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)]"
-                    />
-                    <span className="text-xs font-semibold text-[var(--color-ink)]">
-                      Vidhya&apos;s Pick
-                    </span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg border border-[var(--color-whisper)] hover:bg-[var(--color-snow)]">
-                    <input
-                      type="checkbox"
-                      checked={selectedProduct.inStock !== false}
-                      onChange={(e) => handleProductChange(selectedProductIndex, 'inStock', e.target.checked)}
-                      className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)]"
-                    />
-                    <span className="text-xs font-semibold text-[var(--color-ink)]">
-                      In Stock
-                    </span>
-                  </label>
-                </div>
-              </div>
-            )}
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* TAB 4: Couture Notes & Styling */}
-      {activeTab === 'styling' && (
-        <div className="space-y-6">
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-                  <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-                  Vidhya&apos;s Styling Guide & Story (Editorial Section)
-                </h4>
-                <p className="text-xs text-[var(--color-slate)] mt-0.5">
-                  Editorial styling advice, boutique portrait, and 3 craftsmanship highlights
-                </p>
-              </div>
+      {/* ========================================================================= */}
+      {/* TAB 2: HERO BANNER & CURATED CARD                                         */}
+      {/* ========================================================================= */}
+      {activeTab === 'hero' && (
+        <div className="space-y-5">
+          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
+            <h3 className="font-semibold text-sm text-[var(--color-ink)] pb-2 border-b border-[var(--color-whisper)]">
+              Hero Header &amp; Ambient Background
+            </h3>
 
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={data.showStylingGuide}
-                  onChange={(e) => handleChange('showStylingGuide', e.target.checked)}
-                  className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)] border-[var(--color-whisper)]"
-                />
-                <span className="text-xs font-semibold text-[var(--color-ink)]">
-                  {data.showStylingGuide ? 'Section Active' : 'Section Disabled'}
-                </span>
-              </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <AdminFormField
+                label="Eyebrow Badge"
+                value={formData.badge}
+                placeholder="HANDCRAFTED LUXURY EDIT"
+                onChange={(val) => setData((prev) => ({ ...prev, badge: val }))}
+              />
+              <AdminFormField
+                label="Page Headline"
+                value={formData.title}
+                placeholder="Kurtis"
+                onChange={(val) => setData((prev) => ({ ...prev, title: val }))}
+              />
             </div>
 
-            {data.showStylingGuide && (
-              <div className="space-y-5 pt-3 border-t border-[var(--color-whisper)]">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Eyebrow Badge
-                    </label>
-                    <Input
-                      value={data.stylingBadge}
-                      onChange={(e) => handleChange('stylingBadge', e.target.value)}
-                      placeholder="e.g. COUTURE NOTES & STYLING"
-                      className="bg-white font-mono uppercase text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                      Styling Guide Title
-                    </label>
-                    <Input
-                      value={data.stylingTitle}
-                      onChange={(e) => handleChange('stylingTitle', e.target.value)}
-                      placeholder="e.g. Vidhya's Styling Guide for Kurtis"
-                      className="bg-white font-medium"
-                    />
-                  </div>
-                </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                Hero Subtitle / Description
+              </label>
+              <textarea
+                rows={3}
+                value={formData.description}
+                placeholder="Discover our complete range of handcrafted Indian ethnic kurtis..."
+                onChange={(e) => setData((prev) => ({ ...prev, description: e.target.value }))}
+                className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)]"
+              />
+            </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                    Editorial Note / Styling Advice
-                  </label>
-                  <Textarea
-                    rows={3}
-                    value={data.stylingNote}
-                    onChange={(e) => handleChange('stylingNote', e.target.value)}
-                    placeholder="Personal notes from Vidhya on fabrics, styling tips, occasions..."
-                    className="bg-white text-sm"
+            <div className="space-y-2 pt-2">
+              <label className="block text-xs font-semibold text-[var(--color-ink)]">
+                Ambient Background Image
+              </label>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                <div className="md:col-span-5">
+                  <KurtisImageUploader
+                    imageUrl={formData.heroImage}
+                    onChange={(url) => setData((prev) => ({ ...prev, heroImage: url }))}
+                    aspectRatio="aspect-[16/9]"
+                    title="Hero Background"
+                    target="kurtis-hero"
                   />
                 </div>
-
-                {/* Studio Photo Upload */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start pt-2">
-                  <div className="md:col-span-1">
-                    <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-[var(--color-whisper)] shadow-sm bg-black/10">
-                      <Image
-                        src={data.stylingImage || '/images/vidhya-story.jpg'}
-                        alt="Styling guide portrait"
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="md:col-span-2 space-y-3">
-                    <label className="block text-xs font-semibold text-[var(--color-slate)]">
-                      Boutique / Founder Photo
-                    </label>
-                    <div className="flex items-center gap-3">
-                      <Button
+                <div className="md:col-span-7 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-slate)]">
+                    Quick Presets
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {PRESET_HERO_IMAGES.map((preset) => (
+                      <button
+                        key={preset.url}
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => stylingInputRef.current?.click()}
-                        disabled={uploadingTarget === 'stylingImage'}
-                        className="border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 text-xs"
+                        onClick={() => setData((prev) => ({ ...prev, heroImage: preset.url }))}
+                        className={cn(
+                          'px-2.5 py-1.5 text-[11px] rounded-lg border transition-all cursor-pointer',
+                          formData.heroImage === preset.url
+                            ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
+                            : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
+                        )}
                       >
-                        {uploadingTarget === 'stylingImage' ? 'Uploading...' : '📁 Upload Photo from Device...'}
-                      </Button>
-                      <input
-                        ref={stylingInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleFileUpload(e, 'stylingImage', 'kurtis-styling')}
-                      />
-                    </div>
-                    <Input
-                      value={data.stylingImage}
-                      onChange={(e) => handleChange('stylingImage', e.target.value)}
-                      placeholder="/images/vidhya-story.jpg"
-                      className="bg-white text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* 3 Craftsmanship Highlight Cards */}
-                <div className="pt-3 border-t border-[var(--color-whisper)]">
-                  <h5 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] mb-3">
-                    Craftsmanship Highlights (3 Pillars)
-                  </h5>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {data.highlights.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-white p-3.5 rounded-xl border border-[var(--color-whisper)] space-y-2.5 shadow-sm"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-[var(--color-gold)]">
-                            Pillar #{idx + 1}
-                          </span>
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-semibold text-[var(--color-slate)] uppercase tracking-wider mb-1">
-                            Title
-                          </label>
-                          <Input
-                            value={item.title}
-                            onChange={(e) => handleHighlightChange(idx, 'title', e.target.value)}
-                            placeholder="e.g. Handloom Textiles"
-                            className="text-xs h-8"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-semibold text-[var(--color-slate)] uppercase tracking-wider mb-1">
-                            Description
-                          </label>
-                          <Textarea
-                            rows={3}
-                            value={item.description}
-                            onChange={(e) => handleHighlightChange(idx, 'description', e.target.value)}
-                            placeholder="Description of the craft or technique..."
-                            className="text-xs"
-                          />
-                        </div>
-                      </div>
+                        {preset.label}
+                      </button>
                     ))}
                   </div>
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: Navigation & Sidebar */}
-      {activeTab === 'nav' && (
-        <div className="space-y-6">
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-              <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-              Category Navigation & Filter Sidebar
-            </h4>
-
-            <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-[var(--color-whisper)]">
-              <div>
-                <p className="text-sm font-medium text-[var(--color-ink)]">
-                  Show Collections Quick-Browse Strip
-                </p>
-                <p className="text-xs text-[var(--color-slate)]">
-                  Horizontal scrollable buttons with collection thumbnails (Kurtis, Salwars, Lehengas, Sarees, Dupattas)
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={data.showCategoryStrip}
-                onChange={(e) => handleChange('showCategoryStrip', e.target.checked)}
-                className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)] border-[var(--color-whisper)]"
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-[var(--color-whisper)]">
-              <div>
-                <p className="text-sm font-medium text-[var(--color-ink)]">
-                  Show Filter Sidebar
-                </p>
-                <p className="text-xs text-[var(--color-slate)]">
-                  Desktop left filter sidebar and mobile filter drawer (Category, Fabric, Color, Size, Price Range)
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={data.showSidebar}
-                onChange={(e) => handleChange('showSidebar', e.target.checked)}
-                className="w-4 h-4 text-[var(--color-gold)] rounded focus:ring-[var(--color-gold)] border-[var(--color-whisper)]"
-              />
             </div>
           </div>
 
-          <div className="bg-[var(--color-snow)]/60 p-4 rounded-xl border border-[var(--color-whisper)] space-y-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)] flex items-center gap-2">
-              <span className="w-1.5 h-3.5 bg-[var(--color-gold)] rounded-full" />
-              SEO & Search Meta Tags
-            </h4>
+          {/* Curated by Vidhya Floating Showcase Card */}
+          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
+            <div className="pb-3 border-b border-[var(--color-whisper)]">
+              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                &ldquo;Curated by Vidhya&rdquo; Floating Showcase Card
+              </h3>
+              <p className="text-xs text-[var(--color-slate)]">
+                Featured editorial card configuration for Kurtis.
+              </p>
+            </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                Meta Title
-              </label>
-              <Input
-                value={data.metaTitle}
-                onChange={(e) => handleChange('metaTitle', e.target.value)}
-                placeholder="Designer Kurtis and Tunics Online | Angelika Fashions"
-                className="bg-white"
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <AdminFormField
+                label="Card Badge / Tag"
+                value={formData.cardBadge}
+                placeholder="CURATED BY VIDHYA"
+                onChange={(val) => setData((prev) => ({ ...prev, cardBadge: val }))}
+              />
+              <AdminFormField
+                label="Piece Count / Subtitle"
+                value={formData.cardSubtitle}
+                placeholder="48 Handcrafted Pieces"
+                onChange={(val) => setData((prev) => ({ ...prev, cardSubtitle: val }))}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[var(--color-slate)] mb-1">
-                Meta Description
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-[var(--color-ink)]">
+                Featured Card Image
               </label>
-              <Textarea
-                rows={3}
-                value={data.metaDescription}
-                onChange={(e) => handleChange('metaDescription', e.target.value)}
-                placeholder="Shop handcrafted Indian ethnic kurtis, anarkalis and tunics by Vidhya at Angelika Fashions..."
-                className="bg-white text-sm"
-              />
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                <div className="md:col-span-5">
+                  <KurtisImageUploader
+                    imageUrl={formData.cardImage}
+                    onChange={(url) => setData((prev) => ({ ...prev, cardImage: url }))}
+                    aspectRatio="aspect-[4/3]"
+                    title="Featured Card Photo"
+                    target="kurtis-card"
+                  />
+                </div>
+                <div className="md:col-span-7 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-slate)]">
+                    Quick Presets
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {PRESET_CARD_IMAGES.map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => setData((prev) => ({ ...prev, cardImage: preset.url }))}
+                        className={cn(
+                          'px-2.5 py-1.5 text-[11px] rounded-lg border transition-all cursor-pointer',
+                          formData.cardImage === preset.url
+                            ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
+                            : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 6: Live Storefront Preview */}
-      {activeTab === 'preview' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between pb-2 border-b border-[var(--color-whisper)]">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                Live Storefront Mockup · /shop/kurtis ({data.products.length} Products)
-              </h4>
+      {/* ========================================================================= */}
+      {/* TAB 3: ANNOUNCEMENT BAR                                                   */}
+      {/* ========================================================================= */}
+      {activeTab === 'announcement' && (
+        <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
+            <div>
+              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                Promotional Announcement Bar
+              </h3>
+              <p className="text-xs text-[var(--color-slate)]">
+                Promotional strip banner settings for /shop/kurtis.
+              </p>
             </div>
-            <Link
-              href="/shop/kurtis"
-              target="_blank"
-              className="text-xs font-medium text-[var(--color-gold)] hover:underline flex items-center gap-1"
-            >
-              Open live page in new tab ↗
-            </Link>
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
+              <input
+                type="checkbox"
+                checked={formData.showPromoBanner}
+                onChange={(e) => setData((prev) => ({ ...prev, showPromoBanner: e.target.checked }))}
+                className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
+              />
+              <span>Enable Strip</span>
+            </label>
           </div>
 
-          {/* Browser Container Window */}
-          <div className="rounded-2xl border border-[var(--color-whisper)] shadow-xl overflow-hidden bg-white">
-            {/* Fake Browser Toolbar */}
-            <div className="bg-[#1e1e1e] text-white/70 px-4 py-2.5 flex items-center gap-3 border-b border-black/40 text-xs">
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-rose-500/80 inline-block" />
-                <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-                <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
-              </div>
-              <div className="flex-1 max-w-sm mx-auto bg-black/40 px-3 py-1 rounded-md text-[11px] text-white/90 font-mono text-center truncate border border-white/10">
-                http://localhost:3000/shop/kurtis
-              </div>
-            </div>
-
-            {/* Preview Storefront Header */}
-            <div className="relative bg-gradient-to-r from-[#171412] via-[#2A231C] to-[#171412] text-white py-10 px-6 sm:px-10 overflow-hidden">
-              <div className="absolute inset-0 opacity-20 mix-blend-overlay">
-                <img
-                  src={data.heroImage || '/images/hero-new-couture.jpg'}
-                  alt=""
-                  className="w-full h-full object-cover"
+          {formData.showPromoBanner && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <AdminFormField
+                  label="Offer Badge"
+                  value={formData.promoBadge}
+                  placeholder="FESTIVE OFFER"
+                  onChange={(val) => setData((prev) => ({ ...prev, promoBadge: val }))}
+                />
+                <AdminFormField
+                  label="Button Text"
+                  value={formData.promoCtaText}
+                  placeholder="Shop Kurtis"
+                  onChange={(val) => setData((prev) => ({ ...prev, promoCtaText: val }))}
                 />
               </div>
-              <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
 
-              <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 max-w-5xl mx-auto">
-                <div className="max-w-xl space-y-3">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-white/60">
-                    <span>HOME</span>
-                    <span>/</span>
-                    <span>SHOP</span>
-                    <span>/</span>
-                    <span className="text-[var(--color-gold)] font-medium">Kurtis</span>
-                  </div>
+              <AdminFormField
+                label="Headline Announcement"
+                value={formData.promoText}
+                placeholder="Enjoy 15% off on all handcrafted Chanderi and Silk Kurtis. Use code: KURTI15"
+                onChange={(val) => setData((prev) => ({ ...prev, promoText: val }))}
+              />
 
-                  <div className="inline-flex items-center px-3 py-1 rounded-full bg-[var(--color-gold)]/20 border border-[var(--color-gold)]/40 text-[var(--color-gold)] text-[10px] uppercase tracking-widest font-semibold">
-                    {data.badge || 'HANDCRAFTED LUXURY EDIT'}
-                  </div>
+              <AdminFormField
+                label="Button Destination Link"
+                value={formData.promoCtaLink}
+                placeholder="/shop/kurtis"
+                onChange={(val) => setData((prev) => ({ ...prev, promoCtaLink: val }))}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
-                  <h1 className="text-[var(--font-display)] text-3xl sm:text-4xl md:text-5xl font-medium text-white capitalize">
-                    {data.title || 'Kurtis'}
-                  </h1>
+      {/* ========================================================================= */}
+      {/* TAB 4: COLLECTIONS STRIP                                                  */}
+      {/* ========================================================================= */}
+      {activeTab === 'navigation' && (
+        <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
+            <div>
+              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                Collections Quick-Browse Strip
+              </h3>
+              <p className="text-xs text-[var(--color-slate)]">
+                Controls visibility of the top horizontal collection strip on /shop/kurtis.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
+              <input
+                type="checkbox"
+                checked={formData.showCategoryStrip}
+                onChange={(e) => setData((prev) => ({ ...prev, showCategoryStrip: e.target.checked }))}
+                className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
+              />
+              <span>Enable Strip</span>
+            </label>
+          </div>
 
-                  <p className="text-white/80 text-sm font-light leading-relaxed">
-                    {data.description || 'Discover our curated collection of handcrafted Indian ethnic couture.'}
-                  </p>
-                </div>
+          <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] text-xs text-[var(--color-slate)] space-y-1">
+            <p className="font-semibold text-[var(--color-ink)]">Synced Category Quick-Browse Strip</p>
+            <p>
+              The strip items dynamically sync with active categories in <strong>Products → Categories</strong> and global shop navigation. Toggle above to show or hide the strip on /shop/kurtis.
+            </p>
+          </div>
+        </div>
+      )}
 
-                {/* Featured Category Card Preview */}
-                <div className="w-64 shrink-0 rounded-xl overflow-hidden border border-[var(--color-gold)]/40 shadow-2xl bg-black/40 backdrop-blur-sm">
-                  <div className="aspect-[4/3] relative">
-                    <img
-                      src={data.cardImage || '/images/collection-kurtis.jpg'}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="p-3 bg-black/80 backdrop-blur-md flex items-center justify-between text-xs">
-                    <span className="text-[11px] uppercase tracking-wider text-[var(--color-gold)] font-medium">
-                      {data.cardBadge || 'CURATED BY VIDHYA'}
-                    </span>
-                    <span className="text-[11px] text-white/70">
-                      {data.cardSubtitle || '48 Handcrafted Pieces'}
-                    </span>
-                  </div>
-                </div>
+      {/* ========================================================================= */}
+      {/* TAB 5: SIDEBAR & STYLING GUIDE                                            */}
+      {/* ========================================================================= */}
+      {activeTab === 'sidebar' && (
+        <div className="space-y-5">
+          {/* Sidebar Filters Card */}
+          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
+              <div>
+                <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                  Filter Sidebar &amp; Drawer
+                </h3>
+                <p className="text-xs text-[var(--color-slate)]">
+                  Controls visibility of the Filters drawer (Category, Fabric, Color, Size, Price Range) on /shop/kurtis.
+                </p>
               </div>
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
+                <input
+                  type="checkbox"
+                  checked={formData.showSidebar}
+                  onChange={(e) => setData((prev) => ({ ...prev, showSidebar: e.target.checked }))}
+                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
+                />
+                <span>Enable Filters</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Vidhya's Styling Guide & Highlights Card (Live at bottom of /shop/kurtis) */}
+          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
+              <div>
+                <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                  Vidhya&apos;s Styling Guide &amp; Craftsmanship Highlights
+                </h3>
+                <p className="text-xs text-[var(--color-slate)]">
+                  Editorial styling advice block, portrait, and craftsmanship pillars rendered on /shop/kurtis.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
+                <input
+                  type="checkbox"
+                  checked={formData.showStylingGuide}
+                  onChange={(e) => setData((prev) => ({ ...prev, showStylingGuide: e.target.checked }))}
+                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
+                />
+                <span>Enable Section</span>
+              </label>
             </div>
 
-            {/* Promo Banner Preview */}
-            {data.showPromoBanner && (
-              <div className="bg-gradient-to-r from-[var(--color-ink)] via-[#2b241c] to-[var(--color-ink)] text-white p-3 px-6 sm:px-10 border-b border-[var(--color-gold)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[var(--color-gold)] text-[var(--color-ink)] text-[10px] font-bold uppercase tracking-wider">
-                    {data.promoBadge || 'FESTIVE OFFER'}
-                  </span>
-                  <span className="text-white/95 font-medium">
-                    {data.promoText}
-                  </span>
+            {formData.showStylingGuide && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <AdminFormField
+                    label="Eyebrow Badge"
+                    value={formData.stylingBadge}
+                    placeholder="COUTURE NOTES & STYLING"
+                    onChange={(val) => setData((prev) => ({ ...prev, stylingBadge: val }))}
+                  />
+                  <AdminFormField
+                    label="Styling Guide Title"
+                    value={formData.stylingTitle}
+                    placeholder="Vidhya's Styling Guide for Kurtis"
+                    onChange={(val) => setData((prev) => ({ ...prev, stylingTitle: val }))}
+                  />
                 </div>
-                {data.promoCtaText && (
-                  <span className="text-[var(--color-gold)] hover:underline font-semibold text-xs uppercase tracking-wider">
-                    {data.promoCtaText} →
-                  </span>
-                )}
-              </div>
-            )}
 
-            {/* Quick Strip Preview */}
-            {data.showCategoryStrip && (
-              <div className="bg-[var(--color-snow)] border-b border-[var(--color-whisper)] py-3 px-6 sm:px-10 flex items-center gap-2 overflow-x-auto text-xs">
-                <span className="text-[var(--color-slate)] uppercase tracking-wider font-semibold text-[11px] mr-2">
-                  COLLECTIONS:
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white text-[var(--color-slate)] border border-[var(--color-whisper)] text-[11px] uppercase">
-                  All Collections
-                </span>
-                <span className="px-3 py-1 rounded-full bg-[var(--color-ink)] text-white border border-[var(--color-gold)] font-medium text-[11px] uppercase shadow-sm">
-                  Kurtis
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white text-[var(--color-slate)] border border-[var(--color-whisper)] text-[11px] uppercase">
-                  Salwars
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white text-[var(--color-slate)] border border-[var(--color-whisper)] text-[11px] uppercase">
-                  Lehengas
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white text-[var(--color-slate)] border border-[var(--color-whisper)] text-[11px] uppercase">
-                  Sarees
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white text-[var(--color-slate)] border border-[var(--color-whisper)] text-[11px] uppercase">
-                  Dupattas
-                </span>
-              </div>
-            )}
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                    Editorial Note / Styling Advice
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formData.stylingNote}
+                    placeholder="Our kurtis are cut from pure breathable Chanderi, Mulmul and Tussar silk..."
+                    onChange={(e) => setData((prev) => ({ ...prev, stylingNote: e.target.value }))}
+                    className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)]"
+                  />
+                </div>
 
-            {/* Product Cards Grid Preview */}
-            <div className="p-6 sm:p-10 bg-[var(--color-white)]">
-              <div className="flex items-center justify-between mb-6 pb-2 border-b border-[var(--color-whisper)]">
-                <span className="text-xs font-semibold text-[var(--color-ink)]">
-                  Showing {data.products.length} of {data.products.length} products
-                </span>
-                <span className="text-xs text-[var(--color-slate)]">
-                  Sort: newest
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                {data.products.map((p, idx) => (
-                  <div
-                    key={p.id || idx}
-                    className="group rounded-2xl border border-[var(--color-whisper)] overflow-hidden bg-white shadow-sm flex flex-col"
-                  >
-                    <div className="relative aspect-[3/4] bg-slate-100 overflow-hidden">
-                      <Image
-                        src={p.image || '/images/collection-kurtis.jpg'}
-                        alt={p.name}
-                        fill
-                        unoptimized
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
-                        {p.isNew && (
-                          <span className="px-2 py-0.5 rounded bg-[var(--color-gold)] text-[var(--color-ink)] text-[10px] font-bold uppercase">
-                            NEW
-                          </span>
-                        )}
-                        {p.discount ? (
-                          <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">
-                            -{p.discount}%
-                          </span>
-                        ) : null}
-                        {p.isVidhyasPick && (
-                          <span className="px-2 py-0.5 rounded bg-[var(--color-ink)] text-[var(--color-gold)] text-[9px] font-bold uppercase tracking-wider">
-                            VIDHYA&apos;S PICK
-                          </span>
-                        )}
-                      </div>
-                      <div className="absolute bottom-2 inset-x-2">
-                        <div className="w-full py-1.5 bg-[var(--color-gold)] text-white text-[11px] font-semibold uppercase tracking-wider text-center rounded-lg shadow">
-                          QUICK VIEW
-                        </div>
-                      </div>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start pt-1">
+                  <div className="md:col-span-4">
+                    <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                      Boutique / Stylist Photo
+                    </label>
+                    <KurtisImageUploader
+                      imageUrl={formData.stylingImage || ''}
+                      onChange={(url) => setData((prev) => ({ ...prev, stylingImage: url }))}
+                      aspectRatio="aspect-[4/3]"
+                      title="Styling Guide Portrait"
+                      target="kurtis-styling"
+                    />
+                  </div>
+                  <div className="md:col-span-8 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
+                        Craftsmanship Pillars ({(formData.highlights || []).length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAddHighlight}
+                        className="text-xs font-semibold text-[var(--color-gold)] hover:underline cursor-pointer"
+                      >
+                        + Add Pillar
+                      </button>
                     </div>
 
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex items-center justify-between text-[11px] mb-1">
-                          <span className="text-[var(--color-gold)] uppercase font-semibold tracking-wider">
-                            {p.category || 'KURTIS'}
-                          </span>
-                          <span className="text-[var(--color-slate)]">
-                            ★ {p.rating || 4.8} ({p.reviewCount || 12})
-                          </span>
-                        </div>
-                        <h4 className="text-xs font-semibold text-[var(--color-ink)] line-clamp-2 mb-2">
-                          {p.name}
-                        </h4>
-                      </div>
-
-                      <div className="mt-2 pt-2 border-t border-[var(--color-whisper)]">
-                        <div className="flex items-baseline gap-2 mb-3">
-                          <span className="text-sm font-bold text-[var(--color-ink)]">
-                            ₹{p.price.toLocaleString()}
-                          </span>
-                          {p.originalPrice && (
-                            <span className="text-xs text-[var(--color-slate)] line-through">
-                              ₹{p.originalPrice.toLocaleString()}
+                    <div className="space-y-3">
+                      {(formData.highlights || []).map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3.5 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-[var(--color-gold)] uppercase tracking-wider">
+                              Pillar #{idx + 1}
                             </span>
-                          )}
-                        </div>
-                        <div className="w-full py-2 bg-[var(--color-ink)] text-white text-xs font-bold text-center rounded-xl uppercase tracking-wider">
-                          ADD TO BAG
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Styling Guide Preview */}
-            {data.showStylingGuide && (
-              <div className="p-6 sm:p-10 bg-[var(--color-snow)]/80 border-t border-[var(--color-whisper)]">
-                <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-                  <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-[var(--color-whisper)] shadow-md">
-                    <Image
-                      src={data.stylingImage || '/images/vidhya-story.jpg'}
-                      alt="Styling Portrait"
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="md:col-span-2 space-y-2.5">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-gold)] bg-[var(--color-gold)]/10 px-2.5 py-0.5 rounded-full inline-block">
-                      {data.stylingBadge || 'COUTURE NOTES & STYLING'}
-                    </span>
-                    <h3 className="text-[var(--font-display)] text-xl font-medium text-[var(--color-ink)]">
-                      {data.stylingTitle || "Vidhya's Styling Guide for Kurtis"}
-                    </h3>
-                    <p className="text-xs text-[var(--color-slate)] leading-relaxed">
-                      {data.stylingNote}
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
-                      {data.highlights.map((h, i) => (
-                        <div key={i} className="p-3 bg-white rounded-xl border border-[var(--color-whisper)] shadow-sm">
-                          <h6 className="text-[11px] font-bold text-[var(--color-ink)]">{h.title}</h6>
-                          <p className="text-[10px] text-[var(--color-slate)] mt-0.5 leading-tight">{h.description}</p>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveHighlight(idx)}
+                              className="text-[11px] text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                          <AdminFormField
+                            label="Title"
+                            value={item.title}
+                            onChange={(val) => handleHighlightChange(idx, 'title', val)}
+                            placeholder="e.g. Handloom Textiles"
+                          />
+                          <div>
+                            <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                              Description
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={item.description}
+                              onChange={(e) => handleHighlightChange(idx, 'description', e.target.value)}
+                              className="w-full text-xs p-2.5 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)]"
+                            />
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1720,6 +1412,82 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* TAB 6: SEO METADATA                                                       */}
+      {/* ========================================================================= */}
+      {activeTab === 'seo' && (
+        <div className="space-y-5">
+          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
+            <div className="pb-3 border-b border-[var(--color-whisper)]">
+              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                SEO Search Engine Optimization
+              </h3>
+              <p className="text-xs text-[var(--color-slate)]">
+                Meta title and meta description tags shown on Google search results and browser tabs for /shop/kurtis.
+              </p>
+            </div>
+
+            <AdminFormField
+              label="Meta Browser Title"
+              value={formData.metaTitle}
+              placeholder="Designer Kurtis and Tunics Online | Angelika Fashions"
+              helperText={`${(formData.metaTitle || '').length} / 60 recommended characters`}
+              onChange={(val) => setData((prev) => ({ ...prev, metaTitle: val }))}
+            />
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
+                Meta Description
+              </label>
+              <textarea
+                rows={3}
+                value={formData.metaDescription}
+                placeholder="Shop handcrafted Indian ethnic kurtis, anarkalis and tunics by Vidhya at Angelika Fashions..."
+                onChange={(e) => setData((prev) => ({ ...prev, metaDescription: e.target.value }))}
+                className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)]"
+              />
+              <p className="text-[10px] text-[var(--color-slate)] mt-1">
+                {(formData.metaDescription || '').length} / 160 recommended characters
+              </p>
+            </div>
+
+            {/* Live Search Preview */}
+            <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-slate)] mb-1.5">
+                Search Engine Preview
+              </p>
+              <p className="text-sm font-medium text-[#1a0dab] truncate">
+                {formData.metaTitle || 'Designer Kurtis and Tunics Online | Angelika Fashions'}
+              </p>
+              <p className="text-[11px] text-[#006621] font-mono">
+                https://angelikafashions.com/shop/kurtis
+              </p>
+              <p className="text-xs text-[#545454] line-clamp-2">
+                {formData.metaDescription ||
+                  'Shop handcrafted Indian ethnic kurtis, anarkalis and tunics by Vidhya at Angelika Fashions.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Save Bar */}
+      <div className="flex items-center justify-between pt-4 border-t border-[var(--color-whisper)]">
+        <p className="text-xs text-[var(--color-slate)]">
+          {(formData.products || []).length} total kurti pieces configured
+        </p>
+        <div className="flex items-center gap-2">
+          {onCancel && (
+            <Button variant="outline" size="sm" onClick={onCancel} disabled={isSaving}>
+              Cancel
+            </Button>
+          )}
+          <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving} className="font-semibold">
+            {isSaving ? 'Saving Changes...' : 'Save All Changes'}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
