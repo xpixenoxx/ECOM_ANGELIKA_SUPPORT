@@ -136,10 +136,16 @@ export function ReturnsClient({ content }: { content: ReturnsPageContent }) {
               )}
               {concierge.secondaryCtaLink && concierge.secondaryCtaText && (
                 <Link
-                  href={concierge.secondaryCtaLink}
+                  href={
+                    concierge.secondaryCtaLink.trim().toLowerCase() === '/size-finder'
+                      ? '/size-guide'
+                      : concierge.secondaryCtaLink
+                  }
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white border border-[#E5DFD5] text-xs font-medium text-[var(--color-ink)] hover:border-[var(--color-gold)] transition-colors"
                 >
-                  {concierge.secondaryCtaText}
+                  {/size[\s_-]*finder/i.test(concierge.secondaryCtaText)
+                    ? 'View Garment Size Guide'
+                    : concierge.secondaryCtaText}
                 </Link>
               )}
             </div>

@@ -35,7 +35,7 @@ export const BOUTIQUE_DEFAULT_COLUMNS: FooterColumnItem[] = [
       { label: 'Delivery', href: '/shipping' },
       { label: 'Returns & Exchanges', href: '/returns' },
       { label: 'Track Your Order', href: '/track-order' },
-      { label: 'Size Finder', href: '/size-finder' },
+      { label: 'Size Guide', href: '/size-guide' },
       { label: 'Contact Us', href: '/contact' },
     ],
   },
@@ -183,10 +183,29 @@ export function Footer({
   const readMoreLabel = content?.readMoreLabel?.trim() || 'Read More';
   const readMoreHref = content?.readMoreHref?.trim() || '/about';
 
-  const columns: FooterColumnItem[] =
+  const rawColumns: FooterColumnItem[] =
     !isLegacy && Array.isArray(content?.columns) && content.columns.length > 0
       ? content.columns
       : BOUTIQUE_DEFAULT_COLUMNS;
+
+  const columns: FooterColumnItem[] = rawColumns.map((col) => {
+    const seenHrefs = new Set<string>();
+    const links: FooterLinkItem[] = [];
+    for (const link of col.links || []) {
+      const normalizedHref =
+        link.href?.trim().toLowerCase() === '/size-finder' ? '/size-guide' : link.href;
+      const normalizedLabel = /size[\s_-]*finder/i.test(link.label || '')
+        ? 'Size Guide'
+        : link.label;
+      const dedupeKey = (normalizedHref || '').trim().toLowerCase();
+      if (dedupeKey === '/size-guide') {
+        if (seenHrefs.has(dedupeKey)) continue;
+        seenHrefs.add(dedupeKey);
+      }
+      links.push({ ...link, href: normalizedHref, label: normalizedLabel });
+    }
+    return { ...col, links };
+  });
 
   const cleanLiveWa = (socialWhatsapp || contactWhatsapp || '').replace(/[^0-9]/g, '');
   const normalizedWaDigits = cleanLiveWa.length === 10 ? `91${cleanLiveWa}` : cleanLiveWa;

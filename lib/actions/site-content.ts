@@ -537,36 +537,6 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
           ...(parsed['returns-page']?.seo || {}),
         },
       },
-      'size-finder-page': {
-        ...DEFAULT_SITE_CONTENT['size-finder-page'],
-        ...(parsed['size-finder-page'] || {}),
-        header: {
-          ...DEFAULT_SITE_CONTENT['size-finder-page']!.header,
-          ...(parsed['size-finder-page']?.header || {}),
-        },
-        studio: {
-          ...DEFAULT_SITE_CONTENT['size-finder-page']!.studio,
-          ...(parsed['size-finder-page']?.studio || {}),
-        },
-        silhouettes: (parsed['size-finder-page']?.silhouettes && parsed['size-finder-page'].silhouettes.length > 0)
-          ? parsed['size-finder-page'].silhouettes
-          : DEFAULT_SITE_CONTENT['size-finder-page']!.silhouettes,
-        virtualCall: {
-          ...DEFAULT_SITE_CONTENT['size-finder-page']!.virtualCall,
-          ...(parsed['size-finder-page']?.virtualCall || {}),
-        },
-        guide: {
-          ...DEFAULT_SITE_CONTENT['size-finder-page']!.guide,
-          ...(parsed['size-finder-page']?.guide || {}),
-          principles: (parsed['size-finder-page']?.guide?.principles && parsed['size-finder-page'].guide.principles.length > 0)
-            ? parsed['size-finder-page'].guide.principles
-            : DEFAULT_SITE_CONTENT['size-finder-page']!.guide.principles,
-        },
-        seo: {
-          ...DEFAULT_SITE_CONTENT['size-finder-page']!.seo,
-          ...(parsed['size-finder-page']?.seo || {}),
-        },
-      },
       'size-guide-page': {
         ...DEFAULT_SITE_CONTENT['size-guide-page'],
         ...(parsed['size-guide-page'] || {}),
@@ -1186,7 +1156,6 @@ export async function updateSectionContent(
       'brand-story': 'split_layout',
       'founder-note': 'text_block',
       newsletter: 'newsletter',
-      'couture-fit-studio': 'split_layout',
       footer: 'text_block',
       'shop-the-look': 'image_gallery',
     };
@@ -1199,7 +1168,6 @@ export async function updateSectionContent(
       'brand-story': 'Brand Story ("Crafted with Love")',
       'founder-note': 'Founder Note',
       newsletter: 'Newsletter Subscription Banner',
-      'couture-fit-studio': 'Couture Fit Studio',
       footer: 'Global Site Footer & Boutique Desk',
       'shop-the-look': 'Shop The Look (Interactive Pins)',
       hero: 'Homepage Hero & Navigation',
@@ -1610,7 +1578,6 @@ export async function updateSectionContent(
       safeRevalidatePath('/about');
       safeRevalidatePath('/shipping');
       safeRevalidatePath('/returns');
-      safeRevalidatePath('/size-finder');
       safeRevalidatePath('/size-guide');
       safeRevalidatePath('/faq');
       safeRevalidatePath('/contact');

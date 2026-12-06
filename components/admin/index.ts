@@ -19,7 +19,6 @@ export * from './ContactPageEditor';
 export * from './FAQPageEditor';
 export * from './ShippingPageEditor';
 export * from './ReturnsPageEditor';
-export * from './SizeFinderPageEditor';
 export * from './SizeGuidePageEditor';
 export * from './PrivacyPolicyPageEditor';
 export * from './TermsPageEditor';

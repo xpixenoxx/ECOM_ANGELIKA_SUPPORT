@@ -498,8 +498,8 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
     whatsappNumber: '+91 97046 44780',
     whatsappUrl:
       'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya%27s%20Picks.',
-    sizeGuideText: 'Open Size Finder',
-    sizeGuideHref: '/size-finder',
+    sizeGuideText: 'View Size Guide',
+    sizeGuideHref: '/size-guide',
   };
 
   // Normalize legacy placeholder numbers cleanly at render time too
@@ -1101,10 +1101,16 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
                 <span>Concierge ({resolvedWhatsappNumber})</span>
               </Link>
               <Link
-                href={concierge.sizeGuideHref || '/size-finder'}
+                href={
+                  concierge.sizeGuideHref?.trim().toLowerCase() === '/size-finder'
+                    ? '/size-guide'
+                    : (concierge.sizeGuideHref || '/size-guide')
+                }
                 className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-white/25 text-white text-xs font-semibold uppercase tracking-[0.12em] hover:border-[#C9A84C] hover:text-[#E8CF86] transition-colors"
               >
-                {concierge.sizeGuideText || 'Open Size Finder'}
+                {/size[\s_-]*finder/i.test(concierge.sizeGuideText || '')
+                  ? 'View Size Guide'
+                  : (concierge.sizeGuideText || 'View Size Guide')}
               </Link>
             </div>
           </div>

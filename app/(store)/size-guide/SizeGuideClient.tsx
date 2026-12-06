@@ -19,11 +19,11 @@ export function SizeGuideClient({ content }: SizeGuideClientProps) {
         'Every body is unique. Angelika silhouettes are designed with generous 2-inch side seams for easy custom alterations, ensuring a bespoke drape that flatters your form.',
     },
     promoBanner = {
-      eyebrow: 'AI SILHOUETTE ASSISTANT',
-      title: 'Want instant recommendations based on your height and fit preference?',
-      description: 'Answer 3 simple questions to calculate your exact Angelika sizing.',
-      buttonText: 'Launch Interactive Size Finder →',
-      buttonLink: '/size-finder',
+      eyebrow: '',
+      title: '',
+      description: '',
+      buttonText: '',
+      buttonLink: '',
     },
     kurtis = {
       title: 'Standard Ready-to-Wear Kurti Measurements (Inches)',
@@ -93,8 +93,13 @@ export function SizeGuideClient({ content }: SizeGuideClientProps) {
           )}
         </div>
 
-        {/* Interactive Size Finder Promotion Banner */}
-        {promoBanner && (
+        {/* Optional Promotion Banner (legacy Size Finder banners suppressed) */}
+        {promoBanner &&
+          (promoBanner.title || promoBanner.buttonText) &&
+          promoBanner.buttonLink?.trim().toLowerCase() !== '/size-finder' &&
+          !/size[\s_-]*finder|fit[\s_-]*finder|fit[\s_-]*studio/i.test(
+            `${promoBanner.buttonText || ''} ${promoBanner.title || ''} ${promoBanner.eyebrow || ''}`
+          ) && (
           <div className="mb-8 rounded-xl bg-[#FCFAF7] border border-[#E5DECF] p-5 shadow-[0_4px_20px_rgba(201,168,76,0.06)] flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="space-y-1 text-center sm:text-left">
               {promoBanner.eyebrow && (
@@ -113,7 +118,7 @@ export function SizeGuideClient({ content }: SizeGuideClientProps) {
             </div>
             {promoBanner.buttonText && (
               <Link
-                href={promoBanner.buttonLink || '/size-finder'}
+                href={promoBanner.buttonLink || '/contact'}
                 className="px-5 py-2.5 rounded-lg bg-[var(--color-ink)] text-white text-xs font-medium tracking-wide hover:bg-[#25221E] transition-colors flex-shrink-0"
               >
                 {promoBanner.buttonText}

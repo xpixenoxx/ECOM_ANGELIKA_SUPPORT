@@ -342,7 +342,7 @@ const defaultNavigation: NavItem[] = [
             { label: "Vidhya's Personal Curations", href: '/vidhyas-picks' },
             { label: 'Five-Star Customer Reviews', href: '/shop' },
             { label: 'Boutique Express Dispatch', href: '/shipping' },
-            { label: 'Bespoke Custom Measurements', href: '/size-finder' },
+            { label: 'Garment Size Guide', href: '/size-guide' },
           ],
         },
         {

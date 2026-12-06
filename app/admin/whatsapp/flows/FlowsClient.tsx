@@ -57,9 +57,9 @@ export default function FlowsClient({ initialFlows }: Props) {
             <AdminSectionInfo
               title="Automated Concierge Flows"
               purpose="Configure interactive WhatsApp concierge flows for self-service sizing, automated order lookup, and bridal video consultations."
-              storefrontImpact="Persists flow routing configuration in Supabase for concierge triggers across /size-finder and /track-order."
+              storefrontImpact="Persists flow routing configuration in Supabase for concierge triggers across /size-guide and /track-order."
               targets={[
-                { name: 'Size Finder Guide', path: '/size-finder', description: 'Interactive sizing consultation' },
+                { name: 'Garment Size Guide', path: '/size-guide', description: 'Tailored fit and measurement charts' },
                 { name: 'Order Tracking', path: '/track-order', description: 'Automated 24/7 lookup' },
               ]}
             />

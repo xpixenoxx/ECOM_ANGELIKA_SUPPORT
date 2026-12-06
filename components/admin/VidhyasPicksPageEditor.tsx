@@ -130,8 +130,8 @@ const DEFAULT_PAGE_DATA: VidhyasPicksPageContent = {
     whatsappNumber: '+91 97046 44780',
     whatsappUrl:
       "https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya's%20Picks.",
-    sizeGuideText: 'Open Size Finder',
-    sizeGuideHref: '/size-finder',
+    sizeGuideText: 'View Size Guide',
+    sizeGuideHref: '/size-guide',
   },
   monthlyEdits: [],
   additionalPicks: [
@@ -244,6 +244,13 @@ export function VidhyasPicksPageEditor({
                 ...rawConcierge,
                 whatsappNumber: normalizedNumber,
                 whatsappUrl: normalizedUrl,
+                sizeGuideHref:
+                  rawConcierge.sizeGuideHref?.trim().toLowerCase() === '/size-finder'
+                    ? '/size-guide'
+                    : (rawConcierge.sizeGuideHref || DEFAULT_PAGE_DATA.concierge.sizeGuideHref),
+                sizeGuideText: /size[\s_-]*finder/i.test(rawConcierge.sizeGuideText || '')
+                  ? 'View Size Guide'
+                  : (rawConcierge.sizeGuideText || DEFAULT_PAGE_DATA.concierge.sizeGuideText),
               },
               monthlyEdits: [],
               additionalPicks: resolvedPicks,
@@ -987,7 +994,7 @@ export function VidhyasPicksPageEditor({
                   concierge: { ...prev.concierge, sizeGuideText: val },
                 }))
               }
-              placeholder="Open Size Finder"
+              placeholder="View Size Guide"
             />
             <AdminFormField
               label="Secondary CTA Link"
@@ -998,7 +1005,7 @@ export function VidhyasPicksPageEditor({
                   concierge: { ...prev.concierge, sizeGuideHref: val },
                 }))
               }
-              placeholder="/size-finder"
+              placeholder="/size-guide"
             />
           </div>
 

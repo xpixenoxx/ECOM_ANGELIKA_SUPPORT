@@ -764,65 +764,6 @@ export interface ReturnsPageContent {
   };
 }
 
-export interface SizeFinderSizeSpec {
-  size: string;
-  bust: number;
-  waist: number;
-  hips: number;
-  length: number;
-  shoulder: number;
-  label: string;
-}
-
-export interface SizeFinderSilhouette {
-  id: string;
-  name: string;
-  tagline: string;
-  image: string;
-  isFreeSize?: boolean;
-  freeSizeNote?: string;
-  defaultLengthInches?: number;
-  sizes: SizeFinderSizeSpec[];
-}
-
-export interface SizeFinderGuidePrinciple {
-  step: string;
-  title: string;
-  description: string;
-}
-
-export interface SizeFinderPageContent {
-  header: {
-    badge: string;
-    title: string;
-    description: string;
-  };
-  studio: {
-    step1Title: string;
-    step1Subtitle: string;
-    step2Title: string;
-  };
-  silhouettes: SizeFinderSilhouette[];
-  virtualCall: {
-    badge: string;
-    description: string;
-    ctaText: string;
-    whatsappLink: string;
-  };
-  guide: {
-    title: string;
-    principles: SizeFinderGuidePrinciple[];
-    whatsappTitle: string;
-    whatsappDescription: string;
-    whatsappButtonText: string;
-    whatsappLink: string;
-  };
-  seo: {
-    metaTitle: string;
-    metaDescription: string;
-  };
-}
-
 export interface SizeGuideKurtiRow {
   size: string;
   bust: string;
@@ -1198,7 +1139,6 @@ export interface SiteContent {
   'about-page'?: AboutPageContent;
   'shipping-page'?: ShippingPageContent;
   'returns-page'?: ReturnsPageContent;
-  'size-finder-page'?: SizeFinderPageContent;
   'size-guide-page'?: SizeGuidePageContent;
   'faq-page'?: FAQPageContent;
   'contact-page'?: ContactPageContent;

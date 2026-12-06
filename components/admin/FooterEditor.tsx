@@ -180,6 +180,28 @@ function hydrateFooterForEditor(raw?: Partial<FooterContent>): { data: FooterCon
         }))
       : DEFAULT_FOOTER_V2.socialLinks;
 
+  const sanitizedColumns: FooterColumnItem[] =
+    !legacy && Array.isArray(raw.columns) && raw.columns.length > 0
+      ? raw.columns.map((col) => {
+          const seenHrefs = new Set<string>();
+          const links: FooterLinkItem[] = [];
+          for (const link of col.links || []) {
+            const normalizedHref =
+              link.href?.trim().toLowerCase() === '/size-finder' ? '/size-guide' : link.href;
+            const normalizedLabel = /size[\s_-]*finder/i.test(link.label || '')
+              ? 'Size Guide'
+              : link.label;
+            const dedupeKey = (normalizedHref || '').trim().toLowerCase();
+            if (dedupeKey === '/size-guide') {
+              if (seenHrefs.has(dedupeKey)) continue;
+              seenHrefs.add(dedupeKey);
+            }
+            links.push({ ...link, href: normalizedHref, label: normalizedLabel });
+          }
+          return { ...col, links };
+        })
+      : JSON.parse(JSON.stringify(DEFAULT_FOOTER_V2.columns));
+
   const merged: FooterContent = {
     ...DEFAULT_FOOTER_V2,
     ...raw,
@@ -204,10 +226,7 @@ function hydrateFooterForEditor(raw?: Partial<FooterContent>): { data: FooterCon
       Array.isArray(raw.regionOptions) && raw.regionOptions.length > 0
         ? raw.regionOptions
         : [...DEFAULT_FOOTER_V2.regionOptions!],
-    columns:
-      !legacy && Array.isArray(raw.columns) && raw.columns.length > 0
-        ? raw.columns
-        : JSON.parse(JSON.stringify(DEFAULT_FOOTER_V2.columns)),
+    columns: sanitizedColumns,
     socialLinks: sanitizedSocials,
     paymentOptions: {
       ...DEFAULT_FOOTER_V2.paymentOptions,

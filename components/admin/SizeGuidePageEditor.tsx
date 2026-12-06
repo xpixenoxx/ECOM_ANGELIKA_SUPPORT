@@ -72,11 +72,11 @@ const DEFAULT_SIZE_GUIDE_DATA: SizeGuidePageContent = {
       'Every body is unique. Angelika silhouettes are designed with generous 2-inch side seams for easy custom alterations, ensuring a bespoke drape that flatters your form.',
   },
   promoBanner: {
-    eyebrow: 'AI SILHOUETTE ASSISTANT',
-    title: 'Want instant recommendations based on your height and fit preference?',
-    description: 'Answer 3 simple questions to calculate your exact Angelika sizing.',
-    buttonText: 'Launch Interactive Size Finder →',
-    buttonLink: '/size-finder',
+    eyebrow: '',
+    title: '',
+    description: '',
+    buttonText: '',
+    buttonLink: '',
   },
   kurtis: {
     title: 'Standard Ready-to-Wear Kurti Measurements (Inches)',
@@ -176,15 +176,23 @@ export function SizeGuidePageEditor({
           const json = await res.json();
           if (json.content && json.content['size-guide-page'] && isMounted) {
             const raw = json.content['size-guide-page'];
+            const rawPromo = raw.promoBanner;
+            const isLegacySizeFinderPromo =
+              rawPromo?.buttonLink?.trim().toLowerCase() === '/size-finder' ||
+              /size[\s_-]*finder|fit[\s_-]*finder|fit[\s_-]*studio/i.test(
+                `${rawPromo?.buttonText || ''} ${rawPromo?.title || ''} ${rawPromo?.eyebrow || ''}`
+              );
             setFormData({
               header: {
                 ...DEFAULT_SIZE_GUIDE_DATA.header,
                 ...(raw.header || {}),
               },
-              promoBanner: {
-                ...DEFAULT_SIZE_GUIDE_DATA.promoBanner,
-                ...(raw.promoBanner || {}),
-              },
+              promoBanner: isLegacySizeFinderPromo
+                ? DEFAULT_SIZE_GUIDE_DATA.promoBanner
+                : {
+                    ...DEFAULT_SIZE_GUIDE_DATA.promoBanner,
+                    ...(rawPromo || {}),
+                  },
               kurtis: {
                 ...DEFAULT_SIZE_GUIDE_DATA.kurtis,
                 ...(raw.kurtis || {}),
@@ -388,7 +396,7 @@ export function SizeGuidePageEditor({
               Garment Size Guide Editor
             </h2>
             <p className="text-xs text-[#D8CEBC] max-w-2xl mt-1 leading-relaxed">
-              Manage header, interactive AI assistant promo banner, Kurti measurement chart, Lehenga skirt sizing, bespoke blouse stitching notes, measurement steps, styling desk WhatsApp CTA, and SEO for /size-guide.
+              Manage header, Kurti measurement chart, Lehenga skirt sizing, bespoke blouse stitching notes, measurement steps, styling desk WhatsApp CTA, and SEO for /size-guide.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -530,14 +538,14 @@ export function SizeGuidePageEditor({
             />
           </div>
 
-          {/* AI Promo Banner Config */}
+          {/* Optional Promo Banner Config */}
           <div className="pt-6 border-t border-[var(--color-whisper)] space-y-4">
             <div>
               <h4 className="text-xs font-bold text-[var(--color-ink)] uppercase tracking-wider">
-                AI Silhouette Assistant Promotion Card
+                Optional Top Highlight Banner
               </h4>
               <p className="text-[11px] text-[var(--color-slate)]">
-                Banner linking clients to the interactive size finder studio.
+                Optional banner above the measurement charts (leave blank to hide).
               </p>
             </div>
 
@@ -551,7 +559,7 @@ export function SizeGuidePageEditor({
                     promoBanner: { ...prev.promoBanner, eyebrow: val },
                   }))
                 }
-                placeholder="AI SILHOUETTE ASSISTANT"
+                placeholder="BESPOKE STYLING"
               />
               <AdminFormField
                 label="Promo Heading"
@@ -562,7 +570,7 @@ export function SizeGuidePageEditor({
                     promoBanner: { ...prev.promoBanner, title: val },
                   }))
                 }
-                placeholder="Want instant recommendations based on your height and fit preference?"
+                placeholder="Need custom alteration or blouse measurements?"
               />
             </div>
 
@@ -575,7 +583,7 @@ export function SizeGuidePageEditor({
                   promoBanner: { ...prev.promoBanner, description: val },
                 }))
               }
-              placeholder="Answer 3 simple questions to calculate your exact Angelika sizing."
+              placeholder="Reach out to our boutique team for custom tailoring measurements."
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -588,7 +596,7 @@ export function SizeGuidePageEditor({
                     promoBanner: { ...prev.promoBanner, buttonText: val },
                   }))
                 }
-                placeholder="Launch Interactive Size Finder →"
+                placeholder="Contact Concierge →"
               />
               <AdminFormField
                 label="CTA Destination Link"
@@ -599,7 +607,7 @@ export function SizeGuidePageEditor({
                     promoBanner: { ...prev.promoBanner, buttonLink: val },
                   }))
                 }
-                placeholder="/size-finder"
+                placeholder="/contact"
               />
             </div>
           </div>

@@ -55,7 +55,6 @@ import { ShopPageEditor } from '@/components/admin/ShopPageEditor';
 import { AboutPageEditor } from '@/components/admin/AboutPageEditor';
 import { ShippingPageEditor } from '@/components/admin/ShippingPageEditor';
 import { ReturnsPageEditor } from '@/components/admin/ReturnsPageEditor';
-import { SizeFinderPageEditor } from '@/components/admin/SizeFinderPageEditor';
 import { SizeGuidePageEditor } from '@/components/admin/SizeGuidePageEditor';
 import { FAQPageEditor } from '@/components/admin/FAQPageEditor';
 import { ContactPageEditor } from '@/components/admin/ContactPageEditor';
@@ -121,12 +120,6 @@ const homepageSections: ContentSectionMeta[] = [
     description: 'Heritage textile narrative, Vidhya portrait & quote — changes sync live to both / and /about',
   },
   {
-    id: 'size-finder-page',
-    label: 'Couture Fit Studio (Size Finder)',
-    type: 'studio',
-    description: 'Interactive garment fitting studio with personalized size recommendation and measurement charts',
-  },
-  {
     id: 'footer',
     label: 'Global Couture Footer & Watermark',
     type: 'global',
@@ -139,7 +132,7 @@ interface StaticPageMeta {
   id: string;
   name: string;
   path: string;
-  category: 'Catalog' | 'Brand Heritage' | 'Interactive Studio' | 'Customer Care' | 'Legal Policy';
+  category: 'Catalog' | 'Brand Heritage' | 'Customer Care' | 'Legal Policy';
   description: string;
 }
 
@@ -220,13 +213,6 @@ const staticPagesList: StaticPageMeta[] = [
     path: '/sale',
     category: 'Catalog',
     description: 'Seasonal promotions, festival discounts, and clearance collections',
-  },
-  {
-    id: 'size-finder-page',
-    name: 'Couture Fit Studio (Size Finder)',
-    path: '/size-finder',
-    category: 'Interactive Studio',
-    description: 'Interactive garment fitting studio with personalized size recommendation',
   },
   {
     id: 'size-guide-page',
@@ -793,17 +779,6 @@ export default function AdminContentPage() {
       );
     }
 
-    if (editingSection === 'size-finder-page') {
-      return (
-        <Card variant="elevated" padding="lg">
-          <SizeFinderPageEditor
-            onCancel={() => setEditingSection(null)}
-            onSaved={() => toast.success('Couture Fit Studio (Size Finder) saved successfully!')}
-          />
-        </Card>
-      );
-    }
-
     // Vidhya's Picks Homepage Showcase Editor
     if (editingSection === 'vidhyas-picks') {
       return (
@@ -1231,13 +1206,6 @@ export default function AdminContentPage() {
             onSaved={() => toast.success('Sale Page updated successfully!')}
           />
         );
-      case 'size-finder-page':
-        return (
-          <SizeFinderPageEditor
-            onCancel={() => setEditingStaticPage(null)}
-            onSaved={() => toast.success('Size Finder Studio updated successfully!')}
-          />
-        );
       case 'size-guide-page':
         return (
           <SizeGuidePageEditor
@@ -1534,7 +1502,7 @@ export default function AdminContentPage() {
 
                     {/* Category Filter */}
                     <div className="flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200 text-xs">
-                      {['all', 'Catalog', 'Brand Heritage', 'Interactive Studio', 'Customer Care', 'Legal Policy'].map(
+                      {['all', 'Catalog', 'Brand Heritage', 'Customer Care', 'Legal Policy'].map(
                         (cat) => (
                           <button
                             key={cat}

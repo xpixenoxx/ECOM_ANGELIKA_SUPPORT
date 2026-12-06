@@ -168,37 +168,6 @@ export function MockWishlistProvider({ children }: { children: ReactNode }) {
 }
 
 // ============================================
-// Mock SizeFinder Context
-// ============================================
-interface SizeFinderContextType {
-  profile: any;
-  loading: boolean;
-  error: string | null;
-  saveProfile: (measurements: any) => Promise<void>;
-  getRecommendation: (category: string) => any;
-  calculateBodyShape: (measurements: any) => string;
-  getSizeChart: (category: string) => any[];
-  findBestSize: (measurements: any, sizeChart: any[]) => any;
-}
-
-const MockSizeFinderContext = createContext<SizeFinderContextType | null>(null);
-
-export function MockSizeFinderProvider({ children }: { children: ReactNode }) {
-  const value: SizeFinderContextType = {
-    profile: null,
-    loading: false,
-    error: null,
-    saveProfile: vi.fn().mockResolvedValue(undefined),
-    getRecommendation: vi.fn().mockReturnValue({ size: 'M', confidence: 90 }),
-    calculateBodyShape: vi.fn().mockReturnValue('hourglass'),
-    getSizeChart: vi.fn().mockReturnValue([]),
-    findBestSize: vi.fn().mockReturnValue({ size: 'M', matchScore: 95 }),
-  };
-
-  return <MockSizeFinderContext.Provider value={value}>{children}</MockSizeFinderContext.Provider>;
-}
-
-// ============================================
 // Composite Test Providers
 // ============================================
 export function TestProviders({ children }: { children: ReactNode }) {
@@ -206,9 +175,7 @@ export function TestProviders({ children }: { children: ReactNode }) {
     <MockAuthProvider>
       <MockCartProvider>
         <MockWishlistProvider>
-          <MockSizeFinderProvider>
-            {children}
-          </MockSizeFinderProvider>
+          {children}
         </MockWishlistProvider>
       </MockCartProvider>
     </MockAuthProvider>

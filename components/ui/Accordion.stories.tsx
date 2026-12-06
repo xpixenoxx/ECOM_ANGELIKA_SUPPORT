@@ -58,7 +58,7 @@ const faqItems = [
     content: (
       <div className="space-y-3">
         <p className="text-[var(--color-slate)]">
-          Use our Size Finder tool on each product page for personalized recommendations.
+          Check our Size Guide on each product page for exact garment measurements.
           You can also refer to our detailed size charts with measurements for each size.
         </p>
         <Button variant="outline" size="sm">Open Size Guide</Button>

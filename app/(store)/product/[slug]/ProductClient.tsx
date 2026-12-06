@@ -660,10 +660,10 @@ export function ProductClient({
                     <div className="pt-1 flex items-center justify-between text-[11px] text-[#7A756E]">
                       <span>Unsure of fit?</span>
                       <Link
-                        href="/size-finder"
+                        href="/size-guide"
                         className="underline underline-offset-2 text-[#1A1A1A] hover:text-[#74590E]"
                       >
-                        Try Couture Fit Finder
+                        View Full Size Guide
                       </Link>
                     </div>
                   </div>
@@ -758,10 +758,10 @@ export function ProductClient({
                       View Measurement Chart
                     </button>
                     <Link
-                      href="/size-finder"
+                      href="/size-guide"
                       className="text-[11.5px] text-[#1A1A1A] underline underline-offset-4 hover:text-[#74590E]"
                     >
-                      Couture Fit Finder
+                      Full Size Guide
                     </Link>
                   </div>
                 </div>

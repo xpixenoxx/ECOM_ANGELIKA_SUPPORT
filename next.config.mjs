@@ -131,6 +131,16 @@ const nextConfig = {
         destination: '/about#vidhya',
         permanent: true,
       },
+      {
+        source: '/size-finder',
+        destination: '/size-guide',
+        permanent: true,
+      },
+      {
+        source: '/size-finder/:path*',
+        destination: '/size-guide',
+        permanent: true,
+      },
     ];
   },
   webpack(config, { isServer, dev, nextRuntime }) {

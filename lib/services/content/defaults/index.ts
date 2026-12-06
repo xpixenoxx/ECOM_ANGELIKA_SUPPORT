@@ -2422,8 +2422,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       description: "Whether it's for a wedding, a festival, or simply because you deserve beauty in your everyday - we're here to help you discover it.",
       primaryCtaText: 'Shop Collection',
       primaryCtaLink: '/shop',
-      secondaryCtaText: 'Find My Size',
-      secondaryCtaLink: '/size-finder',
+      secondaryCtaText: 'View Size Guide',
+      secondaryCtaLink: '/size-guide',
       whatsappText: 'Chat with Vidhya',
       whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20help'
     },
@@ -2564,140 +2564,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       description: "You don't need to fill out complex forms. Just drop a message with your Order ID and preferred size.",
       whatsappText: 'Start Size Exchange on WhatsApp',
       whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20request%20a%20size%20exchange%20for%20my%20order.',
-      secondaryCtaText: 'Use Interactive Size Finder',
-      secondaryCtaLink: '/size-finder'
+      secondaryCtaText: 'View Garment Size Guide',
+      secondaryCtaLink: '/size-guide'
     },
     seo: {
       metaTitle: 'Returns & Size Exchanges | Angelika Fashions',
       metaDescription: 'Our 7-day complimentary size exchange and return policy for handcrafted Indian luxury ethnic wear.'
-    }
-  },
-  'size-finder-page': {
-    header: {
-      badge: '',
-      title: 'Discover Your Signature Drape',
-      description: 'Handcrafted luxury ethnic wear should never feel constrained. Our interactive studio calculates your tailored proportion based on your posture, height, and preferred ease.'
-    },
-    studio: {
-      step1Title: 'Which Ensemble Are You Styling?',
-      step1Subtitle: 'Select a category to calibrate drape measurements',
-      step2Title: 'Calibrate Your Fit Method'
-    },
-    silhouettes: [
-      {
-        id: 'kurtis',
-        name: 'Kurtis & Tunics',
-        tagline: 'Straight cuts, A-line & kalidar everyday luxury',
-        image: '/images/cat-kurtis.jpg',
-        defaultLengthInches: 43,
-        sizes: [
-          { size: 'XS', bust: 32, waist: 26, hips: 36, length: 42, shoulder: 14.0, label: 'XS (Size 32)' },
-          { size: 'S', bust: 34, waist: 28, hips: 38, length: 42, shoulder: 14.5, label: 'S (Size 34)' },
-          { size: 'M', bust: 36, waist: 30, hips: 40, length: 43, shoulder: 15.0, label: 'M (Size 36)' },
-          { size: 'L', bust: 38, waist: 32, hips: 42, length: 43, shoulder: 15.5, label: 'L (Size 38)' },
-          { size: 'XL', bust: 40, waist: 34, hips: 44, length: 44, shoulder: 16.0, label: 'XL (Size 40)' },
-          { size: 'XXL', bust: 42, waist: 36, hips: 46, length: 44, shoulder: 16.5, label: 'XXL (Size 42)' },
-          { size: '3XL', bust: 44, waist: 38, hips: 48, length: 45, shoulder: 17.0, label: '3XL (Size 44)' }
-        ]
-      },
-      {
-        id: 'salwars',
-        name: 'Salwar & Palazzo Suits',
-        tagline: 'Three-piece sets with relaxed palazzo or churidar',
-        image: '/images/cat-salwars.jpg',
-        defaultLengthInches: 43,
-        sizes: [
-          { size: 'XS', bust: 34, waist: 28, hips: 38, length: 42, shoulder: 14.0, label: 'XS (Size 34)' },
-          { size: 'S', bust: 36, waist: 30, hips: 40, length: 42, shoulder: 14.5, label: 'S (Size 36)' },
-          { size: 'M', bust: 38, waist: 32, hips: 42, length: 43, shoulder: 15.0, label: 'M (Size 38)' },
-          { size: 'L', bust: 40, waist: 34, hips: 44, length: 43, shoulder: 15.5, label: 'L (Size 40)' },
-          { size: 'XL', bust: 42, waist: 36, hips: 46, length: 44, shoulder: 16.0, label: 'XL (Size 42)' },
-          { size: 'XXL', bust: 44, waist: 38, hips: 48, length: 44, shoulder: 16.5, label: 'XXL (Size 44)' }
-        ]
-      },
-      {
-        id: 'lehengas',
-        name: 'Bridal & Festive Lehengas',
-        tagline: 'High-waisted flared skirt with tailored padded choli',
-        image: '/images/cat-lehengas.jpg',
-        defaultLengthInches: 43,
-        sizes: [
-          { size: 'XS', bust: 32, waist: 26, hips: 36, length: 42, shoulder: 13.5, label: 'XS (Waist 26")' },
-          { size: 'S', bust: 34, waist: 28, hips: 38, length: 42, shoulder: 14.0, label: 'S (Waist 28")' },
-          { size: 'M', bust: 36, waist: 30, hips: 40, length: 43, shoulder: 14.5, label: 'M (Waist 30")' },
-          { size: 'L', bust: 38, waist: 32, hips: 42, length: 43, shoulder: 15.0, label: 'L (Waist 32")' },
-          { size: 'XL', bust: 40, waist: 34, hips: 44, length: 44, shoulder: 15.5, label: 'XL (Waist 34")' },
-          { size: 'XXL', bust: 42, waist: 36, hips: 46, length: 44, shoulder: 16.0, label: 'XXL (Waist 36")' }
-        ]
-      },
-      {
-        id: 'sarees',
-        name: 'Sarees & Blouse Styling',
-        tagline: '5.5m unstitched drape with customized silk choli',
-        image: '/images/cat-sarees.jpg',
-        defaultLengthInches: 216,
-        isFreeSize: true,
-        freeSizeNote: 'Sarees are standard 5.5m Free Size drape. Sizing applies to your tailored blouse stitching.',
-        sizes: [
-          { size: 'XS', bust: 32, waist: 26, hips: 36, length: 14, shoulder: 13.5, label: 'Blouse XS (32")' },
-          { size: 'S', bust: 34, waist: 28, hips: 38, length: 14.5, shoulder: 14.0, label: 'Blouse S (34")' },
-          { size: 'M', bust: 36, waist: 30, hips: 40, length: 15, shoulder: 14.5, label: 'Blouse M (36")' },
-          { size: 'L', bust: 38, waist: 32, hips: 42, length: 15.5, shoulder: 15.0, label: 'Blouse L (38")' },
-          { size: 'XL', bust: 40, waist: 34, hips: 44, length: 16, shoulder: 15.5, label: 'Blouse XL (40")' },
-          { size: 'XXL', bust: 42, waist: 36, hips: 46, length: 16.5, shoulder: 16.0, label: 'Blouse XXL (42")' }
-        ]
-      },
-      {
-        id: 'dupattas',
-        name: 'Artisanal Dupattas',
-        tagline: 'Handwoven 2.5m pure silk & chanderi stoles',
-        image: '/images/cat-dupattas.jpg',
-        defaultLengthInches: 98,
-        isFreeSize: true,
-        freeSizeNote: 'Dupattas are universal Free Size (2.5 Meters x 1 Meter). No sizing required.',
-        sizes: [
-          { size: 'Free Size', bust: 0, waist: 0, hips: 0, length: 98, shoulder: 0, label: 'Universal 2.5m Drape' }
-        ]
-      }
-    ],
-    virtualCall: {
-      badge: 'Complimentary Virtual Drape Call',
-      description: 'Bridal or festive celebration coming up? Connect directly over a WhatsApp video call to see real drape movement and live fabric falls before confirming.',
-      ctaText: 'Book 1-on-1 Consultation Call',
-      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20love%20to%20book%20a%20virtual%20drape%20consultation.'
-    },
-    guide: {
-      title: "Designer Vidhya's Guide to Taking Flawless Body Measurements",
-      principles: [
-        {
-          step: '01',
-          title: 'Flexible Vinyl Tape',
-          description: 'Avoid metal tapes. Use a soft tailor tape that hugs natural body contours without stretching.'
-        },
-        {
-          step: '02',
-          title: 'Proper Undergarments',
-          description: 'Measure over the exact style of innerwear you plan to wear with your ethnic ensemble.'
-        },
-        {
-          step: '03',
-          title: 'One-Finger Slack',
-          description: 'Keep one finger between the tape and body so the fabric drapes without uncomfortable pinching.'
-        },
-        {
-          step: '04',
-          title: 'Natural Posture',
-          description: 'Stand naturally with arms relaxed at sides. Do not pull your belly in or hold breath.'
-        }
-      ],
-      whatsappTitle: 'Want Our Master Drapers to Review Your Fit?',
-      whatsappDescription: 'Send your measurements or a photo over WhatsApp. Designer Vidhya and our master tailors will confirm your exact size within 15 minutes.',
-      whatsappButtonText: 'Verify Sizing on WhatsApp With Vidhya',
-      whatsappLink: 'https://wa.me/919704644780?text=Hi%20Vidhya,%20can%20you%20review%20my%20measurements%20for%20an%20Angelika%20order?'
-    },
-    seo: {
-      metaTitle: 'Size Finder & Couture Fit Studio | Angelika Fashions',
-      metaDescription: 'Find your perfect size for handcrafted Indian luxury ethnic wear - sarees, lehengas, kurtis, salwars, and dupattas with personalized fit recommendations.'
     }
   },
   'size-guide-page': {
@@ -2707,11 +2579,11 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       description: 'Every body is unique. Angelika silhouettes are designed with generous 2-inch side seams for easy custom alterations, ensuring a bespoke drape that flatters your form.'
     },
     promoBanner: {
-      eyebrow: 'AI SILHOUETTE ASSISTANT',
-      title: 'Want instant recommendations based on your height and fit preference?',
-      description: 'Answer 3 simple questions to calculate your exact Angelika sizing.',
-      buttonText: 'Launch Interactive Size Finder →',
-      buttonLink: '/size-finder'
+      eyebrow: '',
+      title: '',
+      description: '',
+      buttonText: '',
+      buttonLink: ''
     },
     kurtis: {
       title: 'Standard Ready-to-Wear Kurti Measurements (Inches)',
@@ -2885,12 +2757,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
           {
             id: 'size-1',
             q: 'How do I find my size?',
-            a: 'Use our Size Finder tool - enter your bust, waist, hips measurements and get personalized recommendations for each category. Or chat with Meera on WhatsApp for a guided session.',
+            a: 'Use our Garment Size Guide charts to compare your bust, waist, and hip measurements for each category. Or chat with our stylist on WhatsApp for a guided session.',
           },
           {
             id: 'size-2',
             q: 'Do your sizes run true to size?',
-            a: 'Our sizing follows standard Indian measurements. However, handcrafted pieces may have 0.5-1" variation. The Size Finder accounts for this. When in doubt, size up for comfort.',
+            a: 'Our sizing follows standard Indian measurements. However, handcrafted pieces may have 0.5-1" variation — check our Size Guide charts and when in doubt, size up for comfort.',
           },
           {
             id: 'size-3',
@@ -2905,7 +2777,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
           {
             id: 'size-5',
             q: 'Do you have plus sizes?',
-            a: "Yes, up to 3XL (bust 44\") in most categories. We're expanding to 4XL. Use the Size Finder - it works for all sizes. Custom sizing available beyond 3XL.",
+            a: "Yes, up to 3XL (bust 44\") in most categories. We're expanding to 4XL. Check our Size Guide for exact dimensions; custom sizing is available beyond 3XL.",
           },
         ],
       },
@@ -3261,8 +3133,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       whatsappNumber: '+91 97046 44780',
       whatsappUrl:
         "https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20need%20styling%20advice%20on%20Vidhya's%20Picks.",
-      sizeGuideText: 'Open Size Finder',
-      sizeGuideHref: '/size-finder',
+      sizeGuideText: 'View Size Guide',
+      sizeGuideHref: '/size-guide',
     },
     monthlyEdits: [
       {
@@ -3860,7 +3732,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
           { label: 'Delivery', href: '/shipping' },
           { label: 'Returns & Exchanges', href: '/returns' },
           { label: 'Track Your Order', href: '/track-order' },
-          { label: 'Size Finder', href: '/size-finder' },
+          { label: 'Size Guide', href: '/size-guide' },
           { label: 'Contact Us', href: '/contact' },
         ],
       },

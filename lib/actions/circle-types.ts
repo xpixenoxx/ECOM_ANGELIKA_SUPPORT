@@ -57,7 +57,7 @@ export const CIRCLE_QUICK_TEMPLATES = [
     subject: 'Boutique Note: How to Measure and Pair Handcrafted Blouses with Vidhya',
     content: 'Discover the art of royal Indian drapery. In our new styling guide, designer Vidhya shares measurement tips for customized necklines, sleeve embellishments, and pairing heritage textiles.',
     cta_text: 'Read Styling Guide',
-    cta_link: '/size-finder',
+    cta_link: '/size-guide',
   },
 ];
 

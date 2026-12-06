@@ -178,12 +178,12 @@ const DEFAULT_FAQ_DATA: FAQPageContent = {
         {
           id: 'size-1',
           q: 'How do I find my size?',
-          a: 'Use our Size Finder tool - enter your bust, waist, hips measurements and get personalized recommendations for each category. Or chat with Meera on WhatsApp for a guided session.',
+          a: 'Use our Garment Size Guide charts to compare your bust, waist, and hip measurements for each category. Or chat with our stylist on WhatsApp for a guided session.',
         },
         {
           id: 'size-2',
           q: 'Do your sizes run true to size?',
-          a: 'Our sizing follows standard Indian measurements. However, handcrafted pieces may have 0.5-1" variation. The Size Finder accounts for this. When in doubt, size up for comfort.',
+          a: 'Our sizing follows standard Indian measurements. However, handcrafted pieces may have 0.5-1" variation — check our Size Guide charts and when in doubt, size up for comfort.',
         },
         {
           id: 'size-3',
@@ -198,7 +198,7 @@ const DEFAULT_FAQ_DATA: FAQPageContent = {
         {
           id: 'size-5',
           q: 'Do you have plus sizes?',
-          a: "Yes, up to 3XL (bust 44\") in most categories. We're expanding to 4XL. Use the Size Finder - it works for all sizes. Custom sizing available beyond 3XL.",
+          a: 'Yes, up to 3XL (bust 44") in most categories. We\'re expanding to 4XL. Check our Size Guide for exact dimensions; custom sizing is available beyond 3XL.',
         },
       ],
     },

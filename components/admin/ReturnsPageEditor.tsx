@@ -130,8 +130,8 @@ const DEFAULT_RETURNS_DATA: ReturnsPageContent = {
     whatsappText: 'Start Size Exchange on WhatsApp',
     whatsappLink:
       'https://wa.me/919704644780?text=Hi%20Vidhya,%20I%20would%20like%20to%20request%20a%20size%20exchange%20for%20my%20order.',
-    secondaryCtaText: 'Use Interactive Size Finder',
-    secondaryCtaLink: '/size-finder',
+    secondaryCtaText: 'View Garment Size Guide',
+    secondaryCtaLink: '/size-guide',
   },
   seo: {
     metaTitle: 'Returns & Size Exchanges | Angelika Fashions',
@@ -183,10 +183,19 @@ export function ReturnsPageEditor({
               sections: Array.isArray(raw.sections) && raw.sections.length > 0
                 ? raw.sections
                 : DEFAULT_RETURNS_DATA.sections,
-              concierge: {
-                ...DEFAULT_RETURNS_DATA.concierge,
-                ...(raw.concierge || {}),
-              },
+              concierge: (() => {
+                const merged = {
+                  ...DEFAULT_RETURNS_DATA.concierge,
+                  ...(raw.concierge || {}),
+                };
+                if (merged.secondaryCtaLink?.trim().toLowerCase() === '/size-finder') {
+                  merged.secondaryCtaLink = '/size-guide';
+                }
+                if (/size[\s_-]*finder/i.test(merged.secondaryCtaText || '')) {
+                  merged.secondaryCtaText = 'View Garment Size Guide';
+                }
+                return merged;
+              })(),
               seo: {
                 ...DEFAULT_RETURNS_DATA.seo,
                 ...(raw.seo || {}),
@@ -822,7 +831,7 @@ export function ReturnsPageEditor({
               Concierge Size Exchange Card
             </h3>
             <p className="text-xs text-[var(--color-slate)]">
-              Bottom card offering direct WhatsApp size exchange coordination and interactive size finder assistance.
+              Bottom card offering direct WhatsApp size exchange coordination and Garment Size Guide assistance.
             </p>
           </div>
 
@@ -900,7 +909,7 @@ export function ReturnsPageEditor({
 
             <div className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/40 space-y-3">
               <span className="text-xs font-bold text-[var(--color-ink)] uppercase tracking-wide block">
-                Secondary Action (Size Finder)
+                Secondary Action (Size Guide)
               </span>
               <AdminFormField
                 label="Button Label"
@@ -911,7 +920,7 @@ export function ReturnsPageEditor({
                     concierge: { ...prev.concierge, secondaryCtaText: val },
                   }))
                 }
-                placeholder="Use Interactive Size Finder"
+                placeholder="View Garment Size Guide"
               />
               <AdminFormField
                 label="Destination Link"
@@ -922,7 +931,7 @@ export function ReturnsPageEditor({
                     concierge: { ...prev.concierge, secondaryCtaLink: val },
                   }))
                 }
-                placeholder="/size-finder"
+                placeholder="/size-guide"
               />
             </div>
           </div>
