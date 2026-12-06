@@ -71,7 +71,13 @@ const DEFAULT_FEATURES_CONTENT: FeaturesContent = {
 };
 
 function sanitizeLoadedFeatures(raw?: Partial<FeaturesContent>): FeaturesContent {
-  const rawItems = Array.isArray(raw?.items) && raw.items.length > 0 ? raw.items : DEFAULT_FEATURES_CONTENT.items;
+  const hasSaved = Boolean((raw as any)?._updated_at);
+  const rawItems =
+    hasSaved && Array.isArray(raw?.items)
+      ? raw.items
+      : Array.isArray(raw?.items) && raw.items.length > 0
+      ? raw.items
+      : DEFAULT_FEATURES_CONTENT.items;
   return {
     eyebrow: raw?.eyebrow ?? DEFAULT_FEATURES_CONTENT.eyebrow,
     showGrid: raw?.showGrid !== false,
@@ -80,14 +86,14 @@ function sanitizeLoadedFeatures(raw?: Partial<FeaturesContent>): FeaturesContent
       const resolvedIcon = isCustomUploadedIconUrl(item.icon)
         ? item.icon
         : resolveCoutureFeatureIconKey(item.icon, item.title, idx);
-      const text = item.desc || item.description || '';
+      const text = item.desc ?? item.description ?? '';
       return {
         icon: resolvedIcon,
-        eyebrow: item.eyebrow || DEFAULT_FEATURES_CONTENT.items[idx % DEFAULT_FEATURES_CONTENT.items.length]?.eyebrow || 'Boutique Service',
-        title: item.title || '',
+        eyebrow: item.eyebrow ?? DEFAULT_FEATURES_CONTENT.items[idx % DEFAULT_FEATURES_CONTENT.items.length]?.eyebrow ?? 'Boutique Service',
+        title: item.title ?? '',
         desc: text,
         description: text,
-        href: item.href || '',
+        href: item.href ?? '',
       };
     }),
   };
@@ -156,7 +162,6 @@ export function FeaturesStripEditor({ onSaved, onCancel }: FeaturesStripEditorPr
   };
 
   const removeItem = (idx: number) => {
-    if (content.items.length <= 1) return;
     setContent((prev) => ({
       ...prev,
       items: prev.items.filter((_, i) => i !== idx),
@@ -423,6 +428,21 @@ export function FeaturesStripEditor({ onSaved, onCancel }: FeaturesStripEditorPr
         </div>
 
         <div className="space-y-4">
+          {content.items.length === 0 && (
+            <div className="p-6 rounded-xl border border-dashed border-[#DCCEB5] bg-[#FAF8F5] text-center space-y-2">
+              <p className="text-xs text-[var(--color-slate)]">
+                0 assurance pillars configured — this strip will be hidden on the homepage after saving.
+              </p>
+              <button
+                type="button"
+                onClick={addItem}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[var(--color-gold)]/15 text-[var(--color-gold-text)] border border-[var(--color-gold)]/40 rounded-lg cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add First Pillar</span>
+              </button>
+            </div>
+          )}
           {content.items.map((item, idx) => {
             const activeKey = isCustomUploadedIconUrl(item.icon)
               ? null
@@ -466,8 +486,7 @@ export function FeaturesStripEditor({ onSaved, onCancel }: FeaturesStripEditorPr
                     <button
                       type="button"
                       onClick={() => removeItem(idx)}
-                      disabled={content.items.length <= 1}
-                      className="p-1.5 rounded hover:bg-rose-50 text-rose-500 disabled:opacity-30 cursor-pointer"
+                      className="p-1.5 rounded hover:bg-rose-50 text-rose-500 cursor-pointer"
                       aria-label={`Delete pillar ${idx + 1}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

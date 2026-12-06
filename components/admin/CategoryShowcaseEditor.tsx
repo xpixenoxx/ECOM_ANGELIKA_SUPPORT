@@ -247,30 +247,30 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
           const json = await res.json();
           if (json.success && json.content?.categories) {
             const raw = json.content.categories;
-            const rawItems = Array.isArray(raw.items) && raw.items.length > 0
-              ? raw.items.slice(0, 8)
-              : DEFAULT_CATEGORIES.items;
+            const hasSaved = Boolean(raw._updated_at);
+            const rawItems =
+              hasSaved && Array.isArray(raw.items)
+                ? raw.items
+                : Array.isArray(raw.items) && raw.items.length > 0
+                ? raw.items
+                : DEFAULT_CATEGORIES.items;
 
             const items = rawItems.map((item: any, idx: number) => {
               const defaultItem = DEFAULT_CATEGORIES.items[idx] || DEFAULT_CATEGORIES.items[0]!;
-              const isOldLegacy = idx === 0 && item?.title === 'Kurtis';
-              if (isOldLegacy) {
-                return defaultItem;
-              }
               return {
                 id: item.id || defaultItem.id || `card-${idx + 1}`,
                 title: item.title ?? defaultItem.title,
-                image: item.image || defaultItem.image,
-                href: item.href || defaultItem.href,
+                image: item.image ?? defaultItem.image,
+                href: item.href ?? defaultItem.href,
                 row: item.row ?? (idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5),
               };
             });
 
             if (isMounted) {
               setData({
-                badge: raw.badge || DEFAULT_CATEGORIES.badge,
-                title: raw.title || DEFAULT_CATEGORIES.title,
-                subtitle: raw.subtitle || DEFAULT_CATEGORIES.subtitle,
+                badge: raw.badge ?? DEFAULT_CATEGORIES.badge,
+                title: raw.title ?? DEFAULT_CATEGORIES.title,
+                subtitle: raw.subtitle ?? DEFAULT_CATEGORIES.subtitle,
                 items,
               });
             }
@@ -332,12 +332,8 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
   };
 
   const handleDeleteCard = (index: number) => {
-    if (data.items.length <= 1) {
-      alert('You must keep at least 1 collection card on the homepage.');
-      return;
-    }
     const itemTitle = data.items[index]?.title || `Card #${index + 1}`;
-    if (!confirm(`Are you sure you want to remove "${itemTitle}"? You can re-add it anytime up to 8 cards total.`)) {
+    if (!confirm(`Are you sure you want to remove "${itemTitle}"? You can re-add it anytime.`)) {
       return;
     }
     setData((prev) => {
@@ -350,10 +346,6 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
   };
 
   const handleAddCard = () => {
-    if (data.items.length >= 8) {
-      alert('Maximum 8 collection cards are supported for the editorial layout.');
-      return;
-    }
     const nextIdx = data.items.length;
     const defaultTemplate = DEFAULT_CATEGORIES.items[nextIdx] || DEFAULT_CATEGORIES.items[0]!;
     const newCard: CategoryCollectionItem = {
@@ -425,27 +417,25 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
               Home Screen Collection Cards
             </h2>
             <Badge variant="gold" size="sm">
-              {data.items.length} of 8 Cards
+              {data.items.length} Cards
             </Badge>
           </div>
           <p className="text-xs text-[var(--color-slate,#666666)] mt-0.5">
-            Manage the large visual collection cards on the homepage. Use Move Up/Down to reorder, upload fresh photography, or add/delete up to 8 cards total.
+            Manage the visual collection cards on the homepage (synced with Collections management). Use Move Up/Down to reorder, upload fresh photography, or add/delete cards freely.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          {data.items.length < 8 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleAddCard}
-              className="flex items-center gap-1.5 text-xs text-[var(--color-ink,#111111)] border-[var(--color-gold,#C9A84C)] hover:bg-[var(--color-gold,#C9A84C)]/10"
-            >
-              <Plus className="w-3.5 h-3.5 text-[var(--color-gold,#C9A84C)]" />
-              <span>Add Card ({data.items.length}/8)</span>
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleAddCard}
+            className="flex items-center gap-1.5 text-xs text-[var(--color-ink,#111111)] border-[var(--color-gold,#C9A84C)] hover:bg-[var(--color-gold,#C9A84C)]/10"
+          >
+            <Plus className="w-3.5 h-3.5 text-[var(--color-gold,#C9A84C)]" />
+            <span>Add Card ({data.items.length})</span>
+          </Button>
           {onCancel && (
             <Button
               type="button"
@@ -553,8 +543,7 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
                   <button
                     type="button"
                     onClick={() => handleDeleteCard(idx)}
-                    disabled={data.items.length <= 1}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 disabled:opacity-30 disabled:pointer-events-none transition-colors ml-1"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 transition-colors ml-1"
                     title="Delete this card"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -607,17 +596,22 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
         })}
       </div>
 
-      {/* Add Card Footer Button */}
-      {data.items.length < 8 && (
-        <button
-          type="button"
-          onClick={handleAddCard}
-          className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[var(--color-gold,#C9A84C)]/40 hover:border-[var(--color-gold,#C9A84C)] bg-[var(--color-snow,#F5F5F0)]/40 hover:bg-[var(--color-gold,#C9A84C)]/5 text-[var(--color-ink,#111111)] text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4 text-[var(--color-gold,#C9A84C)]" />
-          <span>Add New Collection Card ({data.items.length} of 8 Total)</span>
-        </button>
+      {/* Cards List Empty Notice */}
+      {data.items.length === 0 && (
+        <div className="p-6 rounded-2xl border border-dashed border-[var(--color-whisper,#E5E5E5)] bg-white text-center text-xs text-[var(--color-slate,#666666)]">
+          0 collection cards configured. Save to hide this section on the homepage, or add a new card below.
+        </div>
       )}
+
+      {/* Add Card Footer Button */}
+      <button
+        type="button"
+        onClick={handleAddCard}
+        className="w-full py-3.5 rounded-2xl border-2 border-dashed border-[var(--color-gold,#C9A84C)]/40 hover:border-[var(--color-gold,#C9A84C)] bg-[var(--color-snow,#F5F5F0)]/40 hover:bg-[var(--color-gold,#C9A84C)]/5 text-[var(--color-ink,#111111)] text-xs font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
+      >
+        <Plus className="w-4 h-4 text-[var(--color-gold,#C9A84C)]" />
+        <span>Add New Collection Card ({data.items.length} Total)</span>
+      </button>
 
       {/* Footer Save Button */}
       <div className="flex items-center justify-between pt-4 border-t border-[var(--color-whisper,#E5E5E5)]">

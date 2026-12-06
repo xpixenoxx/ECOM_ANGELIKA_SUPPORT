@@ -134,46 +134,70 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
       features: {
         ...DEFAULT_SITE_CONTENT.features,
         ...(parsed.features || {}),
-        items: (parsed.features?.items && parsed.features.items.length > 0)
-          ? parsed.features.items
-          : DEFAULT_SITE_CONTENT.features.items,
+        items:
+          parsed.features?._updated_at && Array.isArray(parsed.features?.items)
+            ? parsed.features.items
+            : (parsed.features?.items && parsed.features.items.length > 0)
+            ? parsed.features.items
+            : DEFAULT_SITE_CONTENT.features.items,
       },
       'vidhyas-picks': {
         ...DEFAULT_SITE_CONTENT['vidhyas-picks'],
         ...(parsed['vidhyas-picks'] || {}),
         hasCustomItems: Boolean(
           parsed['vidhyas-picks']?._updated_at &&
-          parsed['vidhyas-picks']?.items &&
-          parsed['vidhyas-picks'].items.length > 0
+          (parsed['vidhyas-picks']?.mode === 'custom' ||
+            (parsed['vidhyas-picks']?.items && parsed['vidhyas-picks'].items.length > 0))
         ),
-        items: (parsed['vidhyas-picks']?.items && parsed['vidhyas-picks'].items.length > 0)
-          ? parsed['vidhyas-picks'].items
-          : DEFAULT_SITE_CONTENT['vidhyas-picks']!.items,
+        items:
+          parsed['vidhyas-picks']?._updated_at && Array.isArray(parsed['vidhyas-picks']?.items)
+            ? parsed['vidhyas-picks'].items
+            : (parsed['vidhyas-picks']?.items && parsed['vidhyas-picks'].items.length > 0)
+            ? parsed['vidhyas-picks'].items
+            : DEFAULT_SITE_CONTENT['vidhyas-picks']!.items,
       } as any,
       categories: {
         ...DEFAULT_SITE_CONTENT.categories,
         ...(parsed.categories || {}),
-        items: (parsed.categories?.items && parsed.categories.items.length > 0)
-          ? parsed.categories.items
-          : (DEFAULT_SITE_CONTENT.categories?.items || []),
+        items:
+          parsed.categories?._updated_at && Array.isArray(parsed.categories?.items)
+            ? parsed.categories.items
+            : (parsed.categories?.items && parsed.categories.items.length > 0)
+            ? parsed.categories.items
+            : (DEFAULT_SITE_CONTENT.categories?.items || []),
       },
       'new-arrivals': {
         ...DEFAULT_SITE_CONTENT['new-arrivals'],
         ...(parsed['new-arrivals'] || {}),
-        items: (parsed['new-arrivals']?.items && parsed['new-arrivals'].items.length > 0)
-          ? parsed['new-arrivals'].items
-          : (DEFAULT_SITE_CONTENT['new-arrivals']?.items || []),
+        items:
+          parsed['new-arrivals']?._updated_at && Array.isArray(parsed['new-arrivals']?.items)
+            ? parsed['new-arrivals'].items
+            : (parsed['new-arrivals']?.items && parsed['new-arrivals'].items.length > 0)
+            ? parsed['new-arrivals'].items
+            : (DEFAULT_SITE_CONTENT['new-arrivals']?.items || []),
       },
       'shop-the-look': {
         ...DEFAULT_SITE_CONTENT['shop-the-look'],
         ...(parsed['shop-the-look'] || {}),
-        badge: (parsed['shop-the-look']?.badge || DEFAULT_SITE_CONTENT['shop-the-look']?.badge || 'Curated Ensemble')
+        badge: (
+          parsed['shop-the-look']?.badge !== undefined
+            ? parsed['shop-the-look'].badge
+            : (DEFAULT_SITE_CONTENT['shop-the-look']?.badge || 'Curated Ensemble')
+        )
           .replace(/ensemblesss/gi, 'Ensemble')
           .trim(),
-        title: (parsed['shop-the-look']?.title || DEFAULT_SITE_CONTENT['shop-the-look']?.title || 'Festive Elegance')
+        title: (
+          parsed['shop-the-look']?.title !== undefined
+            ? parsed['shop-the-look'].title
+            : (DEFAULT_SITE_CONTENT['shop-the-look']?.title || 'Festive Elegance')
+        )
           .replace(/elegancesss/gi, 'Elegance')
           .trim(),
-        subtitle: (parsed['shop-the-look']?.subtitle || DEFAULT_SITE_CONTENT['shop-the-look']?.subtitle || 'Click pins on image to explore')
+        subtitle: (
+          parsed['shop-the-look']?.subtitle !== undefined
+            ? parsed['shop-the-look'].subtitle
+            : (DEFAULT_SITE_CONTENT['shop-the-look']?.subtitle || 'Click pins on image to explore')
+        )
           .trim(),
         productName: parsed['shop-the-look']?.productName ?? DEFAULT_SITE_CONTENT['shop-the-look']?.productName ?? 'Mirror Work Lehenga',
         productSlug: parsed['shop-the-look']?.productSlug ?? DEFAULT_SITE_CONTENT['shop-the-look']?.productSlug ?? 'mirror-work-lehenga',
@@ -748,9 +772,18 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
       'brand-story': {
         ...DEFAULT_SITE_CONTENT['brand-story'],
         ...(parsed['brand-story'] || {}),
-        storyParagraphs: (parsed['brand-story']?.storyParagraphs && parsed['brand-story'].storyParagraphs.length > 0)
-          ? parsed['brand-story'].storyParagraphs
-          : (DEFAULT_SITE_CONTENT['brand-story']?.storyParagraphs || []),
+        storyParagraphs:
+          parsed['brand-story']?._updated_at && Array.isArray(parsed['brand-story']?.storyParagraphs)
+            ? parsed['brand-story'].storyParagraphs
+            : (parsed['brand-story']?.storyParagraphs && parsed['brand-story'].storyParagraphs.length > 0)
+            ? parsed['brand-story'].storyParagraphs
+            : (DEFAULT_SITE_CONTENT['brand-story']?.storyParagraphs || []),
+        provenancePillars:
+          parsed['brand-story']?._updated_at && Array.isArray(parsed['brand-story']?.provenancePillars)
+            ? parsed['brand-story'].provenancePillars
+            : (parsed['brand-story']?.provenancePillars && parsed['brand-story'].provenancePillars.length > 0)
+            ? parsed['brand-story'].provenancePillars
+            : (DEFAULT_SITE_CONTENT['brand-story']?.provenancePillars || []),
       },
       'kurtis-page': (() => {
         const rawKP = parsed['kurtis-page'] || {};
@@ -893,16 +926,16 @@ export async function updateSectionContent(
         badge: sectionData?.badge ?? defaultCat?.badge ?? 'Curated Collections',
         title: sectionData?.title ?? defaultCat?.title ?? 'Shop by Category',
         subtitle: sectionData?.subtitle ?? defaultCat?.subtitle ?? '',
-        items: Array.isArray(sectionData?.items) && sectionData.items.length > 0
+        items: Array.isArray(sectionData?.items)
           ? sectionData.items.map((item: any, idx: number) => {
               const defItem = defaultCat?.items?.[idx] || defaultCat?.items?.[0];
               return {
                 id: item.id || defItem?.id || `cat-${idx + 1}`,
                 title: item.title ?? defItem?.title ?? '',
                 subtitle: item.subtitle ?? defItem?.subtitle ?? '',
-                image: item.image || defItem?.image || '',
-                href: item.href || defItem?.href || '/shop',
-                cta: item.cta || defItem?.cta || 'Shop Now',
+                image: item.image ?? defItem?.image ?? '',
+                href: item.href ?? defItem?.href ?? '/shop',
+                cta: item.cta ?? defItem?.cta ?? 'Shop Now',
                 row: item.row ?? defItem?.row ?? (idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5),
                 imagePosition: item.imagePosition || defItem?.imagePosition || 'object-center',
               };
@@ -935,32 +968,46 @@ export async function updateSectionContent(
       };
     }
 
-    // If updating brand-story, ensure all fields and paragraphs are valid
+    // If updating brand-story, ensure all fields, paragraphs, and provenance pillars are preserved
     if (sectionId === 'brand-story') {
       const defaultBS = DEFAULT_SITE_CONTENT['brand-story'];
       let paragraphs = defaultBS?.storyParagraphs || [];
-      if (Array.isArray(sectionData?.storyParagraphs) && sectionData.storyParagraphs.length > 0) {
+      if (Array.isArray(sectionData?.storyParagraphs)) {
         paragraphs = sectionData.storyParagraphs;
-      } else if (sectionData?.story && typeof sectionData.story === 'string') {
-        const split = sectionData.story.split('\n\n').filter((s: string) => s.trim().length > 0);
-        if (split.length > 0) paragraphs = split;
+      } else if (typeof sectionData?.story === 'string') {
+        paragraphs = sectionData.story.split('\n\n').filter((s: string) => s.trim().length > 0);
       }
 
+      const pillars = Array.isArray(sectionData?.provenancePillars)
+        ? sectionData.provenancePillars.map((p: any) => ({
+            value: p?.value ?? '',
+            label: p?.label ?? '',
+          }))
+        : (defaultBS?.provenancePillars || []);
+
       normalizedData = {
-        badge: sectionData?.badge || defaultBS?.badge || 'Our Story',
-        title: sectionData?.title || defaultBS?.title || 'Crafted with Love, Worn with Pride',
+        badge: sectionData?.badge ?? defaultBS?.badge ?? 'Our Story',
+        badgeSuffix: sectionData?.badgeSuffix ?? defaultBS?.badgeSuffix ?? '· Heritage Craft',
+        watermarkText: sectionData?.watermarkText ?? defaultBS?.watermarkText ?? 'ANGELIKA',
+        title: sectionData?.title ?? defaultBS?.title ?? 'Crafted with Love, Worn with Pride',
         headingPrefix: sectionData?.headingPrefix ?? defaultBS?.headingPrefix ?? 'Crafted with',
         headingHighlight: sectionData?.headingHighlight ?? defaultBS?.headingHighlight ?? 'Love',
         headingSuffix: sectionData?.headingSuffix ?? defaultBS?.headingSuffix ?? ', Worn with Pride',
-        image: sectionData?.image || defaultBS?.image || '/images/vidhya-story.jpg',
-        imageAlt: sectionData?.imageAlt || defaultBS?.imageAlt || 'Vidhya in her boutique',
+        founderName: sectionData?.founderName ?? defaultBS?.founderName ?? 'Vidhya',
+        founderRole: sectionData?.founderRole ?? defaultBS?.founderRole ?? 'Founder & Creative Director',
+        image: sectionData?.image ?? defaultBS?.image ?? '/images/vidhya-story.jpg',
+        imageAlt: sectionData?.imageAlt ?? defaultBS?.imageAlt ?? 'Vidhya in her boutique',
         storyParagraphs: paragraphs,
-        story: sectionData?.story || paragraphs.join('\n\n'),
-        quote: sectionData?.quote || defaultBS?.quote || '',
-        primaryCtaText: sectionData?.primaryCtaText || defaultBS?.primaryCtaText || 'Read Our Story',
-        primaryCtaLink: sectionData?.primaryCtaLink || defaultBS?.primaryCtaLink || '/about',
-        whatsappCtaText: sectionData?.whatsappCtaText || defaultBS?.whatsappCtaText || 'Chat with Vidhya',
-        whatsappLink: sectionData?.whatsappLink || defaultBS?.whatsappLink || "https://wa.me/919704644780?text=Hi%20Vidhya,%20I'd%20like%20to%20know%20more%20about%20your%20journey",
+        story: typeof sectionData?.story === 'string' && !Array.isArray(sectionData?.storyParagraphs)
+          ? sectionData.story
+          : paragraphs.join('\n\n'),
+        quote: sectionData?.quote ?? defaultBS?.quote ?? '',
+        quoteFooterBrand: sectionData?.quoteFooterBrand ?? defaultBS?.quoteFooterBrand ?? 'Angelika Fashions',
+        provenancePillars: pillars,
+        primaryCtaText: sectionData?.primaryCtaText ?? defaultBS?.primaryCtaText ?? 'Read Our Story',
+        primaryCtaLink: sectionData?.primaryCtaLink ?? defaultBS?.primaryCtaLink ?? '/about',
+        whatsappCtaText: sectionData?.whatsappCtaText ?? defaultBS?.whatsappCtaText ?? 'Chat with Vidhya',
+        whatsappLink: sectionData?.whatsappLink ?? defaultBS?.whatsappLink ?? "https://wa.me/919704644780?text=Hi%20Vidhya,%20I'd%20like%20to%20know%20more%20about%20your%20journey",
       };
     }
 
@@ -1266,22 +1313,34 @@ export async function updateSectionContent(
 
           if (sectionId === 'brand-story') {
             const paragraphs =
-              Array.isArray(normalizedData.storyParagraphs) && normalizedData.storyParagraphs.length > 0
+              Array.isArray(normalizedData.storyParagraphs)
                 ? normalizedData.storyParagraphs
-                : typeof normalizedData.story === 'string' && normalizedData.story.trim()
+                : typeof normalizedData.story === 'string'
                 ? normalizedData.story.split('\n\n').filter(Boolean)
                 : existingAbout.founderNote.storyParagraphs;
             const quoteClean = typeof normalizedData.quote === 'string' ? normalizedData.quote.trim() : '';
+            const fName = typeof normalizedData.founderName === 'string' ? normalizedData.founderName.trim() : undefined;
+            const fRole = typeof normalizedData.founderRole === 'string' ? normalizedData.founderRole.trim() : undefined;
+            const hasFounderMeta = fName !== undefined || fRole !== undefined;
+            const nextAuthorLine = [fName ?? existingAbout.founderNote.founderName ?? '', fRole ?? existingAbout.founderNote.founderRole ?? '']
+              .filter(Boolean)
+              .join(', ');
 
             const syncedAbout = {
               ...existingAbout,
               founderNote: {
                 ...existingAbout.founderNote,
-                ...(normalizedData.image ? { image: normalizedData.image } : {}),
-                ...(quoteClean ? { quotePart1: quoteClean, quotePart2: '', quotePart3: '' } : {}),
+                ...(typeof normalizedData.image === 'string' ? { image: normalizedData.image } : {}),
+                ...(fName !== undefined ? { founderName: fName } : {}),
+                ...(fRole !== undefined ? { founderRole: fRole } : {}),
+                ...(hasFounderMeta ? { quoteAuthor: nextAuthorLine ? `— ${nextAuthorLine}` : '' } : {}),
+                quote: quoteClean,
+                quotePart1: quoteClean,
+                quotePart2: '',
+                quotePart3: '',
                 storyParagraphs: paragraphs,
-                ...(normalizedData.whatsappCtaText ? { ctaText: normalizedData.whatsappCtaText } : {}),
-                ...(normalizedData.whatsappLink ? { ctaLink: normalizedData.whatsappLink } : {}),
+                ...(typeof normalizedData.whatsappCtaText === 'string' ? { ctaText: normalizedData.whatsappCtaText } : {}),
+                ...(typeof normalizedData.whatsappLink === 'string' ? { ctaLink: normalizedData.whatsappLink } : {}),
               },
             };
             updatedContent['about-page'] = syncedAbout;
@@ -1291,7 +1350,9 @@ export async function updateSectionContent(
               ...existingDesigner,
               story: {
                 ...existingDesigner.story,
-                ...(normalizedData.image ? { image: normalizedData.image } : {}),
+                ...(typeof normalizedData.image === 'string' ? { image: normalizedData.image } : {}),
+                ...(fName !== undefined ? { designerName: fName } : {}),
+                ...(fRole !== undefined ? { designerRole: fRole } : {}),
                 paragraphs,
               },
             };
@@ -1309,13 +1370,15 @@ export async function updateSectionContent(
 
             const syncedBrand = {
               ...existingBrand,
-              ...(typeof fn.image === 'string' && fn.image ? { image: fn.image } : {}),
+              ...(typeof fn.image === 'string' ? { image: fn.image } : {}),
+              ...(typeof fn.founderName === 'string' ? { founderName: fn.founderName.trim() } : {}),
+              ...(typeof fn.founderRole === 'string' ? { founderRole: fn.founderRole.trim() } : {}),
               ...(hasExplicitQuote || combinedQuote ? { quote: combinedQuote } : {}),
               storyParagraphs: paragraphs,
               story: (paragraphs || []).join('\n\n'),
               ...(typeof fn.ctaText === 'string' ? { whatsappCtaText: fn.ctaText } : {}),
-              ...(typeof fn.ctaLink === 'string' && fn.ctaLink ? { whatsappLink: fn.ctaLink } : {}),
-              primaryCtaLink: '/about',
+              ...(typeof fn.ctaLink === 'string' ? { whatsappLink: fn.ctaLink } : {}),
+              primaryCtaLink: existingBrand.primaryCtaLink ?? '/about',
             };
             updatedContent['brand-story'] = syncedBrand;
             await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
@@ -1324,9 +1387,9 @@ export async function updateSectionContent(
               ...existingDesigner,
               story: {
                 ...existingDesigner.story,
-                ...(typeof fn.founderName === 'string' && fn.founderName.trim() ? { designerName: fn.founderName.trim() } : {}),
-                ...(typeof fn.founderRole === 'string' && fn.founderRole.trim() ? { designerRole: fn.founderRole.trim() } : {}),
-                ...(typeof fn.image === 'string' && fn.image ? { image: fn.image } : {}),
+                ...(typeof fn.founderName === 'string' ? { designerName: fn.founderName.trim() } : {}),
+                ...(typeof fn.founderRole === 'string' ? { designerRole: fn.founderRole.trim() } : {}),
+                ...(typeof fn.image === 'string' ? { image: fn.image } : {}),
                 paragraphs: paragraphs || existingDesigner.story.paragraphs,
               },
             };
@@ -1341,17 +1404,21 @@ export async function updateSectionContent(
                 founderNote: {
                   ...existingAbout.founderNote,
                   ...(founder.avatar ? { image: founder.avatar } : {}),
+                  ...(founder.name ? { founderName: founder.name } : {}),
+                  ...(founder.role ? { founderRole: founder.role } : {}),
                   ...(authorLine ? { quoteAuthor: `— ${authorLine}` } : {}),
                 },
               };
               updatedContent['about-page'] = syncedAbout;
               await upsertPeerBlock('about-page', 'text_block', 'about-page', syncedAbout as unknown as Record<string, unknown>);
 
-              if (founder.avatar) {
+              if (founder.avatar || founder.name || founder.role) {
                 const syncedBrand = {
                   ...existingBrand,
-                  image: founder.avatar,
-                  primaryCtaLink: '/about',
+                  ...(founder.avatar ? { image: founder.avatar } : {}),
+                  ...(founder.name ? { founderName: founder.name } : {}),
+                  ...(founder.role ? { founderRole: founder.role } : {}),
+                  primaryCtaLink: existingBrand.primaryCtaLink ?? '/about',
                 };
                 updatedContent['brand-story'] = syncedBrand;
                 await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
@@ -1377,17 +1444,21 @@ export async function updateSectionContent(
               founderNote: {
                 ...existingAbout.founderNote,
                 ...(st.image ? { image: st.image } : {}),
+                ...(st.designerName ? { founderName: st.designerName } : {}),
+                ...(st.designerRole ? { founderRole: st.designerRole } : {}),
                 ...(authorLine ? { quoteAuthor: `— ${authorLine}` } : {}),
               },
             };
             updatedContent['about-page'] = syncedAbout;
             await upsertPeerBlock('about-page', 'text_block', 'about-page', syncedAbout as unknown as Record<string, unknown>);
 
-            if (st.image) {
+            if (st.image || st.designerName || st.designerRole) {
               const syncedBrand = {
                 ...existingBrand,
-                image: st.image,
-                primaryCtaLink: '/about',
+                ...(st.image ? { image: st.image } : {}),
+                ...(st.designerName ? { founderName: st.designerName } : {}),
+                ...(st.designerRole ? { founderRole: st.designerRole } : {}),
+                primaryCtaLink: existingBrand.primaryCtaLink ?? '/about',
               };
               updatedContent['brand-story'] = syncedBrand;
               await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);

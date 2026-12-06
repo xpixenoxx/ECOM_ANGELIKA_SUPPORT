@@ -842,10 +842,10 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
           <div className="p-4 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-[var(--color-ink)] mb-1">
-                Header Navigation Links & Redirect URLs
+                Header Navigation Links &amp; Redirect URLs
               </h3>
               <p className="text-xs text-[var(--color-slate)]">
-                Manage the exact links shown in the top navigation bar (Image 1). Change labels, URLs, order, or visibility.
+                Manage the navigation links and order. Note: Active categories from <span className="font-medium text-[var(--color-ink)]">Products &rarr; Categories</span> are automatically synced first in the top storefront bar, while these CMS links serve as curated overrides &amp; fallback order.
               </p>
             </div>
             <div className="flex items-center gap-2">

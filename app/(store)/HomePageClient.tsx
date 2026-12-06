@@ -162,10 +162,17 @@ export default function HomePageClient({
   };
 
   const vidhyasPicksSection = siteContent?.['vidhyas-picks'];
-  const hasCustomCmsVidhyasPicks = Boolean(
-    (vidhyasPicksSection as any)?.hasCustomItems &&
+  const hasExplicitEmptyVidhyasPicks = Boolean(
+    (vidhyasPicksSection as any)?._updated_at &&
+    vidhyasPicksSection?.mode === 'custom' &&
     Array.isArray(vidhyasPicksSection?.items) &&
-    vidhyasPicksSection.items.length > 0
+    vidhyasPicksSection.items.length === 0
+  );
+  const hasCustomCmsVidhyasPicks = Boolean(
+    ((vidhyasPicksSection as any)?.hasCustomItems ||
+      vidhyasPicksSection?.mode === 'custom') &&
+    Array.isArray(vidhyasPicksSection?.items) &&
+    (vidhyasPicksSection.items.length > 0 || hasExplicitEmptyVidhyasPicks)
   );
   const mappedCmsVidhyasPicks: HomepageProductCard[] = (vidhyasPicksSection?.items || []).map((item: any, idx: number) => {
     const priceNum = Number(String(item.price ?? '').replace(/[^0-9.]/g, '')) || 0;
@@ -198,12 +205,17 @@ export default function HomePageClient({
   });
   const activeVidhyasPicks: HomepageProductCard[] = hasCustomCmsVidhyasPicks
     ? mappedCmsVidhyasPicks
+    : vidhyasPicksSection?.mode === 'database'
+    ? (vidhyasPicks || [])
     : (vidhyasPicks && vidhyasPicks.length > 0 ? vidhyasPicks : mappedCmsVidhyasPicks);
 
   const brandStorySection = siteContent?.['brand-story'];
 
+  const hasSavedFeatures = Boolean((siteContent?.features as any)?._updated_at);
   const activeFeatureItems =
-    siteContent?.features?.items && siteContent.features.items.length > 0
+    hasSavedFeatures && Array.isArray(siteContent?.features?.items)
+      ? siteContent.features.items
+      : siteContent?.features?.items && siteContent.features.items.length > 0
       ? siteContent.features.items
       : defaultCoutureFeatures;
 
@@ -248,9 +260,9 @@ export default function HomePageClient({
     return () => clearInterval(timer);
   }, [heroImages.length]);
 
-  const showBadge = heroData?.showBadge ?? true;
-  const badgeText = heroData?.badgeText || 'A N G E L I K A';
-  const badgeTagline = heroData?.badgeTagline || 'Tradition in Every Thread';
+  const showBadge = Boolean(heroData?.showBadge);
+  const badgeText = (heroData?.badgeText ?? 'A N G E L I K A').trim();
+  const badgeTagline = (heroData?.badgeTagline ?? 'Tradition in Every Thread').trim();
 
   // Section-level alignment (defaults to 'left')
   const heroAlignment: 'left' | 'right' | 'center' = heroData?.textAlignment || 'left';
@@ -303,6 +315,7 @@ export default function HomePageClient({
   const currentSecondaryCtaLink = currentSlide?.secondaryCtaLink?.trim() || rawSecondaryCtaLink;
 
   const hasAnyText = Boolean(
+    (showBadge && (badgeText || badgeTagline)) ||
     currentHeadlinePrimary ||
     currentHeadlineHighlight ||
     currentSubtitle ||
@@ -401,6 +414,32 @@ export default function HomePageClient({
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
               >
+                {/* Optional Top Brand Signature Badge */}
+                {showBadge && (badgeText || badgeTagline) && (
+                  <div
+                    className={cn(
+                      "mb-4 flex flex-col gap-0.5",
+                      currentAlignment === 'left'
+                        ? "items-start text-left"
+                        : currentAlignment === 'center'
+                          ? "items-center text-center"
+                          : "items-start md:items-end text-left md:text-right"
+                    )}
+                  >
+                    {badgeText && (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/95 drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
+                        <span aria-hidden="true" className="text-[var(--color-gold-light)]">★</span>
+                        <span>{badgeText}</span>
+                      </span>
+                    )}
+                    {badgeTagline && (
+                      <span className="text-[11px] font-medium tracking-[0.14em] text-[#EBD6A7] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+                        {badgeTagline}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {/* Brand Signature Headline - Exact Luxury Editorial Style */}
                 {(currentHeadlinePrimary || currentHeadlineHighlight) && (
                   <div
@@ -506,69 +545,90 @@ export default function HomePageClient({
       />
 
       {/* Vidhya's Picks */}
-      <section className="section bg-[var(--color-white)]">
-        <div className="max-w-[1560px] mx-auto px-4 sm:px-6 py-12">
-          <motion.div
-            className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12"
-          >
-            <div>
-              <h2 className="font-display text-4xl md:text-5xl font-semibold text-[#11100E]">
-                {vidhyasPicksSection?.title ? (
-                  vidhyasPicksSection.titleHighlight && vidhyasPicksSection.title.includes(vidhyasPicksSection.titleHighlight) ? (
-                    <>
-                      {vidhyasPicksSection.title.split(vidhyasPicksSection.titleHighlight)[0]}
-                      <span className="text-gradient-gold">{vidhyasPicksSection.titleHighlight}</span>
-                      {vidhyasPicksSection.title.split(vidhyasPicksSection.titleHighlight)[1]}
-                    </>
-                  ) : (
-                    vidhyasPicksSection.title
-                  )
-                ) : (
-                  <>
-                    Handpicked by <span className="text-gradient-gold">Vidhya</span>
-                  </>
+      {(() => {
+        const vpBadge = vidhyasPicksSection?.badge !== undefined ? vidhyasPicksSection.badge.trim() : '';
+        const vpSubtitle = vidhyasPicksSection?.subtitle !== undefined ? vidhyasPicksSection.subtitle.trim() : '';
+        const vpCtaText = vidhyasPicksSection?.ctaText !== undefined ? vidhyasPicksSection.ctaText.trim() : 'View All Picks';
+        const vpCtaLink = vidhyasPicksSection?.ctaLink?.trim() || '/vidhyas-picks';
+
+        return (
+          <section className="section bg-[var(--color-white)]">
+            <div className="max-w-[1560px] mx-auto px-4 sm:px-6 py-12">
+              <motion.div
+                className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12"
+              >
+                <div>
+                  {vpBadge && (
+                    <span className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] text-[#8C6A16] mb-2">
+                      {vpBadge}
+                    </span>
+                  )}
+                  <h2 className="font-display text-4xl md:text-5xl font-semibold text-[#11100E]">
+                    {vidhyasPicksSection?.title !== undefined ? (
+                      vidhyasPicksSection.titleHighlight && vidhyasPicksSection.title.includes(vidhyasPicksSection.titleHighlight) ? (
+                        <>
+                          {vidhyasPicksSection.title.split(vidhyasPicksSection.titleHighlight)[0]}
+                          <span className="text-gradient-gold">{vidhyasPicksSection.titleHighlight}</span>
+                          {vidhyasPicksSection.title.split(vidhyasPicksSection.titleHighlight)[1]}
+                        </>
+                      ) : (
+                        vidhyasPicksSection.title
+                      )
+                    ) : (
+                      <>
+                        Handpicked by <span className="text-gradient-gold">Vidhya</span>
+                      </>
+                    )}
+                  </h2>
+                  {vpSubtitle && (
+                    <p className="mt-2.5 text-sm sm:text-base text-[var(--color-slate)] max-w-2xl">
+                      {vpSubtitle}
+                    </p>
+                  )}
+                </div>
+                {vpCtaText && (
+                  <Button variant="outline" asChild className="mt-4 md:mt-0">
+                    <Link href={vpCtaLink}>
+                      {vpCtaText} <span aria-hidden="true">&rarr;</span>
+                    </Link>
+                  </Button>
                 )}
-              </h2>
+              </motion.div>
+              <StaggerContainer variant="default" className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full">
+                {activeVidhyasPicks.length > 0 ? (
+                  activeVidhyasPicks.map((product, index) => (
+                    <StaggerItem key={product.id} delay={index * 0.08} variant="scale" className="w-full">
+                      <ProductCard
+                        image={product.images[0]?.url || '/images/placeholder.jpg'}
+                        images={product.images}
+                        name={product.name}
+                        price={product.price}
+                        originalPrice={product.compare_at_price || undefined}
+                        category={product.category?.name || ''}
+                        isVidhyasPick={product.is_vidyas_pick}
+                        discount={product.discount}
+                        href={`/product/${product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`}
+                        onAddToBag={() => handleAddToBag(product)}
+                        onAddToWishlist={() => handleToggleWishlist(product)}
+                        isWishlisted={isInWishlist(product.slug || product.id)}
+                      />
+                    </StaggerItem>
+                  ))
+                ) : (
+                  <div className="col-span-full w-full py-12 px-6 rounded-2xl border border-dashed border-[var(--color-whisper)] bg-[var(--color-snow)]/60 text-center space-y-3">
+                    <p className="text-sm text-[var(--color-slate)]">
+                      Vidhya&apos;s curated seasonal picks are being updated.
+                    </p>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/shop">Explore Full Collection →</Link>
+                    </Button>
+                  </div>
+                )}
+              </StaggerContainer>
             </div>
-            <Button variant="outline" asChild className="mt-4 md:mt-0">
-              <Link href={vidhyasPicksSection?.ctaLink || "/vidhyas-picks"}>
-                {vidhyasPicksSection?.ctaText || "View All Picks"} <span aria-hidden="true">&rarr;</span>
-              </Link>
-            </Button>
-          </motion.div>
-          <StaggerContainer variant="default" className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full">
-            {activeVidhyasPicks.length > 0 ? (
-              activeVidhyasPicks.map((product, index) => (
-                <StaggerItem key={product.id} delay={index * 0.08} variant="scale" className="w-full">
-                  <ProductCard
-                    image={product.images[0]?.url || '/images/placeholder.jpg'}
-                    images={product.images}
-                    name={product.name}
-                    price={product.price}
-                    originalPrice={product.compare_at_price || undefined}
-                    category={product.category?.name || ''}
-                    isVidhyasPick={product.is_vidyas_pick}
-                    discount={product.discount}
-                    href={`/product/${product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`}
-                    onAddToBag={() => handleAddToBag(product)}
-                    onAddToWishlist={() => handleToggleWishlist(product)}
-                    isWishlisted={isInWishlist(product.slug || product.id)}
-                  />
-                </StaggerItem>
-              ))
-            ) : (
-              <div className="col-span-full w-full py-12 px-6 rounded-2xl border border-dashed border-[var(--color-whisper)] bg-[var(--color-snow)]/60 text-center space-y-3">
-                <p className="text-sm text-[var(--color-slate)]">
-                  Vidhya&apos;s curated seasonal picks are being updated.
-                </p>
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/shop">Explore Full Collection →</Link>
-                </Button>
-              </div>
-            )}
-          </StaggerContainer>
-        </div>
-      </section>
+          </section>
+        );
+      })()}
 
       {/* Shop the Look Editorial Hotspots */}
       {(() => {
@@ -593,22 +653,30 @@ export default function HomePageClient({
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 couture-loom-grid opacity-75" />
             <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16">
               <div className="text-center mb-8 sm:mb-10">
-                <div className="inline-flex items-center justify-center gap-3 mb-2.5">
-                  <span className="h-[1.5px] w-8 sm:w-14 bg-gradient-to-r from-transparent to-[#8C6A16]" aria-hidden="true" />
-                  <span className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#5C4308]">
-                    {(stlContent?.badge || 'Curated Ensemble').replace(/ensemblesss/gi, 'Ensemble')}
-                  </span>
-                  <span className="h-[1.5px] w-8 sm:w-14 bg-gradient-to-l from-transparent to-[#8C6A16]" aria-hidden="true" />
-                </div>
+                {(stlContent?.badge !== undefined ? stlContent.badge : 'Curated Ensemble') && (
+                  <div className="inline-flex items-center justify-center gap-3 mb-2.5">
+                    <span className="h-[1.5px] w-8 sm:w-14 bg-gradient-to-r from-transparent to-[#8C6A16]" aria-hidden="true" />
+                    <span className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#5C4308]">
+                      {(stlContent?.badge !== undefined ? stlContent.badge : 'Curated Ensemble').replace(/ensemblesss/gi, 'Ensemble')}
+                    </span>
+                    <span className="h-[1.5px] w-8 sm:w-14 bg-gradient-to-l from-transparent to-[#8C6A16]" aria-hidden="true" />
+                  </div>
+                )}
                 <h2
                   id="curated-ensemble-heading"
                   className="font-display text-3xl sm:text-4xl lg:text-[46px] font-bold text-[#11100E] leading-[1.1] tracking-[-0.01em]"
                 >
                   {String(displayTitle).replace(/elegancesss/gi, 'Elegance')}
                 </h2>
-                <p className="mt-2.5 text-sm font-medium text-[#3D362E] max-w-xl mx-auto">
-                  Explore complete handloom silhouettes styled by our boutique — tap any numbered pin to inspect and add pieces directly to your bag.
-                </p>
+                {(stlContent?.subtitle !== undefined
+                  ? stlContent.subtitle.trim()
+                  : 'Explore complete handloom silhouettes styled by our boutique — tap any numbered pin to inspect and add pieces directly to your bag.') && (
+                  <p className="mt-2.5 text-sm font-medium text-[#3D362E] max-w-xl mx-auto">
+                    {stlContent?.subtitle !== undefined
+                      ? stlContent.subtitle.trim()
+                      : 'Explore complete handloom silhouettes styled by our boutique — tap any numbered pin to inspect and add pieces directly to your bag.'}
+                  </p>
+                )}
               </div>
               <ShopTheLookClient
                 initialLooks={hasLiveDbLooks ? looks : undefined}
@@ -623,19 +691,18 @@ export default function HomePageClient({
       {/* New Arrivals: Reference Style */}
       {(() => {
         const naContent = siteContent?.['new-arrivals'];
-        const rawHeading = naContent?.heading
+        const rawHeading = naContent?.heading !== undefined
           ? `${naContent.heading} ${naContent.headingHighlight || ''}`.trim()
           : 'NEW COLLECTION: NEW ARRIVALS';
         const headingTitle = rawHeading.replace(new RegExp('\\b' + 'ate' + 'lier\\b', 'gi'), 'Boutique');
-        const ctaText = naContent?.ctaText || 'OPEN';
+        const ctaText = naContent?.ctaText !== undefined ? naContent.ctaText.trim() : 'OPEN';
         const ctaLink = naContent?.ctaLink || '/new-arrivals';
 
         // Choose between custom curated items or dynamic database items
         const isCustomMode = Boolean(
           naContent?.mode === 'custom' &&
           (naContent as any)?._updated_at &&
-          Array.isArray(naContent?.items) &&
-          naContent.items.length > 0
+          Array.isArray(naContent?.items)
         );
         const productsToDisplay = isCustomMode
           ? (naContent?.items || [])
@@ -644,17 +711,21 @@ export default function HomePageClient({
         return (
           <section className="section bg-white">
             <div className="max-w-[1560px] mx-auto px-4 sm:px-6 py-12">
-              <div className="flex items-center justify-between border-b border-[#EBE6DE] pb-3 mb-8">
-                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#111111]">
-                  {headingTitle}
-                </h2>
-                <Link
-                  href={ctaLink}
-                  className="text-xs uppercase tracking-[0.2em] text-[#666666] hover:text-[#111111] font-medium transition-colors"
-                >
-                  {ctaText}
-                </Link>
-              </div>
+              {(headingTitle || ctaText) && (
+                <div className="flex items-center justify-between border-b border-[#EBE6DE] pb-3 mb-8">
+                  <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#111111]">
+                    {headingTitle}
+                  </h2>
+                  {ctaText && (
+                    <Link
+                      href={ctaLink}
+                      className="text-xs uppercase tracking-[0.2em] text-[#666666] hover:text-[#111111] font-medium transition-colors"
+                    >
+                      {ctaText}
+                    </Link>
+                  )}
+                </div>
+              )}
               <StaggerContainer variant="fast" className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full">
                 {productsToDisplay.length > 0 ? (
                   productsToDisplay.map((product: any, index: number) => {
@@ -708,32 +779,34 @@ export default function HomePageClient({
       {/* About Vidhya / Brand Story */}
       {(() => {
         const bs = mergeSyncedBrandStoryContent(siteContent);
-        const badge = bs?.badge || 'Our Story';
+        const badge = bs?.badge !== undefined ? bs.badge.trim() : 'Our Story';
+        const badgeSuffix = bs?.badgeSuffix !== undefined ? bs.badgeSuffix.trim() : '· Heritage Craft';
+        const watermarkText = bs?.watermarkText !== undefined ? bs.watermarkText.trim() : 'ANGELIKA';
+        const eyebrowLabel = [badge, badgeSuffix].filter(Boolean).join(' ');
         const headingPrefix = bs?.headingPrefix ?? (bs?.title ? '' : 'Crafted with');
         const headingHighlight = bs?.headingHighlight ?? (bs?.title ? '' : 'Love');
-        const headingSuffix = bs?.headingSuffix ?? (bs?.title || ', Worn with Pride');
-        const imageUrl = bs?.image || '/images/vidhya-story.jpg';
-        const imageAlt = bs?.imageAlt || `${bs.founderName} — ${bs.founderRole}`;
-        const paragraphs = Array.isArray(bs?.storyParagraphs) && bs.storyParagraphs.length > 0
+        const headingSuffix = bs?.headingSuffix ?? (bs?.title ?? ', Worn with Pride');
+        const imageUrl = typeof bs?.image === 'string' ? bs.image.trim() : '/images/vidhya-story.jpg';
+        const imageAlt = bs?.imageAlt || `${bs.founderName || 'Vidhya'} — ${bs.founderRole || 'Founder'}`;
+        const paragraphs = Array.isArray(bs?.storyParagraphs)
           ? bs.storyParagraphs
-          : (bs?.story
-            ? bs.story.split('\n\n').filter(Boolean)
-            : [
-              "Angelika Fashions was born from Vidhya's passion for preserving Indian textile heritage while creating contemporary silhouettes for the modern woman.",
-              "Every piece in our collection is thoughtfully designed, from selecting the finest fabrics to collaborating with skilled artisans who bring generations of expertise to each stitch.",
-              "When you wear Angelika, you're not just wearing clothes — you're wearing a piece of tradition reimagined for today, made with integrity and worn with confidence.",
-            ]);
-        const primaryCtaText = bs?.primaryCtaText || 'Read Our Story';
-        const primaryCtaLink = '/about';
-        const whatsappCtaText = bs?.whatsappCtaText || 'Chat with Vidhya';
-        const rawBrandWa = bs?.whatsappLink || '';
+          : (bs?.story ? bs.story.split('\n\n').filter(Boolean) : []);
+        const primaryCtaText = bs?.primaryCtaText !== undefined ? bs.primaryCtaText.trim() : 'Read Our Story';
+        const primaryCtaLink = bs?.primaryCtaLink?.trim() || '/about';
+        const whatsappCtaText = bs?.whatsappCtaText !== undefined ? bs.whatsappCtaText.trim() : 'Chat with Vidhya';
+        const rawBrandWa = typeof bs?.whatsappLink === 'string' ? bs.whatsappLink.trim() : '';
         const whatsappLink =
           rawBrandWa && !rawBrandWa.includes('XXXXXXXXXX') && !rawBrandWa.includes('919876543210')
             ? rawBrandWa
+            : rawBrandWa === ''
+            ? ''
             : '/contact';
         const isExternalWa = whatsappLink.startsWith('http');
 
-        const storyQuote = bs?.quote?.trim() || 'Fashion that honors where you come from while embracing where you are going.';
+        const storyQuote = bs?.quote !== undefined ? bs.quote.trim() : 'Fashion that honors where you come from while embracing where you are going.';
+        const quoteFooterBrand = bs?.quoteFooterBrand !== undefined ? bs.quoteFooterBrand.trim() : 'Angelika Fashions';
+        const authorAttribution = [bs.founderName, bs.founderRole].filter(Boolean).join(' · ');
+        const pillars = Array.isArray(bs?.provenancePillars) ? bs.provenancePillars : [];
 
         return (
           <section
@@ -741,12 +814,14 @@ export default function HomePageClient({
             className="relative overflow-x-clip bg-[#F7F1E7] border-t border-[#D8C7A8]"
           >
             {/* Subtle Editorial Background Monogram Whisper */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none select-none absolute -right-8 top-6 font-display text-[clamp(5.5rem,14vw,13rem)] font-bold uppercase tracking-[0.18em] text-[#D8C5A3]/30 leading-none hidden lg:block"
-            >
-              ANGELIKA
-            </div>
+            {watermarkText && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -right-8 top-6 font-display text-[clamp(5.5rem,14vw,13rem)] font-bold uppercase tracking-[0.18em] text-[#D8C5A3]/30 leading-none hidden lg:block"
+              >
+                {watermarkText}
+              </div>
+            )}
 
             <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-14 py-14 sm:py-20 lg:py-24">
               <motion.div
@@ -756,123 +831,145 @@ export default function HomePageClient({
                 viewport={{ once: true }}
               >
                 {/* Left: Exact 481x602 Founder Portrait + Clean Non-Overlapping Quote Below */}
-                <div className="lg:col-span-5 flex flex-col items-center lg:items-start space-y-4">
-                  <div className="relative w-full max-w-[481px] aspect-[481/602] overflow-hidden bg-[#EFE6D6] border-[1.5px] border-[#BDA478] shadow-[0_20px_48px_rgba(24,18,10,0.12)]">
-                    <img
-                      src={imageUrl}
-                      alt={imageAlt}
-                      width={481}
-                      height={602}
-                      loading="lazy"
-                      className="w-full h-full object-cover object-center block"
-                    />
-                  </div>
+                {(imageUrl || storyQuote) && (
+                  <div className="lg:col-span-5 flex flex-col items-center lg:items-start space-y-4">
+                    {imageUrl && (
+                      <div className="relative w-full max-w-[481px] aspect-[481/602] overflow-hidden bg-[#EFE6D6] border-[1.5px] border-[#BDA478] shadow-[0_20px_48px_rgba(24,18,10,0.12)]">
+                        <img
+                          src={imageUrl}
+                          alt={imageAlt}
+                          width={481}
+                          height={602}
+                          loading="lazy"
+                          className="w-full h-full object-cover object-center block"
+                        />
+                      </div>
+                    )}
 
-                  {/* Clean Handmade-Paper Boutique Quote Card Below Image (Never Covers Portrait) */}
-                  {storyQuote && (
-                    <figure className="w-full max-w-[481px] bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_12px_28px_rgba(24,18,10,0.08)]">
-                      <span
-                        aria-hidden="true"
-                        className="font-display text-3xl leading-none text-[#B8922E] block -mb-2"
-                      >
-                        “
-                      </span>
-                      <blockquote className="font-display italic text-[17px] sm:text-[18px] font-semibold text-[#1E1914] leading-[1.35]">
-                        {storyQuote.replace(/^["“]|["”]$/g, '')}
-                      </blockquote>
-                      <figcaption className="mt-3 pt-2.5 border-t border-[#E6D9C2] flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#6B4E08]">
-                        <span>{bs.founderName} · {bs.founderRole}</span>
-                        <span>Angelika Fashions</span>
-                      </figcaption>
-                    </figure>
-                  )}
-                </div>
+                    {/* Clean Handmade-Paper Boutique Quote Card Below Image (Never Covers Portrait) */}
+                    {storyQuote && (
+                      <figure className="w-full max-w-[481px] bg-[#FFFDF9] border-[1.5px] border-[#C5B18C] p-5 shadow-[0_12px_28px_rgba(24,18,10,0.08)]">
+                        <span
+                          aria-hidden="true"
+                          className="font-display text-3xl leading-none text-[#B8922E] block -mb-2"
+                        >
+                          “
+                        </span>
+                        <blockquote className="font-display italic text-[17px] sm:text-[18px] font-semibold text-[#1E1914] leading-[1.35]">
+                          {storyQuote.replace(/^["“]|["”]$/g, '')}
+                        </blockquote>
+                        {(authorAttribution || quoteFooterBrand) && (
+                          <figcaption className="mt-3 pt-2.5 border-t border-[#E6D9C2] flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#6B4E08]">
+                            <span>{authorAttribution}</span>
+                            {quoteFooterBrand && <span>{quoteFooterBrand}</span>}
+                          </figcaption>
+                        )}
+                      </figure>
+                    )}
+                  </div>
+                )}
 
                 {/* Right: Airy Magazine-Grade Editorial Narrative + Artisanal Provenance Strip */}
-                <div className="lg:col-span-7 flex flex-col justify-center">
-                  <div className="inline-flex items-center gap-3 mb-4">
-                    <span className="h-[1.5px] w-9 bg-[#9E7820]" aria-hidden="true" />
-                    <span className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#5C4308]">
-                      {badge} · Heritage Craft
-                    </span>
-                  </div>
-
-                  <h2
-                    id="brand-story-heading"
-                    className="font-display text-4xl sm:text-5xl lg:text-[56px] font-semibold leading-[1.06] tracking-[-0.01em] text-[#171310] mb-6"
-                  >
-                    {headingPrefix && `${headingPrefix} `}
-                    {headingHighlight && <span className="italic text-[#7A580D]">{headingHighlight}</span>}
-                    {headingSuffix}
-                  </h2>
-
-                  <div className="space-y-4 text-[#342D26] text-[15.5px] sm:text-[16.5px] font-normal leading-[1.82] max-w-2xl">
-                    {paragraphs.map((p: string, idx: number) => (
-                      <p
-                        key={idx}
-                        className={
-                          idx === 0
-                            ? 'first-letter:font-display first-letter:text-5xl first-letter:font-bold first-letter:text-[#7A580D] first-letter:float-left first-letter:mr-2.5 first-letter:leading-[0.88] first-letter:mt-1'
-                            : undefined
-                        }
-                      >
-                        {p}
-                      </p>
-                    ))}
-                  </div>
-
-                  {/* 3-Pillar Artisanal Provenance Hairline Strip */}
-                  <div className="mt-8 py-5 border-y border-[#D4C2A1] grid grid-cols-3 gap-4 max-w-xl">
-                    <div>
-                      <span className="font-display text-2xl sm:text-[26px] font-bold text-[#171310] leading-none block">
-                        100%
-                      </span>
-                      <span className="mt-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#6B4E08]">
-                        Handloom Silks
+                <div className={cn("flex flex-col justify-center", (imageUrl || storyQuote) ? "lg:col-span-7" : "lg:col-span-12 max-w-3xl")}>
+                  {eyebrowLabel && (
+                    <div className="inline-flex items-center gap-3 mb-4">
+                      <span className="h-[1.5px] w-9 bg-[#9E7820]" aria-hidden="true" />
+                      <span className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#5C4308]">
+                        {eyebrowLabel}
                       </span>
                     </div>
-                    <div className="border-l border-[#D4C2A1] pl-4">
-                      <span className="font-display text-2xl sm:text-[26px] font-bold text-[#171310] leading-none block">
-                        Karigar
-                      </span>
-                      <span className="mt-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#6B4E08]">
-                        Master Weavers
-                      </span>
-                    </div>
-                    <div className="border-l border-[#D4C2A1] pl-4">
-                      <span className="font-display text-2xl sm:text-[26px] font-bold text-[#171310] leading-none block">
-                        Bespoke
-                      </span>
-                      <span className="mt-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#6B4E08]">
-                        Couture Drape
-                      </span>
-                    </div>
-                  </div>
+                  )}
 
-                  <motion.div
-                    className="mt-8 flex flex-wrap items-center gap-5"
-                    initial={{ opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: 0.15 }}
-                  >
-                    <Link
-                      href={primaryCtaLink}
-                      className="min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#1A1A1A] hover:bg-black active:scale-[0.98] text-white text-xs font-bold uppercase tracking-[0.2em] transition-all shadow-md hover:shadow-xl cursor-pointer"
+                  {(headingPrefix || headingHighlight || headingSuffix) && (
+                    <h2
+                      id="brand-story-heading"
+                      className="font-display text-4xl sm:text-5xl lg:text-[56px] font-semibold leading-[1.06] tracking-[-0.01em] text-[#171310] mb-6"
                     >
-                      <span className="text-white">{primaryCtaText}</span>
-                      <span aria-hidden="true" className="text-white">→</span>
-                    </Link>
-                    <Link
-                      href={whatsappLink}
-                      target={isExternalWa ? '_blank' : undefined}
-                      rel={isExternalWa ? 'noopener noreferrer' : undefined}
-                      className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#5C4308] hover:text-[#171310] border-b-[1.5px] border-[#B8922E] pb-1 transition-colors"
+                      {headingPrefix && `${headingPrefix} `}
+                      {headingHighlight && <span className="italic text-[#7A580D]">{headingHighlight}</span>}
+                      {headingSuffix}
+                    </h2>
+                  )}
+
+                  {paragraphs.length > 0 && (
+                    <div className="space-y-4 text-[#342D26] text-[15.5px] sm:text-[16.5px] font-normal leading-[1.82] max-w-2xl">
+                      {paragraphs.map((p: string, idx: number) => (
+                        <p
+                          key={idx}
+                          className={
+                            idx === 0
+                              ? 'first-letter:font-display first-letter:text-5xl first-letter:font-bold first-letter:text-[#7A580D] first-letter:float-left first-letter:mr-2.5 first-letter:leading-[0.88] first-letter:mt-1'
+                              : undefined
+                          }
+                        >
+                          {p}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Artisanal Provenance Hairline Strip */}
+                  {pillars.length > 0 && (
+                    <div
+                      className={cn(
+                        'mt-8 py-5 border-y border-[#D4C2A1] grid gap-4 max-w-xl',
+                        pillars.length === 1
+                          ? 'grid-cols-1'
+                          : pillars.length === 2
+                          ? 'grid-cols-2'
+                          : 'grid-cols-3'
+                      )}
                     >
-                      {isExternalWa && <SocialIcon platform="whatsapp" size="sm" />}
-                      <span>{isExternalWa ? whatsappCtaText : 'Private Styling with Vidhya'}</span>
-                    </Link>
-                  </motion.div>
+                      {pillars.map((pillar, idx) => (
+                        <div
+                          key={idx}
+                          className={idx > 0 ? 'border-l border-[#D4C2A1] pl-4' : undefined}
+                        >
+                          {pillar.value && (
+                            <span className="font-display text-2xl sm:text-[26px] font-bold text-[#171310] leading-none block">
+                              {pillar.value}
+                            </span>
+                          )}
+                          {pillar.label && (
+                            <span className="mt-1 block text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#6B4E08]">
+                              {pillar.label}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(primaryCtaText || (whatsappCtaText && whatsappLink)) && (
+                    <motion.div
+                      className="mt-8 flex flex-wrap items-center gap-5"
+                      initial={{ opacity: 0, y: 12 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ delay: 0.15 }}
+                    >
+                      {primaryCtaText && (
+                        <Link
+                          href={primaryCtaLink}
+                          className="min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#1A1A1A] hover:bg-black active:scale-[0.98] text-white text-xs font-bold uppercase tracking-[0.2em] transition-all shadow-md hover:shadow-xl cursor-pointer"
+                        >
+                          <span className="text-white">{primaryCtaText}</span>
+                          <span aria-hidden="true" className="text-white">→</span>
+                        </Link>
+                      )}
+                      {whatsappCtaText && whatsappLink && (
+                        <Link
+                          href={whatsappLink}
+                          target={isExternalWa ? '_blank' : undefined}
+                          rel={isExternalWa ? 'noopener noreferrer' : undefined}
+                          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#5C4308] hover:text-[#171310] border-b-[1.5px] border-[#B8922E] pb-1 transition-colors"
+                        >
+                          {isExternalWa && <SocialIcon platform="whatsapp" size="sm" />}
+                          <span>{isExternalWa ? whatsappCtaText : (whatsappCtaText || 'Private Styling with Vidhya')}</span>
+                        </Link>
+                      )}
+                    </motion.div>
+                  )}
                 </div>
               </motion.div>
             </div>

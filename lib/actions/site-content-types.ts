@@ -88,6 +88,7 @@ export interface VidhyasPicksSection {
   subtitle?: string;
   ctaText?: string;
   ctaLink?: string;
+  mode?: 'custom' | 'database';
   items: VidhyasPickItem[];
   currentMonth?: string;
   theme?: string;
@@ -492,17 +493,28 @@ export interface FooterContent {
   bottomLinks: FooterLinkItem[];
 }
 
+export interface BrandStoryProvenancePillar {
+  value: string;
+  label: string;
+}
+
 export interface BrandStoryContent {
   badge?: string;
+  badgeSuffix?: string;
+  watermarkText?: string;
   title?: string;
   headingPrefix?: string;
   headingHighlight?: string;
   headingSuffix?: string;
+  founderName?: string;
+  founderRole?: string;
   image?: string;
   imageAlt?: string;
   storyParagraphs?: string[];
   story?: string;
   quote?: string;
+  quoteFooterBrand?: string;
+  provenancePillars?: BrandStoryProvenancePillar[];
   primaryCtaText?: string;
   primaryCtaLink?: string;
   whatsappCtaText?: string;

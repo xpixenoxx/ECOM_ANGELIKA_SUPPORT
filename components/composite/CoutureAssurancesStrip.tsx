@@ -158,7 +158,7 @@ export function CoutureAssurancesStrip({
           {items.map((item, idx) => {
             const description = item.desc || item.description || '';
             const microLabel =
-              item.eyebrow?.trim() || DEFAULT_EYEBROWS[idx % DEFAULT_EYEBROWS.length];
+              item.eyebrow !== undefined ? item.eyebrow.trim() : DEFAULT_EYEBROWS[idx % DEFAULT_EYEBROWS.length];
             const indexLabel = String(idx + 1).padStart(2, '0');
             const href = item.href?.trim();
             const isExternal = Boolean(href && /^https?:\/\//i.test(href));
@@ -192,10 +192,14 @@ export function CoutureAssurancesStrip({
                     >
                       {indexLabel}
                     </span>
-                    <span className="h-[1.5px] w-4 bg-[#B89855] shrink-0" aria-hidden="true" />
-                    <span className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#433A30] truncate">
-                      {microLabel}
-                    </span>
+                    {microLabel && (
+                      <>
+                        <span className="h-[1.5px] w-4 bg-[#B89855] shrink-0" aria-hidden="true" />
+                        <span className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#433A30] truncate">
+                          {microLabel}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 

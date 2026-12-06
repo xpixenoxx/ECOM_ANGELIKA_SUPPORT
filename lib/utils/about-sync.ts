@@ -80,11 +80,20 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
     { url: vp?.header?.founder?.avatar, ts: vpTs, priority: 1 },
   ];
 
+  const sortedByTs = [...imageCandidates]
+    .filter((c) => c.ts > 0 && typeof c.url === 'string')
+    .sort((a, b) => b.ts - a.ts || b.priority - a.priority);
+
+  const newestImageCleared =
+    sortedByTs.length > 0 && sortedByTs[0]!.url!.trim() === '';
+
   const customImages = imageCandidates
     .filter((c) => isCustomUploadedImage(c.url))
     .sort((a, b) => b.ts - a.ts || b.priority - a.priority);
 
-  const resolvedImage = customImages[0]?.url?.trim() || '/images/vidhya-story.jpg';
+  const resolvedImage = newestImageCleared
+    ? ''
+    : customImages[0]?.url?.trim() || '/images/vidhya-story.jpg';
 
   // 2. Resolve Founder Name & Role: prefer explicit non-legacy names or explicit edits on newer sections
   const aboutAuthorParts = (about?.founderNote?.quoteAuthor || '')
@@ -103,7 +112,13 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
       ? about.founderNote.founderRole.trim()
       : (aboutAuthorParts[1] || '').trim();
 
+  const explicitBsName =
+    typeof bs?.founderName === 'string' ? bs.founderName.trim() : '';
+  const explicitBsRole =
+    typeof bs?.founderRole === 'string' ? bs.founderRole.trim() : '';
+
   const nameCandidates: Array<{ name: string; ts: number }> = [
+    { name: explicitBsName, ts: bsTs },
     { name: explicitAboutName, ts: aboutTs },
     { name: (vp?.header?.founder?.name || '').trim(), ts: vpTs },
     { name: (designer?.story?.designerName || '').trim(), ts: designerTs },
@@ -113,29 +128,31 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
     .filter((c) => !isLegacyAuthorName(c.name))
     .sort((a, b) => b.ts - a.ts);
 
-  const aboutClearedName =
-    aboutTs >= Math.max(vpTs, designerTs) &&
-    typeof about?.founderNote?.founderName === 'string' &&
-    about.founderNote.founderName.trim() === '';
+  const bsIsNewestOverAll =
+    bsTs > 0 && bsTs >= Math.max(aboutTs, vpTs, designerTs);
+  const aboutIsNewestOverAll =
+    aboutTs > 0 && aboutTs >= Math.max(bsTs, vpTs, designerTs);
 
-  const resolvedName = aboutClearedName
-    ? ''
-    : customNames[0]?.name || nameCandidates.sort((a, b) => b.ts - a.ts)[0]?.name || 'Vidhya';
+  const resolvedName =
+    bsIsNewestOverAll && typeof bs?.founderName === 'string'
+      ? bs.founderName.trim()
+      : aboutIsNewestOverAll && typeof about?.founderNote?.founderName === 'string'
+      ? about.founderNote.founderName.trim()
+      : customNames[0]?.name || nameCandidates.sort((a, b) => b.ts - a.ts)[0]?.name || 'Vidhya';
 
   const roleCandidates: Array<{ role: string; ts: number }> = [
+    { role: explicitBsRole, ts: bsTs },
     { role: explicitAboutRole, ts: aboutTs },
     { role: (vp?.header?.founder?.role || '').trim(), ts: vpTs },
     { role: (designer?.story?.designerRole || '').trim(), ts: designerTs },
   ].filter((c) => Boolean(c.role));
 
-  const aboutClearedRole =
-    aboutTs >= Math.max(vpTs, designerTs) &&
-    typeof about?.founderNote?.founderRole === 'string' &&
-    about.founderNote.founderRole.trim() === '';
-
-  const resolvedRole = aboutClearedRole
-    ? ''
-    : roleCandidates.sort((a, b) => b.ts - a.ts)[0]?.role || 'Founder & Creative Director';
+  const resolvedRole =
+    bsIsNewestOverAll && typeof bs?.founderRole === 'string'
+      ? bs.founderRole.trim()
+      : aboutIsNewestOverAll && typeof about?.founderNote?.founderRole === 'string'
+      ? about.founderNote.founderRole.trim()
+      : roleCandidates.sort((a, b) => b.ts - a.ts)[0]?.role || 'Founder & Creative Director';
 
   // 3. Resolve Story Paragraphs & Quote: pick newer between brand-story and about-page
   const bsParagraphs =
@@ -177,14 +194,21 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
       'Fashion that honors where you come from while embracing where you are going.';
 
   const hasExplicitAboutCta = typeof about?.founderNote?.ctaText === 'string';
+  const hasExplicitBsWaLink = typeof bs?.whatsappLink === 'string';
+  const hasExplicitAboutWaLink = typeof about?.founderNote?.ctaLink === 'string';
+  const waLinkCleared =
+    (bsIsNewerThanAbout && hasExplicitBsWaLink && bs!.whatsappLink!.trim() === '') ||
+    (!bsIsNewerThanAbout && aboutTs > 0 && hasExplicitAboutWaLink && about!.founderNote!.ctaLink!.trim() === '');
+
   const rawWa =
     (bsIsNewerThanAbout ? bs?.whatsappLink : about?.founderNote?.ctaLink) ||
     bs?.whatsappLink ||
     about?.founderNote?.ctaLink ||
     'https://wa.me/919704644780?text=Hi%20Vidhya';
 
-  const resolvedWaLink =
-    rawWa && !rawWa.includes('XXXXXXXXXX') && !rawWa.includes('919876543210')
+  const resolvedWaLink = waLinkCleared
+    ? ''
+    : rawWa && !rawWa.includes('XXXXXXXXXX') && !rawWa.includes('919876543210')
       ? rawWa
       : 'https://wa.me/919704644780?text=Hi%20Vidhya';
 
@@ -269,10 +293,12 @@ export function mergeSyncedBrandStoryContent(siteContent?: SiteContent | null): 
   founderName: string;
   founderRole: string;
 } {
-  const base = siteContent?.['brand-story'] || DEFAULT_SITE_CONTENT['brand-story']!;
+  const defaultBs = DEFAULT_SITE_CONTENT['brand-story']!;
+  const base = siteContent?.['brand-story'] || defaultBs;
   const synced = resolveSyncedFounderProfile(siteContent);
 
   return {
+    ...defaultBs,
     ...base,
     image: synced.image,
     quote: synced.quote,
@@ -280,8 +306,15 @@ export function mergeSyncedBrandStoryContent(siteContent?: SiteContent | null): 
     story: synced.storyParagraphs.join('\n\n'),
     whatsappLink: synced.whatsappLink,
     whatsappCtaText: synced.whatsappText,
-    primaryCtaLink: base.primaryCtaLink || '/about',
+    primaryCtaLink: base.primaryCtaLink ?? defaultBs.primaryCtaLink ?? '/about',
+    primaryCtaText: base.primaryCtaText ?? defaultBs.primaryCtaText,
     founderName: synced.name,
     founderRole: synced.role,
+    badgeSuffix: base.badgeSuffix ?? defaultBs.badgeSuffix,
+    watermarkText: base.watermarkText ?? defaultBs.watermarkText,
+    quoteFooterBrand: base.quoteFooterBrand ?? defaultBs.quoteFooterBrand,
+    provenancePillars: Array.isArray(base.provenancePillars)
+      ? base.provenancePillars
+      : defaultBs.provenancePillars,
   };
 }

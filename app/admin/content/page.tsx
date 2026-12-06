@@ -628,10 +628,14 @@ export default function AdminContentPage() {
 
       if (res.ok && result?.success) {
         const savedData = result.content?.[editingSection] || formData;
-        setContentState((prev) => ({
-          ...prev,
-          [editingSection]: savedData,
-        }));
+        if (result.content) {
+          setContentState(result.content);
+        } else {
+          setContentState((prev) => ({
+            ...prev,
+            [editingSection]: savedData,
+          }));
+        }
         setFormData(JSON.parse(JSON.stringify(savedData)));
         const sectionLabel =
           homepageSections.find((s) => s.id === editingSection)?.label || editingSection;
@@ -811,9 +815,37 @@ export default function AdminContentPage() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="p-4 border border-[var(--color-whisper)] rounded-xl bg-[var(--color-snow)]/30 space-y-4">
-              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                Section Header Settings
-              </h3>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                  Section Header Settings
+                </h3>
+                <div className="inline-flex rounded-lg border border-[var(--color-whisper)] bg-white p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, mode: 'custom' })}
+                    className={cn(
+                      'px-2.5 py-1 rounded-md font-medium transition-colors',
+                      (formData['mode'] ?? 'custom') === 'custom'
+                        ? 'bg-[var(--color-ink)] text-white'
+                        : 'text-[var(--color-slate)] hover:text-[var(--color-ink)]'
+                    )}
+                  >
+                    Curated Cards
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, mode: 'database' })}
+                    className={cn(
+                      'px-2.5 py-1 rounded-md font-medium transition-colors',
+                      formData['mode'] === 'database'
+                        ? 'bg-[var(--color-ink)] text-white'
+                        : 'text-[var(--color-slate)] hover:text-[var(--color-ink)]'
+                    )}
+                  >
+                    Live DB Picks
+                  </button>
+                </div>
+              </div>
               <div className="grid sm:grid-cols-2 gap-4">
                 <Input
                   label="Eyebrow Badge"
@@ -834,6 +866,12 @@ export default function AdminContentPage() {
                   onChange={(e) => setFormData({ ...formData, titleHighlight: e.target.value })}
                 />
                 <Input
+                  label="Section Subtitle (Optional)"
+                  value={formData['subtitle'] ?? ''}
+                  placeholder="Seasonal couture silhouettes personally curated..."
+                  onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
+                />
+                <Input
                   label="CTA Button Text"
                   value={formData['ctaText'] ?? 'View All Picks'}
                   placeholder="View All Picks"
@@ -852,10 +890,10 @@ export default function AdminContentPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                    Curated Garment Cards
+                    Curated Garment Cards ({(Array.isArray(formData['items']) ? (formData['items'] as any[]) : defaultMockContent['vidhyas-picks'].items).length})
                   </h3>
                   <p className="text-xs text-[var(--color-slate)]">
-                    Featured couture ensembles showcased in this homepage block
+                    Featured couture ensembles showcased in this homepage block (switch to Curated Cards mode to render these on `/`)
                   </p>
                 </div>
                 <Button
@@ -863,9 +901,9 @@ export default function AdminContentPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const currentItems =
-                      (formData['items'] as any[]) ||
-                      defaultMockContent['vidhyas-picks'].items;
+                    const currentItems = Array.isArray(formData['items'])
+                      ? (formData['items'] as any[])
+                      : defaultMockContent['vidhyas-picks'].items;
                     const nextIdx = currentItems.length + 1;
                     const items = [
                       ...currentItems,
@@ -881,7 +919,7 @@ export default function AdminContentPage() {
                         badge: "VIDHYA'S PICK",
                       },
                     ];
-                    setFormData({ ...formData, items });
+                    setFormData({ ...formData, mode: formData['mode'] ?? 'custom', items });
                   }}
                   className="text-xs border-[var(--color-gold)] text-[var(--color-ink)]"
                 >
@@ -891,7 +929,15 @@ export default function AdminContentPage() {
               </div>
 
               <div className="space-y-4">
-                {(((formData['items'] as any[]) && (formData['items'] as any[]).length > 0)
+                {(Array.isArray(formData['items'])
+                  ? (formData['items'] as any[])
+                  : defaultMockContent['vidhyas-picks'].items
+                ).length === 0 && (
+                  <div className="p-6 rounded-xl border border-dashed border-[var(--color-whisper)] bg-white text-center text-xs text-[var(--color-slate)]">
+                    0 curated garment cards. Click &quot;Add Garment Card&quot; to add one, or save to show the seasonal update notice.
+                  </div>
+                )}
+                {(Array.isArray(formData['items'])
                   ? (formData['items'] as any[])
                   : defaultMockContent['vidhyas-picks'].items
                 ).map((item: any, i: number) => (
@@ -908,15 +954,11 @@ export default function AdminContentPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          const currentItems =
-                            (formData['items'] as any[]) ||
-                            defaultMockContent['vidhyas-picks'].items;
-                          if (currentItems.length <= 1) {
-                            toast.error('You must keep at least 1 garment card');
-                            return;
-                          }
+                          const currentItems = Array.isArray(formData['items'])
+                            ? (formData['items'] as any[])
+                            : defaultMockContent['vidhyas-picks'].items;
                           const updated = currentItems.filter((_: any, idx: number) => idx !== i);
-                          setFormData({ ...formData, items: updated });
+                          setFormData({ ...formData, mode: formData['mode'] ?? 'custom', items: updated });
                         }}
                         className="text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 h-7 px-2"
                       >
@@ -931,10 +973,11 @@ export default function AdminContentPage() {
                         value={item.name || ''}
                         onChange={(e) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].name = e.target.value;
+                          items[i] = { ...items[i], name: e.target.value };
                           setFormData({ ...formData, items });
                         }}
                       />
@@ -943,36 +986,39 @@ export default function AdminContentPage() {
                         value={item.category || ''}
                         onChange={(e) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].category = e.target.value;
+                          items[i] = { ...items[i], category: e.target.value };
                           setFormData({ ...formData, items });
                         }}
                       />
                       <Input
                         label="Selling Price (₹)"
                         type="number"
-                        value={item.price || ''}
+                        value={item.price ?? ''}
                         onChange={(e) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].price = Number(e.target.value);
+                          items[i] = { ...items[i], price: Number(e.target.value) };
                           setFormData({ ...formData, items });
                         }}
                       />
                       <Input
                         label="Compare Price / MRP (₹)"
                         type="number"
-                        value={item.originalPrice || ''}
+                        value={item.originalPrice ?? ''}
                         onChange={(e) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].originalPrice = Number(e.target.value);
+                          items[i] = { ...items[i], originalPrice: e.target.value ? Number(e.target.value) : null };
                           setFormData({ ...formData, items });
                         }}
                       />
@@ -981,22 +1027,24 @@ export default function AdminContentPage() {
                         value={item.slug || ''}
                         onChange={(e) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].slug = e.target.value;
+                          items[i] = { ...items[i], slug: e.target.value };
                           setFormData({ ...formData, items });
                         }}
                       />
                       <Input
                         label="Badge Text"
-                        value={item.badge || "VIDHYA'S PICK"}
+                        value={item.badge ?? "VIDHYA'S PICK"}
                         onChange={(e) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].badge = e.target.value;
+                          items[i] = { ...items[i], badge: e.target.value };
                           setFormData({ ...formData, items });
                         }}
                       />
@@ -1010,10 +1058,11 @@ export default function AdminContentPage() {
                         imageUrl={item.image || ''}
                         onChange={(url) => {
                           const items = [
-                            ...((formData['items'] as any[]) ||
-                              defaultMockContent['vidhyas-picks'].items),
+                            ...(Array.isArray(formData['items'])
+                              ? (formData['items'] as any[])
+                              : defaultMockContent['vidhyas-picks'].items),
                           ];
-                          items[i].image = url;
+                          items[i] = { ...items[i], image: url };
                           setFormData({ ...formData, items });
                         }}
                       />

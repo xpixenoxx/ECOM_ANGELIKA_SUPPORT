@@ -152,22 +152,23 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
           const json = await res.json();
           if (json.success && json.content?.['new-arrivals']) {
             const raw = json.content['new-arrivals'];
-            const items = Array.isArray(raw.items) && raw.items.length >= 8
-              ? raw.items
-              : DEFAULT_NEW_ARRIVALS.items.map((defItem, idx) => ({
-                  ...defItem,
-                  ...(raw.items?.[idx] || {}),
-                }));
+            const hasSaved = Boolean(raw._updated_at);
+            const items =
+              hasSaved && Array.isArray(raw.items)
+                ? raw.items
+                : Array.isArray(raw.items) && raw.items.length > 0
+                ? raw.items
+                : DEFAULT_NEW_ARRIVALS.items;
 
             if (isMounted) {
               setData({
-                badge: raw.badge || DEFAULT_NEW_ARRIVALS.badge,
-                heading: raw.heading || DEFAULT_NEW_ARRIVALS.heading,
-                headingHighlight: raw.headingHighlight || DEFAULT_NEW_ARRIVALS.headingHighlight,
-                ctaText: raw.ctaText || DEFAULT_NEW_ARRIVALS.ctaText,
-                ctaLink: raw.ctaLink || DEFAULT_NEW_ARRIVALS.ctaLink,
-                mode: raw.mode || DEFAULT_NEW_ARRIVALS.mode,
-                limit: raw.limit || DEFAULT_NEW_ARRIVALS.limit,
+                badge: raw.badge ?? DEFAULT_NEW_ARRIVALS.badge,
+                heading: raw.heading ?? DEFAULT_NEW_ARRIVALS.heading,
+                headingHighlight: raw.headingHighlight ?? DEFAULT_NEW_ARRIVALS.headingHighlight,
+                ctaText: raw.ctaText ?? DEFAULT_NEW_ARRIVALS.ctaText,
+                ctaLink: raw.ctaLink ?? DEFAULT_NEW_ARRIVALS.ctaLink,
+                mode: raw.mode ?? DEFAULT_NEW_ARRIVALS.mode,
+                limit: raw.limit ?? DEFAULT_NEW_ARRIVALS.limit,
                 items,
               });
             }
@@ -231,7 +232,6 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
   };
 
   const handleRemoveItem = (index: number) => {
-    if (data.items.length <= 1) return;
     setData((prev) => ({
       ...prev,
       items: prev.items.filter((_, i) => i !== index),
@@ -632,15 +632,13 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
                         </span>
                       )}
                     </div>
-                    {data.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(index)}
-                        className="text-xs text-rose-500 hover:text-rose-700 underline"
-                      >
-                        Remove Card
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveItem(index)}
+                      className="text-xs text-rose-500 hover:text-rose-700 underline"
+                    >
+                      Remove Card
+                    </button>
                   </div>
 
                   {/* Name & Category */}

@@ -3615,10 +3615,14 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   'brand-story': {
     badge: 'Our Story',
+    badgeSuffix: '· Heritage Craft',
+    watermarkText: 'ANGELIKA',
     title: 'Crafted with Love, Worn with Pride',
     headingPrefix: 'Crafted with',
     headingHighlight: 'Love',
     headingSuffix: ', Worn with Pride',
+    founderName: 'Vidhya',
+    founderRole: 'Founder & Creative Director',
     image: '/images/vidhya-story.jpg',
     imageAlt: 'Vidhya in her studio',
     storyParagraphs: [
@@ -3628,6 +3632,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
     story: "Angelika Fashions was born from Vidhya's passion for preserving Indian textile heritage while creating contemporary silhouettes for the modern woman.\n\nEvery piece in our collection is thoughtfully designed, from selecting the finest fabrics to collaborating with skilled artisans who bring generations of expertise to each stitch.\n\nWhen you wear Angelika, you're not just wearing clothes — you're wearing a piece of tradition reimagined for today, made with integrity and worn with confidence.",
     quote: '"Fashion that honors where you come from while embracing where you are going."',
+    quoteFooterBrand: 'Angelika Fashions',
+    provenancePillars: [
+      { value: '100%', label: 'Handloom Silks' },
+      { value: 'Karigar', label: 'Master Weavers' },
+      { value: 'Bespoke', label: 'Couture Drape' },
+    ],
     primaryCtaText: 'Read Our Story',
     primaryCtaLink: '/about',
     whatsappCtaText: 'Chat with Vidhya',

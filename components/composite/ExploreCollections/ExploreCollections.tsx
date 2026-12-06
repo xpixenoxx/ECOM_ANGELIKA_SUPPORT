@@ -181,12 +181,21 @@ export function ExploreCollections({
     return Boolean(cat && cat.is_active === false);
   };
 
+  const hasSavedCategories = Boolean((categoriesContent as any)?._updated_at);
+  if (
+    hasSavedCategories &&
+    Array.isArray(categoriesContent?.items) &&
+    categoriesContent.items.length === 0
+  ) {
+    return null;
+  }
+
   // Use items from categoriesContent if available, falling back to DEFAULT_COLLECTIONS
   const rawItems = categoriesContent?.items && categoriesContent.items.length > 0
-    ? categoriesContent.items.slice(0, 8)
+    ? categoriesContent.items
     : DEFAULT_COLLECTIONS;
 
-  // Build items list up to length of rawItems (up to 8 max)
+  // Build items list
   const items: CategoryCollectionItem[] = rawItems.map((raw, idx) => {
     const fallback = DEFAULT_COLLECTIONS[idx] || DEFAULT_COLLECTIONS[0]!;
     const resolvedHref = raw?.href || fallback.href;
@@ -196,11 +205,11 @@ export function ExploreCollections({
     return {
       id: raw?.id || fallback.id || `card-${idx + 1}`,
       // Custom CMS title and image take top priority over database category defaults
-      title: raw?.title || dbCat?.name || fallback.title,
-      subtitle: raw?.subtitle || dbCat?.description || fallback.subtitle,
+      title: raw?.title ?? dbCat?.name ?? fallback.title,
+      subtitle: raw?.subtitle ?? dbCat?.description ?? fallback.subtitle,
       href: resolvedHref,
       image: raw?.image || dbCat?.image_url || fallback.image,
-      cta: raw?.cta || fallback.cta,
+      cta: raw?.cta ?? fallback.cta,
       imagePosition: raw?.imagePosition || fallback.imagePosition || 'object-center',
       row: raw?.row || (idx < 3 ? 1 : idx === 3 ? 2 : idx < 6 ? 3 : idx === 6 ? 4 : 5),
     };
@@ -257,12 +266,23 @@ export function ExploreCollections({
     row5Item && !isCardCategoryHidden(row5Item.href)
       ? {
           id: row5Item.id || 'womens-frocks',
-          title: row5Item.title || "Women's Frocks",
+          title: row5Item.title ?? "Women's Frocks",
           href: row5Item.href || '/shop/salwars?type=anarkali',
           image: row5Item.image || '/images/category-showcase/showcase-womens-frocks.jpg',
           imagePosition: row5Item.imagePosition || 'object-center',
         }
       : null;
+
+  const extraRow = items
+    .slice(8)
+    .filter((item) => !isCardCategoryHidden(item.href))
+    .map((item, idx) => ({
+      id: item.id || `extra-${idx}`,
+      title: item.title,
+      href: item.href,
+      image: item.image,
+      imagePosition: item.imagePosition || 'object-center',
+    }));
 
   return (
     <section
@@ -335,6 +355,26 @@ export function ExploreCollections({
               style={FULL_WIDTH_CARD_STYLE}
               heightClass={FULL_WIDTH_CARD_HEIGHT}
             />
+          </div>
+        )}
+
+        {/* EXTRA ROWS (beyond card 8) */}
+        {extraRow.length > 0 && (
+          <div
+            className={cn(
+              'grid grid-cols-1 gap-0 w-full divide-y md:divide-y-0 md:divide-x divide-[#E5E0D8]',
+              extraRow.length >= 3 ? 'md:grid-cols-3' : extraRow.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-1'
+            )}
+          >
+            {extraRow.map((card) => (
+              <HeroCard
+                key={card.id}
+                card={card}
+                sizes="(max-width: 768px) 100vw, 33vw"
+                style={ROW_1_CARD_STYLE}
+                heightClass={ROW_1_CARD_HEIGHT}
+              />
+            ))}
           </div>
         )}
       </div>

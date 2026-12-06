@@ -9,7 +9,9 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { SocialIcon } from '@/components/ui/SocialIcon';
 import { cn } from '@/lib/utils/cn';
+import { mergeSyncedBrandStoryContent } from '@/lib/utils/about-sync';
 import type { BrandStoryContent } from '@/lib/actions/site-content';
+import type { BrandStoryProvenancePillar } from '@/lib/actions/site-content-types';
 
 interface BrandStoryEditorProps {
   onCancel?: () => void;
@@ -18,10 +20,14 @@ interface BrandStoryEditorProps {
 
 const DEFAULT_BRAND_STORY: BrandStoryContent = {
   badge: 'Our Story',
+  badgeSuffix: '· Heritage Craft',
+  watermarkText: 'ANGELIKA',
   title: 'Crafted with Love, Worn with Pride',
   headingPrefix: 'Crafted with',
   headingHighlight: 'Love',
   headingSuffix: ', Worn with Pride',
+  founderName: 'Vidhya',
+  founderRole: 'Founder & Creative Director',
   image: '/images/vidhya-story.jpg',
   imageAlt: 'Vidhya in her boutique',
   storyParagraphs: [
@@ -31,6 +37,12 @@ const DEFAULT_BRAND_STORY: BrandStoryContent = {
   ],
   story: "Angelika Fashions was born from Vidhya's passion for preserving Indian textile heritage while creating contemporary silhouettes for the modern woman.\n\nEvery piece in our collection is thoughtfully designed, from selecting the finest fabrics to collaborating with skilled artisans who bring generations of expertise to each stitch.\n\nWhen you wear Angelika, you're not just wearing clothes — you're wearing a piece of tradition reimagined for today, made with integrity and worn with confidence.",
   quote: '"Fashion that honors where you come from while embracing where you are going."',
+  quoteFooterBrand: 'Angelika Fashions',
+  provenancePillars: [
+    { value: '100%', label: 'Handloom Silks' },
+    { value: 'Karigar', label: 'Master Weavers' },
+    { value: 'Bespoke', label: 'Couture Drape' },
+  ],
   primaryCtaText: 'Read Our Story',
   primaryCtaLink: '/about',
   whatsappCtaText: 'Chat with Vidhya',
@@ -66,33 +78,36 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
         const res = await fetch('/api/admin/content');
         if (res.ok) {
           const json = await res.json();
-          if (json.success && json.content?.['brand-story']) {
-            const raw = json.content['brand-story'];
-            let paragraphs: string[] = DEFAULT_BRAND_STORY.storyParagraphs || [];
-
-            if (Array.isArray(raw.storyParagraphs) && raw.storyParagraphs.length > 0) {
-              paragraphs = raw.storyParagraphs;
-            } else if (raw.story && typeof raw.story === 'string') {
-              const split = raw.story.split('\n\n').filter((s: string) => s.trim().length > 0);
-              if (split.length > 0) paragraphs = split;
-            }
-
+          if (json.success && json.content) {
+            const merged = mergeSyncedBrandStoryContent(json.content);
             if (isMounted) {
               setData({
-                badge: raw.badge || DEFAULT_BRAND_STORY.badge,
-                title: raw.title || DEFAULT_BRAND_STORY.title,
-                headingPrefix: raw.headingPrefix ?? DEFAULT_BRAND_STORY.headingPrefix,
-                headingHighlight: raw.headingHighlight ?? DEFAULT_BRAND_STORY.headingHighlight,
-                headingSuffix: raw.headingSuffix ?? DEFAULT_BRAND_STORY.headingSuffix,
-                image: raw.image || DEFAULT_BRAND_STORY.image,
-                imageAlt: raw.imageAlt || DEFAULT_BRAND_STORY.imageAlt,
-                storyParagraphs: paragraphs,
-                story: raw.story || paragraphs.join('\n\n'),
-                quote: raw.quote || DEFAULT_BRAND_STORY.quote,
-                primaryCtaText: raw.primaryCtaText || DEFAULT_BRAND_STORY.primaryCtaText,
-                primaryCtaLink: raw.primaryCtaLink || DEFAULT_BRAND_STORY.primaryCtaLink,
-                whatsappCtaText: raw.whatsappCtaText || DEFAULT_BRAND_STORY.whatsappCtaText,
-                whatsappLink: raw.whatsappLink || DEFAULT_BRAND_STORY.whatsappLink,
+                ...DEFAULT_BRAND_STORY,
+                ...merged,
+                badge: merged.badge ?? DEFAULT_BRAND_STORY.badge,
+                badgeSuffix: merged.badgeSuffix ?? DEFAULT_BRAND_STORY.badgeSuffix,
+                watermarkText: merged.watermarkText ?? DEFAULT_BRAND_STORY.watermarkText,
+                title: merged.title ?? DEFAULT_BRAND_STORY.title,
+                headingPrefix: merged.headingPrefix ?? DEFAULT_BRAND_STORY.headingPrefix,
+                headingHighlight: merged.headingHighlight ?? DEFAULT_BRAND_STORY.headingHighlight,
+                headingSuffix: merged.headingSuffix ?? DEFAULT_BRAND_STORY.headingSuffix,
+                founderName: merged.founderName ?? DEFAULT_BRAND_STORY.founderName,
+                founderRole: merged.founderRole ?? DEFAULT_BRAND_STORY.founderRole,
+                image: merged.image ?? '',
+                imageAlt: merged.imageAlt ?? DEFAULT_BRAND_STORY.imageAlt,
+                storyParagraphs: Array.isArray(merged.storyParagraphs)
+                  ? merged.storyParagraphs
+                  : (DEFAULT_BRAND_STORY.storyParagraphs || []),
+                story: merged.story ?? '',
+                quote: merged.quote ?? '',
+                quoteFooterBrand: merged.quoteFooterBrand ?? DEFAULT_BRAND_STORY.quoteFooterBrand,
+                provenancePillars: Array.isArray(merged.provenancePillars)
+                  ? merged.provenancePillars
+                  : (DEFAULT_BRAND_STORY.provenancePillars || []),
+                primaryCtaText: merged.primaryCtaText ?? DEFAULT_BRAND_STORY.primaryCtaText,
+                primaryCtaLink: merged.primaryCtaLink ?? DEFAULT_BRAND_STORY.primaryCtaLink,
+                whatsappCtaText: merged.whatsappCtaText ?? DEFAULT_BRAND_STORY.whatsappCtaText,
+                whatsappLink: merged.whatsappLink ?? DEFAULT_BRAND_STORY.whatsappLink,
               });
             }
           }
@@ -137,7 +152,6 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
   };
 
   const handleRemoveParagraph = (index: number) => {
-    if ((data.storyParagraphs || []).length <= 1) return;
     setData((prev: BrandStoryContent) => {
       const storyParagraphs = (prev.storyParagraphs || []).filter((_: string, i: number) => i !== index);
       return {
@@ -145,6 +159,47 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
         storyParagraphs,
         story: storyParagraphs.join('\n\n'),
       };
+    });
+  };
+
+  const handleAddPillar = () => {
+    setData((prev: BrandStoryContent) => ({
+      ...prev,
+      provenancePillars: [
+        ...(prev.provenancePillars || []),
+        { value: 'Artisanal', label: 'Craftsmanship' },
+      ],
+    }));
+  };
+
+  const handlePillarChange = (index: number, field: keyof BrandStoryProvenancePillar, value: string) => {
+    setData((prev: BrandStoryContent) => {
+      const next = [...(prev.provenancePillars || [])];
+      if (!next[index]) return prev;
+      next[index] = {
+        value: next[index]!.value ?? '',
+        label: next[index]!.label ?? '',
+        [field]: value,
+      };
+      return { ...prev, provenancePillars: next };
+    });
+  };
+
+  const handleRemovePillar = (index: number) => {
+    setData((prev: BrandStoryContent) => ({
+      ...prev,
+      provenancePillars: (prev.provenancePillars || []).filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleMovePillar = (index: number, direction: -1 | 1) => {
+    setData((prev: BrandStoryContent) => {
+      const next = [...(prev.provenancePillars || [])];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      const [item] = next.splice(index, 1);
+      if (item) next.splice(target, 0, item);
+      return { ...prev, provenancePillars: next };
     });
   };
 
@@ -353,19 +408,47 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
             </span>
           </div>
 
-          {/* Badge */}
-          <div className="max-w-md">
-            <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1.5">
-              Eyebrow Badge Text
-            </label>
-            <Input
-              value={data.badge}
-              placeholder="Our Story"
-              onChange={(e) => handleChange('badge', e.target.value)}
-            />
-            <p className="text-[11px] text-[var(--color-slate)] mt-1">
-              Small gold pill badge above the headline (e.g. OUR STORY)
-            </p>
+          {/* Badge, Suffix & Watermark */}
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1.5">
+                Eyebrow Badge Text
+              </label>
+              <Input
+                value={data.badge ?? ''}
+                placeholder="Our Story"
+                onChange={(e) => handleChange('badge', e.target.value)}
+              />
+              <p className="text-[11px] text-[var(--color-slate)] mt-1">
+                Leave blank to hide badge prefix
+              </p>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1.5">
+                Badge Heritage Suffix
+              </label>
+              <Input
+                value={data.badgeSuffix ?? ''}
+                placeholder="· Heritage Craft"
+                onChange={(e) => handleChange('badgeSuffix', e.target.value)}
+              />
+              <p className="text-[11px] text-[var(--color-slate)] mt-1">
+                Shown beside badge (leave blank to omit)
+              </p>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1.5">
+                Background Watermark Text
+              </label>
+              <Input
+                value={data.watermarkText ?? ''}
+                placeholder="ANGELIKA"
+                onChange={(e) => handleChange('watermarkText', e.target.value)}
+              />
+              <p className="text-[11px] text-[var(--color-slate)] mt-1">
+                Subtle display watermark behind narrative
+              </p>
+            </div>
           </div>
 
           {/* 3-Part Headline */}
@@ -440,13 +523,17 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
               </button>
             </div>
 
-            {(data.storyParagraphs || []).map((para: string, idx: number) => (
-              <div key={idx} className="p-4 bg-white rounded-xl border border-[var(--color-whisper)] space-y-2 relative">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-gold)]">
-                    Paragraph {idx + 1}
-                  </span>
-                  {(data.storyParagraphs || []).length > 1 && (
+            {(data.storyParagraphs || []).length === 0 ? (
+              <div className="p-4 rounded-xl border border-dashed border-[var(--color-whisper)] bg-white text-xs text-[var(--color-slate)] text-center">
+                No story paragraphs. Click &quot;+ Add Paragraph&quot; to add one.
+              </div>
+            ) : (
+              (data.storyParagraphs || []).map((para: string, idx: number) => (
+                <div key={idx} className="p-4 bg-white rounded-xl border border-[var(--color-whisper)] space-y-2 relative">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-gold)]">
+                      Paragraph {idx + 1}
+                    </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveParagraph(idx)}
@@ -454,28 +541,144 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
                     >
                       Delete
                     </button>
-                  )}
+                  </div>
+                  <Textarea
+                    rows={3}
+                    value={para}
+                    placeholder={`Paragraph ${idx + 1} text...`}
+                    onChange={(e) => handleParagraphChange(idx, e.target.value)}
+                  />
                 </div>
-                <Textarea
-                  rows={3}
-                  value={para}
-                  placeholder={`Paragraph ${idx + 1} text...`}
-                  onChange={(e) => handleParagraphChange(idx, e.target.value)}
-                />
-              </div>
-            ))}
+              ))
+            )}
           </div>
 
-          {/* Quote */}
-          <div className="p-4 bg-white rounded-xl border border-[var(--color-whisper)]">
-            <label className="text-xs font-semibold text-[var(--color-ink)] block mb-1.5">
-              Brand / Founder Quote (Optional)
-            </label>
-            <Input
-              value={data.quote || ''}
-              placeholder='"Fashion that honors where you come from while embracing where you are going."'
-              onChange={(e) => handleChange('quote', e.target.value)}
-            />
+          {/* Quote & Founder Attribution (Synced with /about) */}
+          <div className="p-4 bg-white rounded-xl border border-[var(--color-whisper)] space-y-3">
+            <div>
+              <span className="text-xs font-bold text-[var(--color-ink)] block">
+                Portrait Quote Card & Founder Attribution
+              </span>
+              <span className="text-[11px] text-[var(--color-slate)]">
+                Displayed beneath the portrait on the homepage and synced live with the /about Founder Note. Clear quote to hide card.
+              </span>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-[var(--color-slate)] block mb-1">
+                Brand / Founder Quote (Optional)
+              </label>
+              <Input
+                value={data.quote ?? ''}
+                placeholder='"Fashion that honors where you come from while embracing where you are going."'
+                onChange={(e) => handleChange('quote', e.target.value)}
+              />
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-[var(--color-slate)] block mb-1">
+                  Founder Name
+                </label>
+                <Input
+                  value={data.founderName ?? ''}
+                  placeholder="Vidhya"
+                  onChange={(e) => handleChange('founderName', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[var(--color-slate)] block mb-1">
+                  Founder Role
+                </label>
+                <Input
+                  value={data.founderRole ?? ''}
+                  placeholder="Founder & Creative Director"
+                  onChange={(e) => handleChange('founderRole', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-[var(--color-slate)] block mb-1">
+                  Quote Card Brand Label
+                </label>
+                <Input
+                  value={data.quoteFooterBrand ?? ''}
+                  placeholder="Angelika Fashions"
+                  onChange={(e) => handleChange('quoteFooterBrand', e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Artisanal Provenance Pillars (3-Column Strip) */}
+          <div className="p-4 bg-white rounded-xl border border-[var(--color-whisper)] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-[var(--color-ink)] block">
+                  Artisanal Provenance Pillars ({(data.provenancePillars || []).length})
+                </span>
+                <span className="text-[11px] text-[var(--color-slate)]">
+                  The hairline metrics strip shown below the story narrative (e.g. 100% Handloom Silks, Karigar Master Weavers)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddPillar}
+                className="text-xs font-medium text-[var(--color-gold)] hover:underline"
+              >
+                + Add Pillar
+              </button>
+            </div>
+
+            {(data.provenancePillars || []).length === 0 ? (
+              <div className="p-3 rounded-lg border border-dashed border-[var(--color-whisper)] text-xs text-[var(--color-slate)] text-center">
+                Provenance strip hidden (0 pillars). Click &quot;+ Add Pillar&quot; to add one.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {(data.provenancePillars || []).map((pillar, idx) => (
+                  <div
+                    key={idx}
+                    className="grid sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-center p-2.5 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)]"
+                  >
+                    <Input
+                      value={pillar.value}
+                      placeholder="Value (e.g. 100%, Karigar)"
+                      onChange={(e) => handlePillarChange(idx, 'value', e.target.value)}
+                    />
+                    <Input
+                      value={pillar.label}
+                      placeholder="Label (e.g. Handloom Silks)"
+                      onChange={(e) => handlePillarChange(idx, 'label', e.target.value)}
+                    />
+                    <div className="flex items-center gap-1 justify-end">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMovePillar(idx, -1)}
+                        className="px-2 py-1 text-[11px] rounded border border-[var(--color-whisper)] bg-white disabled:opacity-40"
+                        title="Move Up"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === (data.provenancePillars || []).length - 1}
+                        onClick={() => handleMovePillar(idx, 1)}
+                        className="px-2 py-1 text-[11px] rounded border border-[var(--color-whisper)] bg-white disabled:opacity-40"
+                        title="Move Down"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePillar(idx)}
+                        className="px-2 py-1 text-[11px] rounded border border-rose-200 text-rose-600 bg-white hover:bg-rose-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </motion.div>
       )}
@@ -735,52 +938,87 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="space-y-4 bg-white p-6 sm:p-8 rounded-2xl border border-[var(--color-whisper)] shadow-xs"
+          className="relative overflow-hidden space-y-4 bg-[#F7F1E7] p-6 sm:p-8 rounded-2xl border border-[#D8C7A8] shadow-xs"
         >
-          <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-            {/* Left Photo */}
-            <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-lg bg-[var(--color-whisper)]">
+          {data.watermarkText && (
+            <div className="pointer-events-none select-none absolute -right-4 top-2 font-display text-6xl font-bold uppercase tracking-[0.18em] text-[#D8C5A3]/35 leading-none">
+              {data.watermarkText}
+            </div>
+          )}
+          <div className="relative z-10 grid lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+            {/* Left Photo + Quote */}
+            <div className="space-y-4">
               {data.image ? (
-                <Image
-                  src={data.image}
-                  alt={data.imageAlt || 'Vidhya in boutique'}
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
+                <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-lg bg-[var(--color-whisper)]">
+                  <Image
+                    src={data.image}
+                    alt={data.imageAlt || 'Vidhya in boutique'}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
               ) : null}
-              <div className="absolute -bottom-6 -right-6 w-40 h-40 rounded-full bg-[var(--color-gold)]/15 blur-2xl pointer-events-none" />
-              <div className="absolute -top-6 -left-6 w-40 h-40 rounded-full bg-[var(--color-gold)]/15 blur-2xl pointer-events-none" />
+              {data.quote && (
+                <div className="bg-[#FFFDF9] border border-[#C5B18C] p-4 space-y-2">
+                  <p className="font-display italic text-sm font-semibold text-[#1E1914]">
+                    {data.quote.replace(/^["“]|["”]$/g, '')}
+                  </p>
+                  {(data.founderName || data.founderRole || data.quoteFooterBrand) && (
+                    <div className="pt-2 border-t border-[#E6D9C2] flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#6B4E08]">
+                      <span>{[data.founderName, data.founderRole].filter(Boolean).join(' · ')}</span>
+                      <span>{data.quoteFooterBrand}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right Editorial Copy */}
             <div className="space-y-4">
-              <span className="inline-block px-3 py-1 rounded-full bg-[var(--color-gold-light)] text-[var(--color-gold)] text-xs font-semibold uppercase tracking-wider">
-                {data.badge || 'OUR STORY'}
-              </span>
+              {(data.badge || data.badgeSuffix) && (
+                <span className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] text-[#5C4308]">
+                  {[data.badge, data.badgeSuffix].filter(Boolean).join(' ')}
+                </span>
+              )}
 
-              <h2 className="font-display text-3xl sm:text-4xl font-medium text-[var(--color-ink)] leading-tight">
+              <h2 className="font-display text-3xl sm:text-4xl font-medium text-[#171310] leading-tight">
                 {data.headingPrefix}{' '}
-                <span className="text-gradient-gold">{data.headingHighlight}</span>
+                <span className="italic text-[#7A580D]">{data.headingHighlight}</span>
                 {data.headingSuffix}
               </h2>
 
-              <div className="space-y-3 text-[var(--color-slate)] text-sm sm:text-base leading-relaxed">
+              <div className="space-y-3 text-[#342D26] text-sm sm:text-base leading-relaxed">
                 {(data.storyParagraphs || []).map((para: string, i: number) => (
                   <p key={i}>{para}</p>
                 ))}
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-2 flex flex-wrap gap-3">
-                <div className="px-6 py-2.5 bg-[var(--color-gold)] hover:bg-[var(--color-gold-hover)] text-white text-xs font-semibold uppercase tracking-wider rounded-lg shadow-sm">
-                  {data.primaryCtaText || 'Read Our Story'}
+              {(data.provenancePillars || []).length > 0 && (
+                <div className="pt-3 pb-3 border-y border-[#D4C2A1] grid grid-cols-3 gap-3">
+                  {(data.provenancePillars || []).map((pillar, i) => (
+                    <div key={i} className={i > 0 ? 'border-l border-[#D4C2A1] pl-3' : undefined}>
+                      <div className="font-display text-lg font-bold text-[#171310]">{pillar.value}</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B4E08]">{pillar.label}</div>
+                    </div>
+                  ))}
                 </div>
+              )}
 
-                <div className="px-5 py-2.5 bg-[#0D6E3B] text-white text-xs font-semibold uppercase tracking-wider rounded-lg shadow-sm inline-flex items-center gap-2">
-                  <SocialIcon platform="whatsapp" size="sm" />
-                  <span>{data.whatsappCtaText || 'Chat with Vidhya'}</span>
-                </div>
+              {/* Action Buttons */}
+              <div className="pt-2 flex flex-wrap gap-3 items-center">
+                {data.primaryCtaText && (
+                  <div className="px-6 py-2.5 bg-[#1A1A1A] text-white text-xs font-semibold uppercase tracking-wider shadow-sm">
+                    {data.primaryCtaText} →
+                  </div>
+                )}
+
+                {data.whatsappCtaText && (
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#5C4308] border-b border-[#B8922E] pb-1 inline-flex items-center gap-2">
+                    <SocialIcon platform="whatsapp" size="sm" />
+                    <span>{data.whatsappCtaText}</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
