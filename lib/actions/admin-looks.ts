@@ -190,3 +190,128 @@ export async function deleteAdminLook(
   safeRevalidatePath('/');
   return { success: true };
 }
+
+export async function getAdminLooksWithHotspots(): Promise<{
+  success: boolean;
+  looks?: Array<{
+    id: string;
+    name: string;
+    lifestyle_image_url: string;
+    lifestyle_image_alt: string | null;
+    is_active: boolean;
+    display_order: number;
+    look_hotspots: Array<{
+      id: string;
+      product_id: string;
+      x_percent: number;
+      y_percent: number;
+      display_order: number;
+    }>;
+  }>;
+  products?: Array<{
+    id: string;
+    name: string;
+    slug: string;
+  }>;
+  error?: string;
+}> {
+  const auth = await requireAdminRole(CONTENT_ADMIN_ROLES);
+  if (!auth.authorized) {
+    return { success: false, error: auth.error || 'Unauthorized' };
+  }
+
+  if (!hasValidSupabaseConfig()) {
+    return { success: false, error: 'Database is not configured.' };
+  }
+
+  const [looksRes, productsRes] = await Promise.all([
+    supabaseAdmin
+      .from('looks')
+      .select(
+        'id, name, lifestyle_image_url, lifestyle_image_alt, is_active, display_order, look_hotspots(id, product_id, x_percent, y_percent, display_order)'
+      )
+      .order('display_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+    supabaseAdmin
+      .from('products')
+      .select('id, name, slug')
+      .eq('is_active', true)
+      .order('name', { ascending: true }),
+  ]);
+
+  if (looksRes.error) {
+    return { success: false, error: looksRes.error.message };
+  }
+
+  const looks = (looksRes.data || []).map((l: any, idx: number) => ({
+    id: l.id,
+    name: l.name || 'Curated Ensemble',
+    lifestyle_image_url: l.lifestyle_image_url || '',
+    lifestyle_image_alt: l.lifestyle_image_alt ?? null,
+    is_active: l.is_active !== false,
+    display_order: typeof l.display_order === 'number' ? l.display_order : idx,
+    look_hotspots: Array.isArray(l.look_hotspots)
+      ? [...l.look_hotspots]
+          .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0))
+          .map((h: any, hIdx: number) => ({
+            id: h.id || `hs-${hIdx}`,
+            product_id: h.product_id,
+            x_percent: Number(h.x_percent ?? 50),
+            y_percent: Number(h.y_percent ?? 50),
+            display_order: Number(h.display_order ?? hIdx),
+          }))
+      : [],
+  }));
+
+  const products = (productsRes.data || []).map((p: any) => ({
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+  }));
+
+  return { success: true, looks, products };
+}
+
+export async function reorderAdminLooks(
+  orderedIds: string[]
+): Promise<{ success: boolean; error?: string }> {
+  const auth = await requireAdminRole(CONTENT_ADMIN_ROLES);
+  if (!auth.authorized) {
+    return { success: false, error: auth.error || 'Unauthorized' };
+  }
+
+  if (!hasValidSupabaseConfig()) {
+    return { success: false, error: 'Database is not configured.' };
+  }
+
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+    return { success: false, error: 'Ordered look IDs are required.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  for (let i = 0; i < orderedIds.length; i++) {
+    const id = orderedIds[i];
+    if (!id) continue;
+    const { error } = await supabaseAdmin
+      .from('looks')
+      .update({ display_order: i, updated_at: nowIso })
+      .eq('id', id);
+    if (error) {
+      return { success: false, error: error.message };
+    }
+  }
+
+  await logAdminAction({
+    actorId: auth.userId,
+    action: 'reorder_looks',
+    entityType: 'look',
+    entityId: orderedIds[0] || null,
+    afterState: { orderedIds },
+  });
+
+  await syncLooksToSiteContent();
+  safeRevalidatePath('/admin/looks');
+  safeRevalidatePath('/admin/content');
+  safeRevalidatePath('/');
+  return { success: true };
+}

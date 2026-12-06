@@ -3,7 +3,34 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { CONTENT_ADMIN_ROLES, requireAdminApi } from '@/lib/supabase/admin-auth';
-import { createAdminLook, deleteAdminLook, updateAdminLook } from '@/lib/actions/admin-looks';
+import {
+  createAdminLook,
+  deleteAdminLook,
+  getAdminLooksWithHotspots,
+  reorderAdminLooks,
+  updateAdminLook,
+} from '@/lib/actions/admin-looks';
+
+export async function GET(request: NextRequest) {
+  const guard = await requireAdminApi(request, CONTENT_ADMIN_ROLES);
+  if (!guard.ok) return guard.response;
+
+  try {
+    const result = await getAdminLooksWithHotspots();
+    if (!result.success) {
+      return NextResponse.json(
+        { success: false, error: result.error || 'Failed to load looks' },
+        { status: 400, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+    return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Failed to load looks' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
+}
 
 export async function POST(request: NextRequest) {
   const guard = await requireAdminApi(request, CONTENT_ADMIN_ROLES);
@@ -33,6 +60,18 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
+
+    if (body?.action === 'reorder') {
+      const result = await reorderAdminLooks(body.ids || []);
+      if (!result.success) {
+        return NextResponse.json(
+          { success: false, error: result.error || 'Failed to reorder looks' },
+          { status: 400 }
+        );
+      }
+      return NextResponse.json(result);
+    }
+
     if (!body?.id) {
       return NextResponse.json(
         { success: false, error: 'Look ID is required' },
