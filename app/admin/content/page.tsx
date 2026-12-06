@@ -935,32 +935,56 @@ export default function AdminContentPage() {
                         Add, edit, delete, and reorder garment cards with Up / Down to set their exact display position on the homepage.
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const nextIdx = vpItems.length + 1;
-                        updateVpItems([
-                          ...vpItems,
-                          {
-                            id: `vp-${Date.now()}`,
-                            name: `Curated Ensemble ${nextIdx}`,
-                            category: 'Kurtis',
-                            price: 4999,
-                            originalPrice: 5999,
-                            discount: 17,
-                            image: '/images/products/kurti-ajrakh-1.jpg',
-                            slug: `curated-ensemble-${nextIdx}`,
-                            badge: "VIDHYA'S PICK",
-                          },
-                        ]);
-                      }}
-                      className="text-xs border-[var(--color-gold)] text-[var(--color-ink)] shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      Add Garment Card
-                    </Button>
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={async () => {
+                          try {
+                            const res = await fetch('/api/admin/content?livePicks=1', {
+                              headers: { 'Cache-Control': 'no-store' },
+                            });
+                            const json = await res.json().catch(() => null);
+                            if (res.ok && json?.success && Array.isArray(json.content?.['vidhyas-picks']?.items)) {
+                              updateVpItems(json.content['vidhyas-picks'].items);
+                              toast.success('Synced with current live homepage picks!');
+                            }
+                          } catch {
+                            toast.error('Failed to reload live picks');
+                          }
+                        }}
+                        className="text-xs text-[var(--color-slate)]"
+                      >
+                        Sync Live Picks
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const nextIdx = vpItems.length + 1;
+                          updateVpItems([
+                            ...vpItems,
+                            {
+                              id: `vp-${Date.now()}`,
+                              name: `Curated Ensemble ${nextIdx}`,
+                              category: 'Kurtis',
+                              price: 4999,
+                              originalPrice: 5999,
+                              discount: 17,
+                              image: '/images/products/kurti-ajrakh-1.jpg',
+                              slug: `curated-ensemble-${nextIdx}`,
+                              badge: "VIDHYA'S PICK",
+                            },
+                          ]);
+                        }}
+                        className="text-xs border-[var(--color-gold)] text-[var(--color-ink)] shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        Add Garment Card
+                      </Button>
+                    </div>
                   </div>
 
                   <div className="space-y-4">

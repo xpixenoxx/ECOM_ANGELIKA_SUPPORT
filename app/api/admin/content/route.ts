@@ -2,6 +2,7 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getSiteContent, updateSectionContent } from '@/lib/actions/site-content';
+import { getNewArrivals, getVidhyasPicks } from '@/lib/actions/homepage';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,55 @@ export async function GET(request: NextRequest) {
 
   try {
     const content = await getSiteContent();
+
+    const forceLiveVp = request.nextUrl.searchParams.get('livePicks') === '1';
+    const vp = content['vidhyas-picks'] as any;
+    const needsLiveVp = forceLiveVp || !vp?._updated_at || vp?.mode === 'database';
+    const na = content['new-arrivals'] as any;
+    const needsLiveNa = !na?._updated_at || na?.mode === 'auto';
+
+    if (needsLiveVp || needsLiveNa) {
+      const [liveVp, liveNa] = await Promise.all([
+        needsLiveVp ? getVidhyasPicks(8).catch(() => []) : Promise.resolve([]),
+        needsLiveNa ? getNewArrivals(8).catch(() => []) : Promise.resolve([]),
+      ]);
+
+      if (needsLiveVp && liveVp.length > 0) {
+        content['vidhyas-picks'] = {
+          ...(content['vidhyas-picks'] || {}),
+          items: liveVp.map((p) => ({
+            id: p.id,
+            name: p.name,
+            category: p.category?.name || 'Collection',
+            price: p.price,
+            originalPrice: p.compare_at_price ?? undefined,
+            discount: p.discount || 0,
+            image: p.images?.[0]?.url || '/images/placeholder.jpg',
+            slug: p.slug,
+            badge: "VIDHYA'S PICK",
+            isVidhyasPick: true,
+          })),
+        } as any;
+      }
+
+      if (needsLiveNa && liveNa.length > 0) {
+        content['new-arrivals'] = {
+          ...(content['new-arrivals'] || {}),
+          items: liveNa.map((p) => ({
+            id: p.id,
+            name: p.name,
+            category: p.category?.name || 'Collection',
+            price: p.price,
+            originalPrice: p.compare_at_price ?? undefined,
+            discount: p.discount || 0,
+            image: p.images?.[0]?.url || '/images/placeholder.jpg',
+            href: `/product/${p.slug}`,
+            isVidhyasPick: Boolean(p.is_vidyas_pick),
+          })),
+        } as any;
+      }
+    }
+
     return NextResponse.json({ success: true, content });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
