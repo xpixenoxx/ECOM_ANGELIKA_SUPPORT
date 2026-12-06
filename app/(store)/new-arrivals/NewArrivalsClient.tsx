@@ -431,13 +431,13 @@ export default function NewArrivalsClient({ initialContent }: { initialContent?:
         )}
 
         {/* Newsletter CTA */}
-        <section className="py-16 bg-[var(--color-ink)]">
+        <section className="py-16 bg-[var(--color-ink)] text-[#FAF8F5]">
           <div className="container-custom px-6">
             <ScrollReveal variant="fadeUp" className="max-w-3xl mx-auto text-center">
-              <h2 className="text-[var(--font-display)] text-3xl md:text-4xl font-medium text-[var(--color-white)] mb-4">
+              <h2 className="font-display text-3xl md:text-4xl font-medium text-[#FAF8F5] mb-4">
                 Never Miss a Drop
               </h2>
-              <p className="text-[var(--color-white)]/70 text-lg mb-8">
+              <p className="text-[#F3EEE8]/80 text-lg mb-8">
                 Get early access to new arrivals, exclusive pre-orders, and behind-the-scenes stories from our artisan partners.
               </p>
               <form

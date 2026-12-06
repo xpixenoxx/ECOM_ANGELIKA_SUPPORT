@@ -431,7 +431,7 @@ export function AdminShell({ children, initialRole, initialEmail }: AdminShellPr
                   aria-expanded={isUserMenuOpen}
                 >
                   <div className="w-8 h-8 rounded-full bg-[var(--color-gold-light)] flex items-center justify-center">
-                    <span className="text-[var(--font-display)] text-[var(--color-gold)] font-bold text-sm">
+                    <span className="font-display text-[var(--color-gold-text)] font-bold text-sm">
                       {displayEmail.charAt(0).toUpperCase()}
                     </span>
                   </div>

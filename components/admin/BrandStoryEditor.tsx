@@ -517,7 +517,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
               <button
                 type="button"
                 onClick={handleAddParagraph}
-                className="text-xs font-medium text-[var(--color-gold)] hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-[var(--color-gold-text)] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 + Add Paragraph
               </button>
@@ -621,7 +621,7 @@ export function BrandStoryEditor({ onCancel, onSaved }: BrandStoryEditorProps) {
               <button
                 type="button"
                 onClick={handleAddPillar}
-                className="text-xs font-medium text-[var(--color-gold)] hover:underline"
+                className="text-xs font-semibold text-[var(--color-gold-text)] hover:underline cursor-pointer"
               >
                 + Add Pillar
               </button>

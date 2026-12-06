@@ -694,7 +694,7 @@ export function VidhyasPicksPageEditor({
                 variant="outline"
                 size="sm"
                 onClick={handleAddProduct}
-                className="text-xs text-[var(--color-gold)] border-[var(--color-gold)] hover:bg-[var(--color-gold-light)]/20"
+                className="text-xs font-semibold bg-white text-[var(--color-ink)] border-[var(--color-gold)] hover:bg-[var(--color-gold-light)]/30"
               >
                 + Add Curated Piece
               </Button>

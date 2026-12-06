@@ -419,7 +419,7 @@ export function WholesalePageEditor({
               variant="outline"
               size="sm"
               onClick={handleAddBenefit}
-              className="text-xs border-[var(--color-gold)] text-[var(--color-gold-hover)] hover:bg-[var(--color-gold)]/10"
+              className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
             >
               + Add Benefit Card
             </Button>
@@ -650,7 +650,7 @@ export function WholesalePageEditor({
                 size="sm"
                 variant="outline"
                 onClick={handleAddTier}
-                className="text-xs border-[var(--color-gold)] text-[var(--color-gold-hover)]"
+                className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
               >
                 + Add Tier
               </Button>

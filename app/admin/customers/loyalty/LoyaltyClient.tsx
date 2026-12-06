@@ -425,7 +425,7 @@ export default function LoyaltyClient({
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <div className="w-8 h-8 rounded-full bg-[var(--color-gold-light)] flex items-center justify-center">
-                                <span className="text-[var(--font-display)] text-[var(--color-gold)] font-bold text-sm">
+                                <span className="font-display text-[var(--color-gold-text)] font-bold text-sm">
                                   {tx.profiles?.full_name?.charAt(0) || tx.profiles?.email?.charAt(0) || 'U'}
                                 </span>
                               </div>

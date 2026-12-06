@@ -322,7 +322,7 @@ export function CookiesPageEditor({
                 variant="outline"
                 size="sm"
                 onClick={handleAddSection}
-                className="text-xs border-[var(--color-gold)] text-[var(--color-gold)] hover:bg-[var(--color-gold)]/10"
+                className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
               >
                 + Add Section
               </Button>

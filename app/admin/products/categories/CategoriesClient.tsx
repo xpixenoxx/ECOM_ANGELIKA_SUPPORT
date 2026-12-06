@@ -462,7 +462,7 @@ export default function CategoriesClient({ initialCategories }: Props) {
           <p className="text-xs text-[var(--color-slate,#666666)] mt-1">Try adjusting your search query or add a new category.</p>
           <button
             onClick={openCreate}
-            className="mt-4 text-xs font-medium text-[var(--color-gold,#C9A84C)] hover:underline"
+            className="mt-4 text-xs font-semibold text-[var(--color-gold-text,#74590E)] hover:underline"
           >
             + Add New Category
           </button>

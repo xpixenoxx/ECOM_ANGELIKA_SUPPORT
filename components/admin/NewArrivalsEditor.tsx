@@ -398,7 +398,7 @@ export function NewArrivalsEditor({ onCancel, onSaved }: NewArrivalsEditorProps)
         <button
           type="button"
           onClick={handleAddItem}
-          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-dashed border-[var(--color-gold)] text-[var(--color-gold)] hover:bg-[var(--color-gold-light)]/30 transition-all flex items-center gap-1"
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-dashed border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold-light)]/30 transition-all flex items-center gap-1 cursor-pointer"
           title="Add another product card"
         >
           <span>+ Add Card</span>

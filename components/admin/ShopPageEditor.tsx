@@ -1100,7 +1100,7 @@ export function ShopPageEditor({
               <button
                 type="button"
                 onClick={handleAddNavigationItem}
-                className="text-xs text-[var(--color-gold)] hover:underline font-semibold"
+                className="text-xs text-[var(--color-gold-text)] hover:underline font-semibold cursor-pointer"
               >
                 + Add Collection Item
               </button>
@@ -1241,9 +1241,11 @@ export function ShopPageEditor({
                   </p>
                 </div>
                 <Button
+                  type="button"
+                  variant="primary"
                   size="sm"
                   onClick={handleAddProduct}
-                  className="text-xs bg-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold)]/90"
+                  className="text-xs text-[var(--color-ink)] font-semibold"
                 >
                   + Add New Product
                 </Button>

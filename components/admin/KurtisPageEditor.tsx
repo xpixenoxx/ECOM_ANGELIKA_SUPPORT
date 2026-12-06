@@ -1361,7 +1361,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                       <button
                         type="button"
                         onClick={handleAddHighlight}
-                        className="text-xs font-semibold text-[var(--color-gold)] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[var(--color-gold-text)] hover:underline cursor-pointer"
                       >
                         + Add Pillar
                       </button>

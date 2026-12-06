@@ -547,7 +547,7 @@ export function ContactPageEditor({
               variant="outline"
               size="sm"
               onClick={handleAddOption}
-              className="text-xs border-[var(--color-gold)] text-[var(--color-gold-hover)] hover:bg-[var(--color-gold)]/10"
+              className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
             >
               + Add Channel
             </Button>
@@ -786,7 +786,7 @@ export function ContactPageEditor({
                 size="sm"
                 variant="outline"
                 onClick={handleAddSubject}
-                className="text-xs text-[var(--color-gold-hover)] border-[var(--color-gold)]"
+                className="text-xs font-semibold bg-white text-[var(--color-ink)] border-[var(--color-gold)] hover:bg-[var(--color-gold)]/10"
               >
                 + Add Topic
               </Button>
@@ -839,7 +839,7 @@ export function ContactPageEditor({
                 size="sm"
                 variant="outline"
                 onClick={handleAddFaq}
-                className="text-xs border-[var(--color-gold)] text-[var(--color-gold-hover)]"
+                className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
               >
                 + Add FAQ
               </Button>
@@ -936,7 +936,7 @@ export function ContactPageEditor({
                 size="sm"
                 variant="outline"
                 onClick={handleAddReview}
-                className="text-xs border-[var(--color-gold)] text-[var(--color-gold-hover)]"
+                className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10"
               >
                 + Add Review
               </Button>

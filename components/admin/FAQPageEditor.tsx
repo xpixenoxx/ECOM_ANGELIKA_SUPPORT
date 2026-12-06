@@ -633,7 +633,7 @@ export function FAQPageEditor({
                 variant="outline"
                 size="sm"
                 onClick={handleAddCategory}
-                className="text-xs h-8 border-dashed border-[var(--color-gold)] text-[var(--color-gold-hover)] hover:bg-[var(--color-gold)]/10"
+                className="text-xs h-8 border-dashed border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 font-semibold"
               >
                 + Add Category
               </Button>
@@ -741,9 +741,10 @@ export function FAQPageEditor({
                   </h4>
                   <Button
                     type="button"
+                    variant="primary"
                     size="sm"
                     onClick={handleAddQuestion}
-                    className="text-xs bg-[var(--color-gold)]/20 text-[var(--color-gold-hover)] hover:bg-[var(--color-gold)]/30 font-semibold"
+                    className="text-xs text-[var(--color-ink)] font-semibold"
                   >
                     + Add Question
                   </Button>

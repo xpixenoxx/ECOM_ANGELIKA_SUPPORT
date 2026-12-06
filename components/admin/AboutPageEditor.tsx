@@ -855,9 +855,9 @@ export function AboutPageEditor({
               <button
                 type="button"
                 onClick={handleAddHighlight}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[var(--color-whisper)] text-xs font-semibold text-[var(--color-gold)] hover:border-[var(--color-gold)] transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[var(--color-gold)] text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 transition-colors cursor-pointer shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-[var(--color-gold-text)]" />
                 <span>Add Highlight</span>
               </button>
             </div>
@@ -1118,9 +1118,9 @@ export function AboutPageEditor({
               <button
                 type="button"
                 onClick={handleAddParagraph}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] text-xs font-semibold text-[var(--color-gold)] hover:border-[var(--color-gold)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[var(--color-gold)] text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-[var(--color-gold-text)]" />
                 <span>Add Paragraph</span>
               </button>
             </div>
@@ -1218,9 +1218,9 @@ export function AboutPageEditor({
               <button
                 type="button"
                 onClick={handleAddValueItem}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] text-xs font-semibold text-[var(--color-gold)] hover:border-[var(--color-gold)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[var(--color-gold)] text-xs font-semibold text-[var(--color-ink)] hover:bg-[var(--color-gold)]/10 transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 text-[var(--color-gold-text)]" />
                 <span>Add Tenet</span>
               </button>
             </div>

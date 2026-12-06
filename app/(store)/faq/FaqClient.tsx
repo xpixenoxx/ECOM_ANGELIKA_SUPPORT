@@ -116,7 +116,11 @@ export function FaqClient({ content }: FaqClientProps) {
                   }}
                   role="tab"
                   aria-selected={activeCategory === cat.id}
-                  className="gap-2 rounded-[var(--radius-full)] whitespace-nowrap cursor-pointer"
+                  className={
+                    activeCategory === cat.id
+                      ? 'gap-2 rounded-[var(--radius-full)] whitespace-nowrap cursor-pointer font-semibold text-[var(--color-ink)]'
+                      : 'gap-2 rounded-[var(--radius-full)] whitespace-nowrap cursor-pointer text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-[var(--color-gold-light)]/50'
+                  }
                 >
                   <span>{cat.icon}</span>
                   <span>{cat.label}</span>
@@ -176,16 +180,16 @@ export function FaqClient({ content }: FaqClientProps) {
             {/* Still need help */}
             {stillNeedHelp && (
               <motion.div
-                className="mt-12 p-8 bg-[var(--color-ink)] rounded-[var(--radius-2xl)] text-center"
+                className="mt-12 p-8 bg-[var(--color-ink)] text-[#FAF8F5] rounded-[var(--radius-2xl)] text-center"
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
               >
-                <h3 className="text-[var(--font-display)] text-2xl font-medium text-[var(--color-white)] mb-3">
+                <h3 className="font-display text-2xl font-medium text-[#FAF8F5] mb-3">
                   {stillNeedHelp.title}
                 </h3>
                 {stillNeedHelp.description && (
-                  <p className="text-[var(--color-white)]/70 mb-6 max-w-md mx-auto">
+                  <p className="text-[#F3EEE8]/80 mb-6 max-w-md mx-auto">
                     {stillNeedHelp.description}
                   </p>
                 )}
@@ -222,7 +226,12 @@ export function FaqClient({ content }: FaqClientProps) {
                     </Button>
                   )}
                   {stillNeedHelp.contactLink && (
-                    <Button variant="outline" size="lg" asChild>
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="border-[#F3EEE8]/40 text-[#FAF8F5] hover:bg-[#FAF8F5] hover:text-[var(--color-ink)] hover:border-[#FAF8F5]"
+                      asChild
+                    >
                       <a href={stillNeedHelp.contactLink}>
                         {stillNeedHelp.contactButtonText || 'Contact Form'}
                       </a>

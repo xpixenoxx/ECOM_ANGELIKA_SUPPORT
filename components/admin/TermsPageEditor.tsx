@@ -361,7 +361,7 @@ export function TermsPageEditor({
               variant="outline"
               size="sm"
               onClick={handleAddClause}
-              className="text-xs font-semibold border-[var(--color-gold)] text-[var(--color-gold)] hover:bg-[var(--color-gold-light)]/20 whitespace-nowrap"
+              className="text-xs font-semibold border-[var(--color-gold)] bg-white text-[var(--color-ink)] hover:bg-[var(--color-gold-light)]/30 whitespace-nowrap"
             >
               + Add Terms Clause
             </Button>

@@ -398,7 +398,7 @@ export default function ReviewsClient({ initialProducts, initialAllReviews, init
         {/* Top Header of rectangular add box */}
         <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-[var(--color-whisper)]">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-xs text-[var(--color-gold)] bg-[var(--color-gold-light)] px-2.5 py-1 rounded-md flex-shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-xs text-[var(--color-gold-text)] bg-[var(--color-gold-light)] px-2.5 py-1 rounded-md flex-shrink-0">
               <Plus className="w-3.5 h-3.5" />
               Add Review
             </span>
@@ -1119,8 +1119,8 @@ export default function ReviewsClient({ initialProducts, initialAllReviews, init
                         onClick={() => openInlineAdd(product)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer ${
                           addingProductId === product.id
-                            ? 'bg-[var(--color-gold)] text-white'
-                            : 'bg-white border border-[var(--color-whisper)] text-[var(--color-gold)] hover:border-[var(--color-gold)]'
+                            ? 'bg-[var(--color-gold)] text-[var(--color-ink)]'
+                            : 'bg-white border border-[var(--color-gold)] text-[var(--color-ink)] hover:bg-[var(--color-gold-light)]/30'
                         }`}
                       >
                         {addingProductId === product.id ? '✕ Close' : '+ Add Review'}
