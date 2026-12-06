@@ -51,24 +51,17 @@ function HeroAlignmentControl({
   hint,
   value,
   onChange,
-  compact = false,
 }: {
   title: string;
   hint: string;
   value: 'left' | 'center' | 'right';
   onChange: (alignment: 'left' | 'center' | 'right') => void;
-  compact?: boolean;
 }) {
   const activeBadge =
     HERO_ALIGNMENT_OPTIONS.find((opt) => opt.value === value)?.badgeLabel || '← Text on Left';
 
   return (
-    <div
-      className={cn(
-        'rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2',
-        compact ? 'p-3.5' : 'p-4'
-      )}
-    >
+    <div className="p-3.5 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <label className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[var(--color-gold)]" />
@@ -78,15 +71,14 @@ function HeroAlignmentControl({
           {activeBadge}
         </span>
       </div>
-      <div className={cn('grid grid-cols-3 gap-2 max-w-md', compact ? 'pt-0.5' : 'pt-1')}>
+      <div className="grid grid-cols-3 gap-2 max-w-md pt-0.5">
         {HERO_ALIGNMENT_OPTIONS.map((opt) => (
           <button
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              'px-3 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
-              compact ? 'py-2' : 'py-2.5',
+              'px-3 py-2 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
               value === opt.value
                 ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
                 : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
@@ -440,14 +432,6 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
             </label>
           </div>
 
-          {/* Hero Text Position on Screen (Default for All Slides): Left vs Center vs Right */}
-          <HeroAlignmentControl
-            title="Default Hero Text Position on Screen"
-            hint="Default text placement across all hero slides. You can also customize Left / Center / Right individually per slide image in the Slides tab."
-            value={formData.textAlignment || 'left'}
-            onChange={(alignment) => handleChange('textAlignment', alignment)}
-          />
-
           <div className="grid sm:grid-cols-2 gap-4">
             <Input
               label="Main Headline (Line 1)"
@@ -739,7 +723,6 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
                   {/* Per-Slide Hero Text Position on Screen */}
                   <HeroAlignmentControl
-                    compact
                     title={`Hero Text Position on Screen (Slide ${idx + 1})`}
                     hint={`Choose where the shared headline, description, badge, and CTA buttons sit on Slide ${idx + 1}.`}
                     value={img.textAlignment || formData.textAlignment || 'left'}

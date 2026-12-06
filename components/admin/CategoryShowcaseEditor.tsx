@@ -421,7 +421,7 @@ export function CategoryShowcaseEditor({ onCancel, onSaved }: CategoryShowcaseEd
             </Badge>
           </div>
           <p className="text-xs text-[var(--color-slate,#666666)] mt-0.5">
-            Manage the visual collection cards on the homepage (synced with Collections management). Use Move Up/Down to reorder, upload fresh photography, or add/delete cards freely.
+            Manage the visual collection cards on the homepage. Use Move Up/Down to reorder, upload fresh photography, or add/delete cards freely.
           </p>
         </div>
 

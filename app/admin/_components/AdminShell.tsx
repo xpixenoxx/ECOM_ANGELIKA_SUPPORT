@@ -70,7 +70,6 @@ const navigation = [
       { href: '/admin/products', label: 'Products', icon: Package, badge: null },
       { href: '/admin/products/reviews', label: 'Reviews', icon: Star, badge: null },
       { href: '/admin/products/categories', label: 'Categories', icon: Tag, badge: null },
-      { href: '/admin/products/collections', label: 'Collections', icon: Tag, badge: null },
       { href: '/admin/products/coupons', label: 'Coupons', icon: Ticket, badge: null },
       { href: '/admin/products/inventory', label: 'Inventory', icon: Package2, badge: null },
     ],
