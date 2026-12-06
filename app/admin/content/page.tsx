@@ -25,6 +25,8 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowLeft,
+  ArrowUp,
+  ArrowDown,
   X,
   Sparkles,
   BookOpen,
@@ -610,12 +612,22 @@ export default function AdminContentPage() {
     setInlineSaveStatus(null);
 
     try {
+      const payloadData =
+        editingSection === 'vidhyas-picks'
+          ? {
+              ...formData,
+              mode: formData['mode'] ?? 'custom',
+              items: Array.isArray(formData['items'])
+                ? formData['items']
+                : defaultMockContent['vidhyas-picks'].items,
+            }
+          : formData;
       const res = await fetch('/api/admin/content', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sectionId: editingSection,
-          data: formData,
+          data: payloadData,
         }),
       });
 
@@ -886,191 +898,209 @@ export default function AdminContentPage() {
               </div>
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-4">
+            {(() => {
+              const vpItems: any[] = Array.isArray(formData['items'])
+                ? (formData['items'] as any[])
+                : defaultMockContent['vidhyas-picks'].items;
+
+              const updateVpItems = (nextItems: any[]) => {
+                setFormData({
+                  ...formData,
+                  mode: formData['mode'] ?? 'custom',
+                  items: nextItems,
+                });
+              };
+
+              const moveVpItem = (index: number, direction: 'up' | 'down') => {
+                const targetIdx = direction === 'up' ? index - 1 : index + 1;
+                if (targetIdx < 0 || targetIdx >= vpItems.length) return;
+                const next = [...vpItems];
+                const current = next[index];
+                const target = next[targetIdx];
+                if (!current || !target) return;
+                next[index] = target;
+                next[targetIdx] = current;
+                updateVpItems(next);
+              };
+
+              return (
                 <div>
-                  <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                    Curated Garment Cards ({(Array.isArray(formData['items']) ? (formData['items'] as any[]) : defaultMockContent['vidhyas-picks'].items).length})
-                  </h3>
-                  <p className="text-xs text-[var(--color-slate)]">
-                    Featured couture ensembles showcased in this homepage block (switch to Curated Cards mode to render these on `/`)
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const currentItems = Array.isArray(formData['items'])
-                      ? (formData['items'] as any[])
-                      : defaultMockContent['vidhyas-picks'].items;
-                    const nextIdx = currentItems.length + 1;
-                    const items = [
-                      ...currentItems,
-                      {
-                        id: `vp-${Date.now()}`,
-                        name: `Curated Ensemble ${nextIdx}`,
-                        category: 'Kurtis',
-                        price: 4999,
-                        originalPrice: 5999,
-                        discount: 17,
-                        image: '/images/products/kurti-ajrakh-1.jpg',
-                        slug: `curated-ensemble-${nextIdx}`,
-                        badge: "VIDHYA'S PICK",
-                      },
-                    ];
-                    setFormData({ ...formData, mode: formData['mode'] ?? 'custom', items });
-                  }}
-                  className="text-xs border-[var(--color-gold)] text-[var(--color-ink)]"
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  Add Garment Card
-                </Button>
-              </div>
-
-              <div className="space-y-4">
-                {(Array.isArray(formData['items'])
-                  ? (formData['items'] as any[])
-                  : defaultMockContent['vidhyas-picks'].items
-                ).length === 0 && (
-                  <div className="p-6 rounded-xl border border-dashed border-[var(--color-whisper)] bg-white text-center text-xs text-[var(--color-slate)]">
-                    0 curated garment cards. Click &quot;Add Garment Card&quot; to add one, or save to show the seasonal update notice.
-                  </div>
-                )}
-                {(Array.isArray(formData['items'])
-                  ? (formData['items'] as any[])
-                  : defaultMockContent['vidhyas-picks'].items
-                ).map((item: any, i: number) => (
-                  <div
-                    key={i}
-                    className="p-4 border border-[var(--color-whisper)] rounded-xl bg-[var(--color-snow)]/40 space-y-4"
-                  >
-                    <div className="flex items-center justify-between border-b border-[var(--color-whisper)] pb-2">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)]">
-                        Garment #{i + 1}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          const currentItems = Array.isArray(formData['items'])
-                            ? (formData['items'] as any[])
-                            : defaultMockContent['vidhyas-picks'].items;
-                          const updated = currentItems.filter((_: any, idx: number) => idx !== i);
-                          setFormData({ ...formData, mode: formData['mode'] ?? 'custom', items: updated });
-                        }}
-                        className="text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 h-7 px-2"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 mr-1" />
-                        Remove
-                      </Button>
-                    </div>
-
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <Input
-                        label="Product Title"
-                        value={item.name || ''}
-                        onChange={(e) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], name: e.target.value };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
-                      <Input
-                        label="Category / Tag"
-                        value={item.category || ''}
-                        onChange={(e) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], category: e.target.value };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
-                      <Input
-                        label="Selling Price (₹)"
-                        type="number"
-                        value={item.price ?? ''}
-                        onChange={(e) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], price: Number(e.target.value) };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
-                      <Input
-                        label="Compare Price / MRP (₹)"
-                        type="number"
-                        value={item.originalPrice ?? ''}
-                        onChange={(e) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], originalPrice: e.target.value ? Number(e.target.value) : null };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
-                      <Input
-                        label="Product Slug"
-                        value={item.slug || ''}
-                        onChange={(e) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], slug: e.target.value };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
-                      <Input
-                        label="Badge Text"
-                        value={item.badge ?? "VIDHYA'S PICK"}
-                        onChange={(e) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], badge: e.target.value };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
-                    </div>
-
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
-                        Garment Image
-                      </label>
-                      <ImageUploadField
-                        imageUrl={item.image || ''}
-                        onChange={(url) => {
-                          const items = [
-                            ...(Array.isArray(formData['items'])
-                              ? (formData['items'] as any[])
-                              : defaultMockContent['vidhyas-picks'].items),
-                          ];
-                          items[i] = { ...items[i], image: url };
-                          setFormData({ ...formData, items });
-                        }}
-                      />
+                      <h3 className="font-semibold text-sm text-[var(--color-ink)]">
+                        Curated Garment Cards ({vpItems.length})
+                      </h3>
+                      <p className="text-xs text-[var(--color-slate)]">
+                        Add, edit, delete, and reorder garment cards with Up / Down to set their exact display position on the homepage.
+                      </p>
                     </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const nextIdx = vpItems.length + 1;
+                        updateVpItems([
+                          ...vpItems,
+                          {
+                            id: `vp-${Date.now()}`,
+                            name: `Curated Ensemble ${nextIdx}`,
+                            category: 'Kurtis',
+                            price: 4999,
+                            originalPrice: 5999,
+                            discount: 17,
+                            image: '/images/products/kurti-ajrakh-1.jpg',
+                            slug: `curated-ensemble-${nextIdx}`,
+                            badge: "VIDHYA'S PICK",
+                          },
+                        ]);
+                      }}
+                      className="text-xs border-[var(--color-gold)] text-[var(--color-ink)] shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      Add Garment Card
+                    </Button>
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  <div className="space-y-4">
+                    {vpItems.length === 0 && (
+                      <div className="p-6 rounded-xl border border-dashed border-[var(--color-whisper)] bg-white text-center text-xs text-[var(--color-slate)]">
+                        0 curated garment cards. Click &quot;Add Garment Card&quot; to add one, or save to show the seasonal update notice.
+                      </div>
+                    )}
+                    {vpItems.map((item: any, i: number) => (
+                      <div
+                        key={item.id || i}
+                        className="p-4 border border-[var(--color-whisper)] rounded-xl bg-[var(--color-snow)]/40 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-whisper)] pb-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <span className="w-6 h-6 rounded-full bg-[var(--color-ink)] text-white text-[11px] font-bold flex items-center justify-center">
+                              {i + 1}
+                            </span>
+                            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)]">
+                              Position #{i + 1}
+                            </span>
+                            {item.name && (
+                              <span className="text-xs font-medium text-[var(--color-ink)] truncate max-w-[200px]">
+                                — {item.name}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => moveVpItem(i, 'up')}
+                              disabled={i === 0}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white hover:bg-[var(--color-whisper)] text-[var(--color-ink)] border border-[var(--color-whisper)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                              title="Move card up"
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                              <span>Up</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveVpItem(i, 'down')}
+                              disabled={i === vpItems.length - 1}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white hover:bg-[var(--color-whisper)] text-[var(--color-ink)] border border-[var(--color-whisper)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                              title="Move card down"
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                              <span>Down</span>
+                            </button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                updateVpItems(vpItems.filter((_: any, idx: number) => idx !== i));
+                              }}
+                              className="text-xs text-rose-500 hover:text-rose-700 hover:bg-rose-50 h-7 px-2 ml-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 mr-1" />
+                              Remove
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <Input
+                            label="Product Title"
+                            value={item.name || ''}
+                            onChange={(e) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], name: e.target.value };
+                              updateVpItems(items);
+                            }}
+                          />
+                          <Input
+                            label="Category / Tag"
+                            value={item.category || ''}
+                            onChange={(e) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], category: e.target.value };
+                              updateVpItems(items);
+                            }}
+                          />
+                          <Input
+                            label="Selling Price (₹)"
+                            type="number"
+                            value={item.price ?? ''}
+                            onChange={(e) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], price: Number(e.target.value) };
+                              updateVpItems(items);
+                            }}
+                          />
+                          <Input
+                            label="Compare Price / MRP (₹)"
+                            type="number"
+                            value={item.originalPrice ?? ''}
+                            onChange={(e) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], originalPrice: e.target.value ? Number(e.target.value) : null };
+                              updateVpItems(items);
+                            }}
+                          />
+                          <Input
+                            label="Product Slug"
+                            value={item.slug || ''}
+                            onChange={(e) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], slug: e.target.value };
+                              updateVpItems(items);
+                            }}
+                          />
+                          <Input
+                            label="Badge Text"
+                            value={item.badge ?? "VIDHYA'S PICK"}
+                            onChange={(e) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], badge: e.target.value };
+                              updateVpItems(items);
+                            }}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                            Garment Image
+                          </label>
+                          <ImageUploadField
+                            imageUrl={item.image || ''}
+                            onChange={(url) => {
+                              const items = [...vpItems];
+                              items[i] = { ...items[i], image: url };
+                              updateVpItems(items);
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </CardContent>
         </Card>
       );
