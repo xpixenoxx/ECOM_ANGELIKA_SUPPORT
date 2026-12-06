@@ -204,12 +204,16 @@ export function Footer({
     youtube: socialYoutube,
   };
 
-  const rawSocials: FooterSocialItem[] =
-    Array.isArray(content?.socialLinks) && content.socialLinks.length > 0
-      ? content.socialLinks
-      : DEFAULT_SOCIAL_LINKS;
+  const hasSavedFooterSocials =
+    Boolean((content as any)?._updated_at) && Array.isArray(content?.socialLinks);
 
-  const resolvedSocials = rawSocials
+  const rawSocials: FooterSocialItem[] = hasSavedFooterSocials
+    ? content!.socialLinks!
+    : Array.isArray(content?.socialLinks) && content.socialLinks.length > 0
+    ? content.socialLinks
+    : DEFAULT_SOCIAL_LINKS;
+
+  const resolvedSocials: FooterSocialItem[] = rawSocials
     .filter((s) => s.enabled !== false)
     .map((s) => {
       const key = (s.icon || s.platform || '').toLowerCase();
@@ -217,49 +221,19 @@ export function Footer({
       if (href.includes('919876543210')) {
         href = fallbackWaHref;
       }
-      if (key === 'youtube' && (!href || href === 'https://youtube.com/angelikafashions')) {
-        href = fallbackYtHref;
-      }
-      if (socialOverrideByPlatform[key]) {
+      if (!href && socialOverrideByPlatform[key]) {
         href = socialOverrideByPlatform[key]!;
       }
-      // Drop generic placeholder Facebook URL unless explicitly configured in store settings
-      if (href === 'https://facebook.com/angelikafashions') {
-        href = '';
+      if (!href && key === 'youtube') {
+        href = fallbackYtHref;
       }
-      return { ...s, _key: key, href };
+      return { ...s, href };
     })
     .filter((s) => Boolean(s.href));
 
-  // Ensure Instagram, WhatsApp, and YouTube are always present in consistent brand order
-  const activeSocialsMap = new Map<string, FooterSocialItem>();
-  for (const item of resolvedSocials) {
-    if (!activeSocialsMap.has(item._key)) {
-      activeSocialsMap.set(item._key, item);
-    }
-  }
-  for (const fallback of DEFAULT_SOCIAL_LINKS) {
-    const key = fallback.platform.toLowerCase();
-    if (!activeSocialsMap.has(key)) {
-      activeSocialsMap.set(key, {
-        ...fallback,
-        href:
-          key === 'whatsapp'
-            ? fallbackWaHref
-            : key === 'youtube'
-            ? fallbackYtHref
-            : socialOverrideByPlatform[key] || fallback.href,
-      });
-    }
-  }
-
-  const orderedPlatforms = ['instagram', 'whatsapp', 'youtube'];
-  const activeSocials: FooterSocialItem[] = [
-    ...orderedPlatforms.map((k) => activeSocialsMap.get(k)).filter((v): v is FooterSocialItem => Boolean(v)),
-    ...Array.from(activeSocialsMap.entries())
-      .filter(([k]) => !orderedPlatforms.includes(k))
-      .map(([, v]) => v),
-  ];
+  // When customized in Admin, respect the exact channels, toggles, URLs, and order saved.
+  // Only fall back to default channels if Footer social links have never been saved.
+  const activeSocials: FooterSocialItem[] = resolvedSocials;
 
   const resolvedPaymentOptions: FooterPaymentOptions = {
     ...DEFAULT_PAYMENT_OPTIONS,

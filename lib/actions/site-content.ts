@@ -1558,7 +1558,16 @@ export async function updateSectionContent(
         entityType: 'content_block',
         entityId: sectionId,
       });
+      if (sectionId === 'footer' || sectionId === 'hero') {
+        try {
+          const { invalidateStoreShellCache } = await import('./store-settings');
+          await invalidateStoreShellCache();
+        } catch {
+          // Non-blocking
+        }
+      }
       safeRevalidateTag('site-content');
+      safeRevalidatePath('/', 'layout');
       safeRevalidatePath('/');
       safeRevalidatePath('/admin/content');
       safeRevalidatePath('/admin/products/collections');
