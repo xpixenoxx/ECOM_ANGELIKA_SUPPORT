@@ -196,6 +196,7 @@ export async function saveHomepageHeroData(
       }
     }
     if (Array.isArray(data.backgroundImages)) {
+      const normalizedSlides = [];
       for (const img of data.backgroundImages) {
         if (img?.url && !SafeUrlOrPathSchema.safeParse(img.url).success) {
           return { success: false, error: `Invalid or unsafe image URL: ${img.url}` };
@@ -206,7 +207,14 @@ export async function saveHomepageHeroData(
         if (img?.secondaryCtaLink && !SafeUrlOrPathSchema.safeParse(img.secondaryCtaLink).success) {
           return { success: false, error: `Invalid or unsafe secondary CTA link in slide: ${img.secondaryCtaLink}` };
         }
+        if (img?.url) {
+          normalizedSlides.push({
+            url: img.url,
+            ...(img.alt ? { alt: img.alt } : {}),
+          });
+        }
       }
+      data.backgroundImages = normalizedSlides;
     }
     if (Array.isArray(data.navigation)) {
       for (const navItem of data.navigation) {

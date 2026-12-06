@@ -292,27 +292,16 @@ export default function HomePageClient({
     : (heroContent.secondaryCtaText || "Vidhya's Picks");
   const rawSecondaryCtaLink = heroData?.secondaryCtaLink?.trim() || heroContent.secondaryCtaLink || '/vidhyas-picks';
 
-  // Active slide specific content (falls back to hero defaults if slide does not explicitly override)
-  const currentSlide = (heroImages[activeSlide] as any) || heroImages[0] || {};
-  const currentAlignment: 'left' | 'right' | 'center' = currentSlide?.textAlignment || heroAlignment;
+  // Unified hero typography, alignment & CTA content shared across ALL hero slide images
+  const currentAlignment: 'left' | 'right' | 'center' = heroAlignment;
 
-  const currentHeadlinePrimary = typeof currentSlide?.headline === 'string'
-    ? currentSlide.headline.trim()
-    : rawHeadline;
-  const currentHeadlineHighlight = typeof currentSlide?.headlineHighlight === 'string'
-    ? currentSlide.headlineHighlight.trim()
-    : rawHighlight;
-  const currentSubtitle = typeof currentSlide?.subtitle === 'string'
-    ? currentSlide.subtitle.trim()
-    : rawSubtitle;
-  const currentPrimaryCtaText = typeof currentSlide?.primaryCtaText === 'string'
-    ? currentSlide.primaryCtaText.trim()
-    : rawPrimaryCtaText;
-  const currentPrimaryCtaLink = currentSlide?.primaryCtaLink?.trim() || rawPrimaryCtaLink;
-  const currentSecondaryCtaText = typeof currentSlide?.secondaryCtaText === 'string'
-    ? currentSlide.secondaryCtaText.trim()
-    : rawSecondaryCtaText;
-  const currentSecondaryCtaLink = currentSlide?.secondaryCtaLink?.trim() || rawSecondaryCtaLink;
+  const currentHeadlinePrimary = rawHeadline;
+  const currentHeadlineHighlight = rawHighlight;
+  const currentSubtitle = rawSubtitle;
+  const currentPrimaryCtaText = rawPrimaryCtaText;
+  const currentPrimaryCtaLink = rawPrimaryCtaLink;
+  const currentSecondaryCtaText = rawSecondaryCtaText;
+  const currentSecondaryCtaLink = rawSecondaryCtaLink;
 
   const hasAnyText = Boolean(
     (showBadge && (badgeText || badgeTagline)) ||
@@ -400,7 +389,7 @@ export default function HomePageClient({
           >
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${activeSlide}-${currentAlignment}`}
+                key={currentAlignment}
                 className={cn(
                   "max-w-lg lg:max-w-xl transition-all duration-500 flex flex-col",
                   currentAlignment === 'left'
@@ -427,13 +416,19 @@ export default function HomePageClient({
                     )}
                   >
                     {badgeText && (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/95 drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
-                        <span aria-hidden="true" className="text-[var(--color-gold-light)]">★</span>
-                        <span>{badgeText}</span>
+                      <span
+                        style={{ color: '#FFFFFF' }}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.3em] text-white drop-shadow-[0_1px_8px_rgba(0,0,0,0.85)]"
+                      >
+                        <span aria-hidden="true" style={{ color: '#F5EBCC' }}>★</span>
+                        <span style={{ color: '#FFFFFF' }}>{badgeText}</span>
                       </span>
                     )}
                     {badgeTagline && (
-                      <span className="text-[11px] font-medium tracking-[0.14em] text-[#EBD6A7] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
+                      <span
+                        style={{ color: '#EBD6A7' }}
+                        className="text-[11px] font-medium tracking-[0.14em] text-[#EBD6A7] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"
+                      >
                         {badgeTagline}
                       </span>
                     )}
