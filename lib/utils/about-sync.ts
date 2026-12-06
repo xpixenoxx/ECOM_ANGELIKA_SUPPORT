@@ -154,7 +154,7 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
       ? about.founderNote.founderRole.trim()
       : roleCandidates.sort((a, b) => b.ts - a.ts)[0]?.role || 'Founder & Creative Director';
 
-  // 3. Resolve Story Paragraphs & Quote: pick newer between brand-story and about-page
+  // 3. Resolve Story Paragraphs & Quote: pick newest across brand-story, about-page, and designer-vidhya-page
   const bsParagraphs =
     Array.isArray(bs?.storyParagraphs)
       ? bs.storyParagraphs
@@ -163,14 +163,26 @@ export function resolveSyncedFounderProfile(siteContent?: SiteContent | null): S
       : [];
   const hasExplicitAboutParagraphs = Array.isArray(about?.founderNote?.storyParagraphs);
   const aboutParagraphs = hasExplicitAboutParagraphs ? about!.founderNote!.storyParagraphs : [];
+  const hasExplicitDesignerParagraphs = Array.isArray(designer?.story?.paragraphs);
+  const designerParagraphs = hasExplicitDesignerParagraphs ? designer!.story!.paragraphs : [];
 
   const bsIsNewerThanAbout = bsTs > aboutTs && bsTs > 0;
-  const resolvedParagraphs = bsIsNewerThanAbout
+  const designerIsNewestParagraphs =
+    hasExplicitDesignerParagraphs &&
+    designerTs > 0 &&
+    designerTs > bsTs &&
+    designerTs > aboutTs;
+
+  const resolvedParagraphs = designerIsNewestParagraphs
+    ? designerParagraphs
+    : bsIsNewerThanAbout
     ? bsParagraphs
     : hasExplicitAboutParagraphs && (aboutTs > 0 || aboutParagraphs.length > 0)
     ? aboutParagraphs
     : bsParagraphs.length > 0
     ? bsParagraphs
+    : designerParagraphs.length > 0
+    ? designerParagraphs
     : DEFAULT_SITE_CONTENT['about-page']!.founderNote.storyParagraphs;
 
   const hasExplicitAboutQuote = typeof about?.founderNote?.quote === 'string';

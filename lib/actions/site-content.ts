@@ -1300,10 +1300,22 @@ export async function updateSectionContent(
               updated_by: auth.userId,
             };
 
+            let peerErr: { message?: string } | null = null;
             if (peerExisting?.id) {
-              await supabaseAdmin.from('content_blocks').update(peerPayload).eq('id', peerExisting.id);
+              const res = await supabaseAdmin.from('content_blocks').update(peerPayload).eq('id', peerExisting.id);
+              peerErr = res.error;
             } else {
-              await supabaseAdmin.from('content_blocks').insert(peerPayload);
+              const res = await supabaseAdmin.from('content_blocks').insert(peerPayload);
+              peerErr = res.error;
+            }
+
+            if (peerErr && (peerErr.message?.includes('content_blocks_type_check') || peerErr.message?.includes('check constraint'))) {
+              const safePayload = { ...peerPayload, type: 'text_block' };
+              if (peerExisting?.id) {
+                await supabaseAdmin.from('content_blocks').update(safePayload).eq('id', peerExisting.id);
+              } else {
+                await supabaseAdmin.from('content_blocks').insert(safePayload);
+              }
             }
           };
 
@@ -1438,6 +1450,9 @@ export async function updateSectionContent(
             }
           } else if (sectionId === 'designer-vidhya-page') {
             const st = normalizedData?.story || {};
+            const designerParagraphs = Array.isArray(st.paragraphs)
+              ? st.paragraphs
+              : existingBrand.storyParagraphs;
             const authorLine = [st.designerName, st.designerRole].filter(Boolean).join(', ');
             const syncedAbout = {
               ...existingAbout,
@@ -1447,21 +1462,28 @@ export async function updateSectionContent(
                 ...(st.designerName ? { founderName: st.designerName } : {}),
                 ...(st.designerRole ? { founderRole: st.designerRole } : {}),
                 ...(authorLine ? { quoteAuthor: `— ${authorLine}` } : {}),
+                ...(Array.isArray(st.paragraphs) ? { storyParagraphs: designerParagraphs } : {}),
               },
             };
             updatedContent['about-page'] = syncedAbout;
             await upsertPeerBlock('about-page', 'text_block', 'about-page', syncedAbout as unknown as Record<string, unknown>);
 
-            if (st.image || st.designerName || st.designerRole) {
+            if (st.image || st.designerName || st.designerRole || Array.isArray(st.paragraphs)) {
               const syncedBrand = {
                 ...existingBrand,
                 ...(st.image ? { image: st.image } : {}),
                 ...(st.designerName ? { founderName: st.designerName } : {}),
                 ...(st.designerRole ? { founderRole: st.designerRole } : {}),
+                ...(Array.isArray(st.paragraphs)
+                  ? {
+                      storyParagraphs: designerParagraphs,
+                      story: (designerParagraphs || []).join('\n\n'),
+                    }
+                  : {}),
                 primaryCtaLink: existingBrand.primaryCtaLink ?? '/about',
               };
               updatedContent['brand-story'] = syncedBrand;
-              await upsertPeerBlock('brand-story', 'split_layout', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
+              await upsertPeerBlock('brand-story', 'text_block', 'Brand Story ("Crafted with Love")', syncedBrand as unknown as Record<string, unknown>);
             }
           }
         } catch {
