@@ -335,29 +335,27 @@ export default function NewArrivalsClient({ initialContent }: { initialContent?:
       {/* Product Grid */}
       <section className="py-10 bg-[var(--color-white)]">
         <div className="max-w-[1560px] mx-auto px-4 sm:px-6">
-          <ScrollReveal variant="fadeUp" delay={0.3}>
-            {viewMode === 'grid' ? (
-              <StaggerGrid
-                items={paginatedProducts}
-                renderItem={(product, index) => (
-                  <StaggerItem key={product.id} variant="scale" style={{ transitionDelay: `${index * 0.03}s` }}>
-                    <ProductCardGrid product={product} />
-                  </StaggerItem>
-                )}
-                columns={4}
-                gap={0}
-                className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full"
-              />
-            ) : (
-              <StaggerContainer variant="default" className="space-y-4">
-                {paginatedProducts.map((product, index) => (
-                  <StaggerItem key={product.id} variant="slide" style={{ transitionDelay: `${index * 0.03}s` }}>
-                    <ProductCardList product={product} />
-                  </StaggerItem>
-                ))}
-              </StaggerContainer>
-            )}
-          </ScrollReveal>
+          {viewMode === 'grid' ? (
+            <StaggerGrid
+              items={paginatedProducts}
+              renderItem={(product, index) => (
+                <StaggerItem key={product.id} variant="scale" style={{ transitionDelay: `${index * 0.03}s` }}>
+                  <ProductCardGrid product={product} />
+                </StaggerItem>
+              )}
+              columns={4}
+              gap={0}
+              className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full"
+            />
+          ) : (
+            <StaggerContainer variant="default" className="space-y-4">
+              {paginatedProducts.map((product, index) => (
+                <StaggerItem key={product.id} variant="slide" style={{ transitionDelay: `${index * 0.03}s` }}>
+                  <ProductCardList product={product} />
+                </StaggerItem>
+              ))}
+            </StaggerContainer>
+          )}
 
             {paginatedProducts.length === 0 && (
               <ScrollReveal variant="fadeUp" className="text-center py-16">

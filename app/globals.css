@@ -258,7 +258,8 @@
     max-width: var(--container-max, 1528px);
     margin-left: auto;
     margin-right: auto;
-    padding: 48px 24px;
+    padding-left: 24px;
+    padding-right: 24px;
   }
 
   /* --- Add to Cart smooth slide-up white transform --- */

@@ -22,8 +22,8 @@ interface ScrollRevealProps extends Omit<HTMLMotionProps<'div'>, 'initial' | 'an
 export function ScrollReveal({
   children,
   variant = 'fadeUp',
-  threshold = 0.1,
-  rootMargin = '0px 0px -50px 0px',
+  threshold = 0.01,
+  rootMargin = '0px 0px 40px 0px',
   triggerOnce = true,
   delay = 0,
   className,

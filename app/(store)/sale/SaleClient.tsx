@@ -347,80 +347,82 @@ export default function SaleClient({ initialContent }: { initialContent?: SalePa
   return (
     <div className="min-h-screen bg-[var(--color-white)]">
       {/* Hero Section */}
-      <section className="relative py-16 md:py-24 bg-gradient-to-b from-[var(--color-gold)]/5 via-[var(--color-white)] to-[var(--color-white)] border-b border-[var(--color-whisper)]">
+      <section className="relative py-8 md:py-10 bg-gradient-to-b from-[var(--color-gold)]/5 via-[var(--color-white)] to-[var(--color-white)] border-b border-[var(--color-whisper)]">
         <div className="container-custom px-6">
-          <ScrollReveal variant="fadeUp" className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div className="max-w-2xl">
-              <span className="inline-block px-4 py-1 bg-[var(--color-error)] text-[var(--color-white)] text-sm font-semibold rounded-[var(--radius-full)] mb-4 animate-pulse">
+              <span className="inline-block px-4 py-1 bg-[var(--color-error)] text-[var(--color-white)] text-sm font-semibold rounded-[var(--radius-full)] mb-3 animate-pulse">
                 {header.badge || 'SALE ON NOW'}
               </span>
-              <h1 className="text-[var(--font-display)] text-4xl md:text-6xl font-medium text-[var(--color-ink)] leading-tight mb-4">
+              <h1 className="text-[var(--font-display)] text-3xl md:text-5xl font-medium text-[var(--color-ink)] leading-tight mb-2">
                 {renderTitle()}
               </h1>
-              <p className="text-[var(--color-slate)] text-lg mb-6">
+              <p className="text-[var(--color-slate)] text-base md:text-lg mb-0">
                 {header.description}
               </p>
-              <div className="flex flex-wrap items-center gap-4 text-sm">
-                <div className="flex items-center gap-2 bg-[var(--color-gold-light)] px-4 py-2 rounded-[var(--radius-full)]">
-                  <svg className="h-5 w-5 text-[var(--color-gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                  </svg>
-                  <span className="font-medium text-[var(--color-gold)]">
-                    Total Savings: ₹{savingsTotal.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-[var(--color-slate)]">
-                  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <circle cx="12" cy="12" r="10" />
-                    <path d="M12 6v6l4 2" />
-                  </svg>
-                  <span>{header.freeShippingThresholdText || 'Free shipping on orders ₹2,999+'}</span>
-                </div>
-              </div>
             </div>
 
-            {/* Sale Events */}
-            <div className="flex flex-col gap-3 w-full lg:w-80">
+            <div className="flex flex-wrap items-center gap-3 text-sm shrink-0">
+              <div className="flex items-center gap-2 bg-[var(--color-gold-light)] px-4 py-2 rounded-[var(--radius-full)]">
+                <svg className="h-5 w-5 text-[var(--color-gold)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+                <span className="font-medium text-[var(--color-gold)]">
+                  Total Savings: ₹{savingsTotal.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-[var(--color-slate)]">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 6v6l4 2" />
+                </svg>
+                <span>{header.freeShippingThresholdText || 'Free shipping on orders ₹2,999+'}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Sale Events */}
+          {events.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
               {events.map((event, index) => (
-                <ScrollReveal
+                <div
                   key={event.title || index}
-                  variant="slideUp"
-                  delay={0.2 + index * 0.1}
-                  className="p-5 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-xl)] hover:shadow-[var(--shadow-lg)] transition-shadow"
+                  className="p-4 bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-xl)] hover:shadow-[var(--shadow-lg)] transition-shadow flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <Badge
-                      variant={
-                        event.badge === 'ENDS SOON' ? 'error' : event.badge === 'FINAL DAYS' ? 'warning' : 'outline'
-                      }
-                      className="text-xs"
-                    >
-                      {event.badge}
-                    </Badge>
-                    <SaleCountdown endDate={event.endDate} />
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <Badge
+                        variant={
+                          event.badge === 'ENDS SOON' ? 'error' : event.badge === 'FINAL DAYS' ? 'warning' : 'outline'
+                        }
+                        className="text-xs"
+                      >
+                        {event.badge}
+                      </Badge>
+                      <SaleCountdown endDate={event.endDate} />
+                    </div>
+                    <h3 className="text-[var(--font-display)] text-base font-medium text-[var(--color-ink)] mb-1">
+                      {event.title}
+                    </h3>
+                    <p className="text-xs text-[var(--color-slate)] mb-3">{event.description}</p>
                   </div>
-                  <h3 className="text-[var(--font-display)] text-base font-medium text-[var(--color-ink)] mb-1">
-                    {event.title}
-                  </h3>
-                  <p className="text-xs text-[var(--color-slate)] mb-3">{event.description}</p>
                   <MagneticButton variant="outline" size="sm" className="w-full" strength={0.3} asChild>
                     <Link href={event.link || `/sale?event=${event.title.toLowerCase().replace(/\s+/g, '-')}`}>
                       Shop This Event
                     </Link>
                   </MagneticButton>
-                </ScrollReveal>
+                </div>
               ))}
             </div>
-          </ScrollReveal>
+          )}
         </div>
       </section>
 
       {/* Filters Bar — Non-sticky on mobile to keep viewport unobstructed */}
-      <section className="py-3.5 sm:py-5 bg-[var(--color-white)] border-b border-[var(--color-whisper)] lg:sticky lg:top-[72px] z-10">
+      <section className="py-3 bg-[var(--color-white)] border-b border-[var(--color-whisper)] lg:sticky lg:top-[72px] z-10">
         <div className="container-custom px-4 sm:px-6">
           <motion.div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-            <ScrollReveal variant="fadeUp" delay={0.1}>
-              <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto scrollbar-none pb-0.5">
+            <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto scrollbar-none pb-0.5">
                 {categoriesList.map((cat) => {
                   const count = allProducts.filter((p) => {
                     if (cat === 'Up to 30% Off') return p.discount <= 30;
@@ -451,8 +453,7 @@ export default function SaleClient({ initialContent }: { initialContent?: SalePa
                     </MagneticButton>
                   );
                 })}
-              </div>
-            </ScrollReveal>
+            </div>
 
             <div className="flex items-center gap-3">
               <div className="hidden sm:flex items-center gap-2">
@@ -517,43 +518,39 @@ export default function SaleClient({ initialContent }: { initialContent?: SalePa
       </section>
 
       {/* Results Count */}
-      <section className="py-4 bg-[var(--color-white)] border-b border-[var(--color-whisper)]">
+      <section className="py-2.5 bg-[var(--color-white)] border-b border-[var(--color-whisper)]">
         <div className="container-custom px-6">
-          <ScrollReveal variant="fadeUp" delay={0.2}>
-            <p className="text-sm text-[var(--color-slate)]">
-              {filteredProducts.length} item{filteredProducts.length !== 1 ? 's' : ''} on sale
-              {activeCategory !== 'All' && <span className="text-[var(--color-gold)]"> — {activeCategory}</span>}
-            </p>
-          </ScrollReveal>
+          <p className="text-sm text-[var(--color-slate)]">
+            {filteredProducts.length} item{filteredProducts.length !== 1 ? 's' : ''} on sale
+            {activeCategory !== 'All' && <span className="text-[var(--color-gold)]"> — {activeCategory}</span>}
+          </p>
         </div>
       </section>
 
       {/* Product Grid */}
-      <section className="py-10 bg-[var(--color-white)]">
+      <section className="py-6 md:py-8 bg-[var(--color-white)]">
         <div className="container-custom px-6">
-          <ScrollReveal variant="fadeUp" delay={0.3}>
-            {viewMode === 'grid' ? (
-              <StaggerGrid
-                items={paginatedProducts}
-                renderItem={(product, index) => (
-                  <StaggerItem key={product.id || index} variant="scale" style={{ transitionDelay: `${index * 0.03}s` }}>
-                    <ProductCardGrid product={product} />
-                  </StaggerItem>
-                )}
-                columns={4}
-                gap={24}
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-              />
-            ) : (
-              <StaggerContainer variant="default" className="space-y-4">
-                {paginatedProducts.map((product, index) => (
-                  <StaggerItem key={product.id || index} variant="slide" style={{ transitionDelay: `${index * 0.03}s` }}>
-                    <ProductCardList product={product} />
-                  </StaggerItem>
-                ))}
-              </StaggerContainer>
-            )}
-          </ScrollReveal>
+          {viewMode === 'grid' ? (
+            <StaggerGrid
+              items={paginatedProducts}
+              renderItem={(product, index) => (
+                <StaggerItem key={product.id || index} variant="scale" style={{ transitionDelay: `${index * 0.03}s` }}>
+                  <ProductCardGrid product={product} />
+                </StaggerItem>
+              )}
+              columns={4}
+              gap={24}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+            />
+          ) : (
+            <StaggerContainer variant="default" className="space-y-4">
+              {paginatedProducts.map((product, index) => (
+                <StaggerItem key={product.id || index} variant="slide" style={{ transitionDelay: `${index * 0.03}s` }}>
+                  <ProductCardList product={product} />
+                </StaggerItem>
+              ))}
+            </StaggerContainer>
+          )}
 
           {paginatedProducts.length === 0 && (
             <ScrollReveal variant="fadeUp" className="text-center py-16">
