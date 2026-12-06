@@ -373,6 +373,7 @@ const PRESET_CARD_IMAGES = [
 export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState<
     'products' | 'hero' | 'announcement' | 'navigation' | 'sidebar' | 'seo'
@@ -590,6 +591,44 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
     }));
   };
 
+  const handleMoveHighlight = (index: number, direction: 'up' | 'down') => {
+    setData((prev) => {
+      const updated = [...(prev.highlights || [])];
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      const item = updated[index];
+      const target = updated[targetIndex];
+      if (!item || !target) return prev;
+      updated[index] = target;
+      updated[targetIndex] = item;
+      return { ...prev, highlights: updated };
+    });
+  };
+
+  const handleSyncLiveDb = async () => {
+    try {
+      setIsSyncing(true);
+      setStatusMessage(null);
+      const res = await fetch('/api/admin/content?syncLive=kurtis-page');
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.content?.['kurtis-page']?.products)) {
+        setData((prev) => ({
+          ...prev,
+          products: json.content['kurtis-page'].products,
+        }));
+        setStatusMessage({
+          type: 'success',
+          text: `Loaded ${json.content['kurtis-page'].products.length} live Kurtis from the database. Review or reorder and click "Save Changes".`,
+        });
+      } else {
+        setStatusMessage({ type: 'error', text: json.error || 'Could not sync live DB kurtis.' });
+      }
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err?.message || 'Network error while syncing.' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const filteredProducts = formData.products.filter((p) => {
     if (!productSearch) return true;
     const q = productSearch.toLowerCase();
@@ -747,6 +786,15 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                 placeholder="Search by name, fabric..."
                 className="text-xs px-3 h-9 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] w-full sm:w-48 focus:outline-none focus:border-[var(--color-gold)]"
               />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSyncLiveDb}
+                disabled={isSyncing}
+                className="shrink-0 h-9 text-xs"
+              >
+                {isSyncing ? 'Syncing...' : '↻ Sync Live DB'}
+              </Button>
               <Button variant="primary" size="sm" onClick={handleAddProduct} className="shrink-0 h-9 font-semibold">
                 + Add Kurti
               </Button>
@@ -1377,13 +1425,33 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                             <span className="text-[11px] font-bold text-[var(--color-gold)] uppercase tracking-wider">
                               Pillar #{idx + 1}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveHighlight(idx)}
-                              className="text-[11px] text-rose-600 hover:underline cursor-pointer"
-                            >
-                              Delete
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveHighlight(idx, 'up')}
+                                title="Move Up"
+                                className="w-6 h-6 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-[10px] flex items-center justify-center"
+                              >
+                                ▲
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === (formData.highlights || []).length - 1}
+                                onClick={() => handleMoveHighlight(idx, 'down')}
+                                title="Move Down"
+                                className="w-6 h-6 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-[10px] flex items-center justify-center"
+                              >
+                                ▼
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveHighlight(idx)}
+                                className="text-[11px] text-rose-600 hover:underline cursor-pointer pl-1"
+                              >
+                                Delete
+                              </button>
+                            </div>
                           </div>
                           <AdminFormField
                             label="Title"

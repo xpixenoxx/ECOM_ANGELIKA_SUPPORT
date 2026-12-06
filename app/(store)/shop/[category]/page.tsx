@@ -5,6 +5,7 @@ import { getProductsByCategory, getCategoryBySlug, getStorefrontCategoryStatuses
 import type { ShopProductCard } from '@/lib/actions/shop-types';
 import { getSiteContent, SalwarProductItem, SalwarsPageContent, LehengasPageContent, SareesPageContent, DupattasPageContent } from '@/lib/actions/site-content';
 import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
+import { mergeDbAndCmsProducts } from '@/lib/utils/merge-cms-products';
 import { CategoryPageClient } from './CategoryPageClient';
 
 // ISR: rebuilds at most every 120s. For immediate updates, POST /api/revalidate
@@ -352,29 +353,40 @@ export default async function CategoryPage({
   const hasRealDbProducts = products.some(
     (p) => typeof p.defaultVariantId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p.defaultVariantId)
   );
+  const cmsSectionObj = ({
+    salwars: salwarsContent,
+    lehengas: lehengasContent,
+    sarees: sareesContent,
+    dupattas: dupattasContent,
+    kurtis: kurtisContent,
+  } as Record<string, any>)[categorySlug];
+  const cmsSyncedAt = cmsSectionObj?._products_synced_at || null;
+  const isKurtisCustomMode = categorySlug === 'kurtis' && kurtisContent?.productsMode === 'custom';
+  const hasActiveFilters = Boolean(
+    filters.fabrics?.length ||
+      filters.colors?.length ||
+      filters.sizes?.length ||
+      filters.occasion?.length ||
+      filters.type?.length ||
+      filters.length?.length ||
+      filters.inStockOnly ||
+      filters.vidhyasPicksOnly ||
+      (filters.priceRange && (filters.priceRange[0] > 0 || filters.priceRange[1] < 25000))
+  );
+
   if (hasRealDbProducts && cmsList && cmsList.length > 0) {
-    // Preserve real DB product UUIDs and variant IDs while ensuring uploaded CMS images reflect immediately
-    const cmsById = new Map<string, any>();
-    const cmsBySlug = new Map<string, any>();
-    for (const cItem of cmsList) {
-      if (cItem?.id) cmsById.set(String(cItem.id), cItem);
-      const rawSlug = cItem?.slug || (typeof cItem?.href === 'string' ? cItem.href.replace(/^\/product\//i, '') : '');
-      if (rawSlug) cmsBySlug.set(String(rawSlug).toLowerCase(), cItem);
-    }
-    products = products.map((p) => {
-      const match = cmsById.get(String(p.id)) || cmsBySlug.get(String(p.slug || '').toLowerCase());
-      if (match?.image && match.image !== p.image) {
-        return {
-          ...p,
-          image: match.image,
-          images:
-            Array.isArray(p.images) && p.images.length > 0
-              ? p.images.map((img: any, idx: number) => (idx === 0 ? { ...img, url: match.image } : img))
-              : [{ id: `img-${p.id}`, product_id: p.id, url: match.image, alt_text: p.name, sort_order: 1, is_primary: true, created_at: '' } as any],
-        };
-      }
-      return p;
+    products = mergeDbAndCmsProducts({
+      dbProducts: products,
+      cmsList,
+      sortBy,
+      syncedAt: cmsSyncedAt,
+      customOnly: isKurtisCustomMode,
+      hasActiveFilters,
+      mapFallbackItem: (item, idx) =>
+        mapCategoryItemToProductCard(item, idx, categorySlug, category?.name || categorySlug),
     });
+    totalCount = products.length;
+    totalPages = Math.max(1, Math.ceil(totalCount / 48));
   } else if (!hasRealDbProducts && isCmsCustomized && cmsList && cmsList.length > 0) {
     const categoryName = category?.name || categorySlug;
     let adminProducts = cmsList.map((item, idx) =>

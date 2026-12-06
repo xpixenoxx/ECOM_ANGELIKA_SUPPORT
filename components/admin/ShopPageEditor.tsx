@@ -227,10 +227,18 @@ function NavigationItemEditorRow({
   item,
   onUpdate,
   onRemove,
+  onMoveUp,
+  onMoveDown,
+  isFirst,
+  isLast,
 }: {
   item: SalwarsCollectionNavItem;
   onUpdate: (field: keyof SalwarsCollectionNavItem, val: string) => void;
   onRemove: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  isFirst: boolean;
+  isLast: boolean;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -379,13 +387,33 @@ function NavigationItemEditorRow({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-xs text-rose-500 hover:text-rose-700 underline shrink-0 px-1"
-        >
-          Remove
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            disabled={isFirst}
+            onClick={onMoveUp}
+            title="Move Up"
+            className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            disabled={isLast}
+            onClick={onMoveDown}
+            title="Move Down"
+            className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+          >
+            ▼
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-xs text-rose-500 hover:text-rose-700 underline shrink-0 px-1.5"
+          >
+            Remove
+          </button>
+        </div>
       </div>
 
       {uploadSuccess && (
@@ -486,6 +514,8 @@ export function ShopPageEditor({
   const [activeTab, setActiveTab] = useState<'hero' | 'announcement' | 'navigation' | 'sidebar' | 'products' | 'concierge' | 'seo'>('hero');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [productSearch, setProductSearch] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [expandedProductIndex, setExpandedProductIndex] = useState<number | null>(null);
 
@@ -650,6 +680,81 @@ export function ShopPageEditor({
     }
   };
 
+  const handleMoveProduct = (index: number, direction: 'up' | 'down') => {
+    setFormData((prev) => {
+      const updated = [...prev.products];
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      const item = updated[index];
+      const target = updated[targetIndex];
+      if (!item || !target) return prev;
+      updated[index] = target;
+      updated[targetIndex] = item;
+      return { ...prev, products: updated };
+    });
+    setExpandedProductIndex((curr) => {
+      if (curr === index) return direction === 'up' ? index - 1 : index + 1;
+      return curr;
+    });
+  };
+
+  const handleDuplicateProduct = (index: number) => {
+    const source = formData.products[index];
+    if (!source) return;
+    const copy: SalwarProductItem = {
+      ...source,
+      id: `shop-item-${Date.now()}`,
+      slug: `${source.slug || 'shop-item'}-copy-${Date.now().toString().slice(-4)}`,
+      name: `${source.name} (Copy)`,
+    };
+    setFormData((prev) => {
+      const updated = [...prev.products];
+      updated.splice(index + 1, 0, copy);
+      return { ...prev, products: updated };
+    });
+    setExpandedProductIndex(index + 1);
+  };
+
+  const handleSyncLiveDb = async () => {
+    try {
+      setIsSyncing(true);
+      setStatusMessage(null);
+      const res = await fetch('/api/admin/content?syncLive=shop-page');
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.content?.['shop-page']?.products)) {
+        setFormData((prev) => ({
+          ...prev,
+          products: json.content['shop-page'].products,
+        }));
+        setStatusMessage({
+          type: 'success',
+          text: `Loaded ${json.content['shop-page'].products.length} live products from the database. Reorder, edit, add, or delete, then click "Save All Changes".`,
+        });
+      } else {
+        setStatusMessage({ type: 'error', text: json.error || 'Could not sync live DB catalog.' });
+      }
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err?.message || 'Network error while syncing.' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleMoveNavigationItem = (index: number, direction: 'up' | 'down') => {
+    setFormData((prev) => {
+      const items = [...prev.navigation.items];
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      const item = items[index];
+      const target = items[targetIndex];
+      if (!item || !target) return prev;
+      items[index] = target;
+      items[targetIndex] = item;
+      return {
+        ...prev,
+        navigation: { ...prev.navigation, items },
+      };
+    });
+  };
+
   const handleAddNavigationItem = () => {
     const newItem: SalwarsCollectionNavItem = {
       slug: 'new-collection',
@@ -774,7 +879,7 @@ export function ShopPageEditor({
           { id: 'announcement', label: 'Announcement Bar', icon: '📢' },
           { id: 'navigation', label: 'Collections Strip', icon: '🗂️' },
           { id: 'sidebar', label: 'Sidebar Filters', icon: '⚙️' },
-          { id: 'products', label: `Products Catalog (${formData.productsMode === 'database' ? 'Live DB' : formData.products.length})`, icon: '👗' },
+          { id: 'products', label: `Products Catalog (${formData.products.length})`, icon: '👗' },
           { id: 'concierge', label: 'Concierge Desk', icon: '💬' },
           { id: 'seo', label: 'SEO Metadata', icon: '🔍' },
         ].map((tab) => (
@@ -1113,6 +1218,10 @@ export function ShopPageEditor({
                   item={item}
                   onUpdate={(field, val) => handleUpdateNavigationItem(idx, field, val)}
                   onRemove={() => handleRemoveNavigationItem(idx)}
+                  onMoveUp={() => handleMoveNavigationItem(idx, 'up')}
+                  onMoveDown={() => handleMoveNavigationItem(idx, 'down')}
+                  isFirst={idx === 0}
+                  isLast={idx === formData.navigation.items.length - 1}
                 />
               ))}
             </div>
@@ -1217,50 +1326,75 @@ export function ShopPageEditor({
             </div>
           </div>
 
-          {formData.productsMode === 'database' ? (
-            <div className="p-5 rounded-xl bg-amber-50/60 border border-amber-200 text-amber-900 text-xs space-y-2">
-              <div className="flex items-center gap-2 font-bold">
-                <span>⚡ Database Mode Active</span>
-              </div>
+          {formData.productsMode === 'database' && (
+            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <p>
-                The /shop storefront is currently configured to automatically pull all active products from your live database, complete with stock status, dynamic pricing, and server-side filtering.
-              </p>
-              <p className="text-[11px] text-amber-800">
-                Switch to <strong>&quot;Curated Custom Catalog&quot;</strong> above if you would like to hand-pick specific items, override display titles, or showcase customized pricing directly from this admin panel.
+                <strong>Live DB Synced Mode:</strong> All active catalog products are loaded below. Positioning (▲/▼), edits, new items, and removals apply on Save, and newly added DB products continue appearing automatically.
               </p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                    Curated Products ({formData.products.length})
-                  </h4>
-                  <p className="text-[11px] text-[var(--color-slate)]">
-                    Products managed here will be rendered directly on /shop
-                  </p>
-                </div>
+          )}
+
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
+                  Shop Products ({formData.products.length})
+                </h4>
+                <p className="text-[11px] text-[var(--color-slate)]">
+                  Reorder with ▲/▼, edit details, duplicate, add, or remove items displayed on /shop
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search by name, category..."
+                  className="text-xs px-3 h-9 rounded-lg border border-[var(--color-whisper)] bg-white text-[var(--color-ink)] w-full sm:w-48 focus:outline-none focus:border-[var(--color-gold)]"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSyncLiveDb}
+                  disabled={isSyncing}
+                  className="text-xs h-9"
+                >
+                  {isSyncing ? 'Syncing...' : '↻ Sync Live DB'}
+                </Button>
                 <Button
                   type="button"
                   variant="primary"
                   size="sm"
                   onClick={handleAddProduct}
-                  className="text-xs text-[var(--color-ink)] font-semibold"
+                  className="text-xs h-9 font-semibold"
                 >
                   + Add New Product
                 </Button>
               </div>
+            </div>
 
-              {formData.products.length === 0 ? (
-                <div className="text-center py-12 border-2 border-dashed border-[var(--color-whisper)] rounded-xl">
-                  <p className="text-xs text-[var(--color-slate)] mb-3">No custom products added yet.</p>
-                  <Button size="sm" onClick={handleAddProduct} variant="outline" className="text-xs">
-                    Add First Product
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {formData.products.map((product, idx) => {
+            {formData.products.length === 0 ? (
+              <div className="text-center py-12 border-2 border-dashed border-[var(--color-whisper)] rounded-xl">
+                <p className="text-xs text-[var(--color-slate)] mb-3">No products in catalog yet.</p>
+                <Button size="sm" onClick={handleAddProduct} variant="outline" className="text-xs">
+                  Add First Product
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {formData.products
+                  .map((product, originalIdx) => ({ product, idx: originalIdx }))
+                  .filter(({ product }) => {
+                    if (!productSearch.trim()) return true;
+                    const q = productSearch.toLowerCase();
+                    return (
+                      product.name.toLowerCase().includes(q) ||
+                      (product.category || '').toLowerCase().includes(q) ||
+                      (product.fabric || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map(({ product, idx }) => {
                     const isExpanded = expandedProductIndex === idx;
                     return (
                       <div
@@ -1269,22 +1403,25 @@ export function ShopPageEditor({
                       >
                         {/* Header bar */}
                         <div
-                          className="p-3.5 bg-[var(--color-snow)] flex items-center justify-between cursor-pointer hover:bg-[var(--color-whisper)]/40 transition-colors"
+                          className="p-3.5 bg-[var(--color-snow)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer hover:bg-[var(--color-whisper)]/40 transition-colors"
                           onClick={() => setExpandedProductIndex(isExpanded ? null : idx)}
                         >
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-6 h-6 rounded-full bg-[var(--color-ink)] text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
                             <img
                               src={product.image || '/images/collection-kurtis.jpg'}
                               alt={product.name}
-                              className="w-10 h-12 rounded object-cover border border-[var(--color-whisper)] bg-white"
+                              className="w-10 h-12 rounded object-cover border border-[var(--color-whisper)] bg-white shrink-0"
                             />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-semibold text-[var(--color-ink)]">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-semibold text-[var(--color-ink)] truncate">
                                   {product.name}
                                 </span>
                                 {product.badge && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--color-gold)]/20 text-[var(--color-gold)]">
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--color-gold)]/20 text-[var(--color-gold-text)]">
                                     {product.badge}
                                   </span>
                                 )}
@@ -1295,7 +1432,7 @@ export function ShopPageEditor({
                                 )}
                               </div>
                               <span className="text-[11px] font-mono text-[var(--color-slate)]">
-                                ₹{product.price.toLocaleString('en-IN')}{' '}
+                                {product.category} • ₹{(product.price || 0).toLocaleString('en-IN')}{' '}
                                 {product.originalPrice && (
                                   <span className="line-through text-gray-400">
                                     ₹{product.originalPrice.toLocaleString('en-IN')}
@@ -1305,10 +1442,51 @@ export function ShopPageEditor({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-[var(--color-slate)]">
+                          <div
+                            className="flex items-center gap-1.5 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveProduct(idx, 'up')}
+                              title="Move Up"
+                              className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+                            >
+                              ▲
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === formData.products.length - 1}
+                              onClick={() => handleMoveProduct(idx, 'down')}
+                              title="Move Down"
+                              className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+                            >
+                              ▼
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateProduct(idx)}
+                              title="Duplicate Product"
+                              className="px-2 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[10px] font-medium text-[var(--color-slate)]"
+                            >
+                              Duplicate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveProduct(idx)}
+                              title="Delete Product"
+                              className="px-2 h-7 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[10px] font-semibold text-rose-700"
+                            >
+                              ✕
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedProductIndex(isExpanded ? null : idx)}
+                              className="text-xs text-[var(--color-slate)] pl-1"
+                            >
                               {isExpanded ? '▲ Less' : '▼ Edit'}
-                            </span>
+                            </button>
                           </div>
                         </div>
 
@@ -1446,10 +1624,9 @@ export function ShopPageEditor({
                       </div>
                     );
                   })}
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

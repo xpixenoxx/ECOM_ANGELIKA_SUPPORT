@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
+import { CollectionNavItemsEditor } from './CollectionNavItemsEditor';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/lib/utils/cn';
 import { AdminImageInputWithUpload } from '@/components/admin/AdminImageUploadControl';
@@ -235,7 +236,33 @@ interface DupattasPageEditorProps {
 export function DupattasPageEditor({ onCancel, onSaved }: DupattasPageEditorProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSyncLiveDb = async () => {
+    try {
+      setIsSyncing(true);
+      setStatusMessage(null);
+      const res = await fetch('/api/admin/content?syncLive=dupattas-page');
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.content?.['dupattas-page']?.products)) {
+        setFormData((prev) => ({
+          ...prev,
+          products: json.content['dupattas-page'].products,
+        }));
+        setStatusMessage({
+          type: 'success',
+          text: `Loaded ${json.content['dupattas-page'].products.length} live Dupattas from the database. Review or reorder and click "Save Changes".`,
+        });
+      } else {
+        setStatusMessage({ type: 'error', text: json.error || 'Could not sync live DB dupattas.' });
+      }
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err?.message || 'Network error while syncing.' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
   const [activeTab, setActiveTab] = useState<'products' | 'hero' | 'announcement' | 'navigation' | 'sidebar' | 'seo'>('products');
   const [productSearch, setProductSearch] = useState('');
   const [expandedProductIndex, setExpandedProductIndex] = useState<number | null>(0);
@@ -698,6 +725,15 @@ export function DupattasPageEditor({ onCancel, onSaved }: DupattasPageEditorProp
                 placeholder="Search by name, fabric..."
                 className="text-xs px-3 h-9 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] w-full sm:w-56 focus:outline-none focus:border-[var(--color-gold)]"
               />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSyncLiveDb}
+                disabled={isSyncing}
+                className="shrink-0 h-9 text-xs"
+              >
+                {isSyncing ? 'Syncing...' : '↻ Sync Live DB'}
+              </Button>
               <Button variant="primary" size="sm" onClick={handleAddProduct} className="shrink-0 h-9 font-semibold">
                 + Add Dupatta
               </Button>
@@ -1302,64 +1338,24 @@ export function DupattasPageEditor({ onCancel, onSaved }: DupattasPageEditorProp
             }
           />
 
-          <div className="space-y-3 pt-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-gold)]">
-              Navigation Items
-            </h4>
-            <div className="space-y-3">
-              {(formData.navigation.items || []).map((item, idx) => (
-                <div
-                  key={item.name || idx}
-                  className="p-3.5 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2.5"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => {
-                        const updated = [...(formData.navigation.items || [])];
-                        updated[idx] = { ...item, name: e.target.value };
-                        setFormData((prev) => ({
-                          ...prev,
-                          navigation: { ...prev.navigation, items: updated },
-                        }));
-                      }}
-                      placeholder="Collection Name"
-                      className="w-full text-xs font-semibold px-2.5 py-1.5 rounded border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)]"
-                    />
-                    <input
-                      type="text"
-                      value={item.href}
-                      onChange={(e) => {
-                        const updated = [...(formData.navigation.items || [])];
-                        updated[idx] = { ...item, href: e.target.value };
-                        setFormData((prev) => ({
-                          ...prev,
-                          navigation: { ...prev.navigation, items: updated },
-                        }));
-                      }}
-                      placeholder="/shop/..."
-                      className="w-full text-[11px] px-2.5 py-1.5 rounded border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] font-mono"
-                    />
-                  </div>
-                  <AdminImageInputWithUpload
-                    value={item.image}
-                    previewShape="circle"
-                    target="dupattas-nav-pill"
-                    placeholder="/images/..."
-                    onChange={(url) => {
-                      const updated = [...(formData.navigation.items || [])];
-                      updated[idx] = { ...item, image: url };
-                      setFormData((prev) => ({
-                        ...prev,
-                        navigation: { ...prev.navigation, items: updated },
-                      }));
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+          <CollectionNavItemsEditor
+            items={formData.navigation.items || []}
+            onChange={(nextItems) =>
+              setFormData((prev) => ({
+                ...prev,
+                navigation: { ...prev.navigation, items: nextItems },
+              }))
+            }
+            renderImageInput={(url, onChange) => (
+              <AdminImageInputWithUpload
+                value={url}
+                previewShape="circle"
+                target="dupattas-nav-pill"
+                placeholder="/images/..."
+                onChange={onChange}
+              />
+            )}
+          />
         </div>
       )}
 

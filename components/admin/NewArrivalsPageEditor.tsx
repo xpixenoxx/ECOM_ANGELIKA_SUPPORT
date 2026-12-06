@@ -251,6 +251,7 @@ export function NewArrivalsPageEditor({
   const [formData, setFormData] = useState<NewArrivalsPageContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'header' | 'categories' | 'seo'>('products');
   const [expandedProductIndex, setExpandedProductIndex] = useState<number | null>(0);
   const [productSearch, setProductSearch] = useState('');
@@ -326,6 +327,51 @@ export function NewArrivalsPageEditor({
 
       updated[index] = target;
       return { ...prev, products: updated };
+    });
+  };
+
+  const handleSyncLiveDb = async () => {
+    try {
+      setIsSyncing(true);
+      const res = await fetch('/api/admin/content?syncLive=new-arrivals-page');
+      const json = await res.json();
+      if (res.ok && json.success && json.content?.['new-arrivals-page']) {
+        const synced = json.content['new-arrivals-page'];
+        setFormData((prev) =>
+          prev
+            ? {
+                ...prev,
+                products: Array.isArray(synced.products) ? synced.products : prev.products,
+                categories: Array.isArray(synced.categories) ? synced.categories : prev.categories,
+              }
+            : null
+        );
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleMoveCategory = (index: number, direction: 'up' | 'down') => {
+    setFormData((prev) => {
+      if (!prev) return null;
+      const updated = [...(prev.categories || CATEGORY_OPTIONS)];
+      const targetIndex = direction === 'up' ? index - 1 : index + 1;
+      const item = updated[index];
+      const target = updated[targetIndex];
+      if (!item || !target) return prev;
+      updated[index] = target;
+      updated[targetIndex] = item;
+      return { ...prev, categories: updated };
+    });
+  };
+
+  const handleRenameCategory = (index: number, nextName: string) => {
+    setFormData((prev) => {
+      if (!prev) return null;
+      const updated = [...(prev.categories || CATEGORY_OPTIONS)];
+      updated[index] = nextName;
+      return { ...prev, categories: updated };
     });
   };
 
@@ -556,15 +602,26 @@ export function NewArrivalsPageEditor({
               </select>
             </div>
 
-            <Button
-              variant="gold"
-              size="sm"
-              onClick={handleAddProduct}
-              className="text-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
-            >
-              <span>+</span>
-              <span>Add New Arrival</span>
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSyncLiveDb}
+                disabled={isSyncing}
+                className="text-xs whitespace-nowrap"
+              >
+                {isSyncing ? 'Syncing...' : '↻ Sync Latest DB Drops'}
+              </Button>
+              <Button
+                variant="gold"
+                size="sm"
+                onClick={handleAddProduct}
+                className="text-xs flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <span>+</span>
+                <span>Add New Arrival</span>
+              </Button>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -969,13 +1026,40 @@ export function NewArrivalsPageEditor({
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {(formData.categories || CATEGORY_OPTIONS).map((cat, idx) => (
+          <div className="space-y-2.5">
+            {(formData.categories || CATEGORY_OPTIONS).map((cat, idx, arr) => (
               <div
                 key={idx}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[var(--color-whisper)] bg-[var(--color-snow)] text-xs font-medium text-[var(--color-ink)] shadow-xs"
+                className="flex items-center gap-2 p-2.5 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] text-xs text-[var(--color-ink)] shadow-2xs"
               >
-                <span>{cat}</span>
+                <span className="w-6 h-6 rounded-full bg-[var(--color-ink)] text-white text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
+                  {idx + 1}
+                </span>
+                <input
+                  type="text"
+                  value={cat}
+                  disabled={cat === 'All'}
+                  onChange={(e) => handleRenameCategory(idx, e.target.value)}
+                  className="flex-1 h-8 px-2.5 rounded border border-[var(--color-whisper)] bg-white text-xs font-medium text-[var(--color-ink)] disabled:bg-transparent disabled:border-transparent disabled:font-bold focus:outline-none focus:border-[var(--color-gold)]"
+                />
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => handleMoveCategory(idx, 'up')}
+                  title="Move Up"
+                  className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === arr.length - 1}
+                  onClick={() => handleMoveCategory(idx, 'down')}
+                  title="Move Down"
+                  className="w-7 h-7 rounded border border-[var(--color-whisper)] bg-white hover:bg-[var(--color-snow)] text-[var(--color-ink)] disabled:opacity-30 text-xs flex items-center justify-center"
+                >
+                  ▼
+                </button>
                 {cat !== 'All' && (
                   <button
                     type="button"
@@ -989,7 +1073,7 @@ export function NewArrivalsPageEditor({
                           : null
                       );
                     }}
-                    className="text-[var(--color-slate)] hover:text-red-500 font-bold text-xs"
+                    className="w-7 h-7 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center justify-center"
                     title="Remove category"
                   >
                     ×

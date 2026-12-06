@@ -3,6 +3,12 @@ export const runtime = 'edge';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSiteContent, updateSectionContent } from '@/lib/actions/site-content';
 import { getNewArrivals, getVidhyasPicks } from '@/lib/actions/homepage';
+import {
+  fetchInitialNewArrivalsPageProducts,
+  fetchInitialShopPageProducts,
+  fetchInitialSyncedCategoryProducts,
+  getPageSectionToCategorySlugMap,
+} from '@/lib/actions/product-cms-sync';
 import { CONTENT_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -59,6 +65,35 @@ export async function GET(request: NextRequest) {
             isVidhyasPick: Boolean(p.is_vidyas_pick),
           })),
         } as any;
+      }
+    }
+
+    const syncLiveSection = request.nextUrl.searchParams.get('syncLive');
+    if (syncLiveSection) {
+      let liveProducts: any[] | null = null;
+      if (syncLiveSection === 'shop-page') {
+        liveProducts = await fetchInitialShopPageProducts();
+      } else if (syncLiveSection === 'new-arrivals-page') {
+        liveProducts = await fetchInitialNewArrivalsPageProducts();
+      } else {
+        const pageMap = await getPageSectionToCategorySlugMap();
+        if (syncLiveSection in pageMap) {
+          liveProducts = await fetchInitialSyncedCategoryProducts(syncLiveSection);
+        }
+      }
+
+      if (Array.isArray(liveProducts) && content[syncLiveSection]) {
+        const currentSection = content[syncLiveSection] as Record<string, any>;
+        const nextSection: Record<string, any> = {
+          ...currentSection,
+          products: liveProducts,
+        };
+        if (syncLiveSection === 'new-arrivals-page') {
+          nextSection['categories'] = Array.from(
+            new Set(['All', ...liveProducts.map((p: any) => p.category).filter(Boolean)])
+          );
+        }
+        (content as Record<string, any>)[syncLiveSection] = nextSection;
       }
     }
 

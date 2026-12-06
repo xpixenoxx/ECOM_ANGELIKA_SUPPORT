@@ -11,8 +11,11 @@ export type * from './site-content-types';
 import type { SiteContent } from './site-content-types';
 import { DEFAULT_SITE_CONTENT } from '@/lib/services/content/defaults';
 import {
+  fetchInitialNewArrivalsPageProducts,
+  fetchInitialShopPageProducts,
   fetchInitialSyncedCategoryProducts,
   getPageSectionToCategorySlugMap,
+  syncCmsCatalogToDb,
   syncCmsCategoryToDb,
 } from './product-cms-sync';
 
@@ -100,6 +103,57 @@ async function readSiteContentOverrides(): Promise<Record<string, any>> {
         };
       }
     });
+  }
+
+  // Hydrate Shop Page & New Arrivals Page from live Supabase catalog when not yet synced/customized
+  const needsShopHydration =
+    !merged['shop-page']?._products_synced_at &&
+    (!Array.isArray(merged['shop-page']?.products) || merged['shop-page'].products.length === 0);
+
+  const existingNewArrivalsProds = merged['new-arrivals-page']?.products;
+  const hasMockNewArrivalsOnly =
+    Array.isArray(existingNewArrivalsProds) &&
+    existingNewArrivalsProds.length > 0 &&
+    existingNewArrivalsProds.every((p: any) => String(p?.id || '').startsWith('new-'));
+  const needsNewArrivalsHydration =
+    !merged['new-arrivals-page']?._products_synced_at &&
+    (!Array.isArray(existingNewArrivalsProds) ||
+      existingNewArrivalsProds.length === 0 ||
+      hasMockNewArrivalsOnly);
+
+  if (needsShopHydration || needsNewArrivalsHydration) {
+    const [liveShopProducts, liveNewArrivalsProducts] = await Promise.all([
+      needsShopHydration ? fetchInitialShopPageProducts() : Promise.resolve(null),
+      needsNewArrivalsHydration ? fetchInitialNewArrivalsPageProducts() : Promise.resolve(null),
+    ]);
+
+    if (needsShopHydration && Array.isArray(liveShopProducts) && liveShopProducts.length > 0) {
+      const defaultShop = DEFAULT_SITE_CONTENT['shop-page']!;
+      merged['shop-page'] = {
+        ...defaultShop,
+        ...(merged['shop-page'] || {}),
+        products: liveShopProducts,
+      };
+    }
+
+    if (
+      needsNewArrivalsHydration &&
+      Array.isArray(liveNewArrivalsProducts) &&
+      liveNewArrivalsProducts.length > 0
+    ) {
+      const defaultNA = DEFAULT_SITE_CONTENT['new-arrivals-page']!;
+      const liveCats = Array.from(
+        new Set(['All', ...liveNewArrivalsProducts.map((p: any) => p.category).filter(Boolean)])
+      );
+      merged['new-arrivals-page'] = {
+        ...defaultNA,
+        ...(merged['new-arrivals-page'] || {}),
+        categories: merged['new-arrivals-page']?._categories_customized
+          ? merged['new-arrivals-page'].categories
+          : liveCats,
+        products: liveNewArrivalsProducts,
+      };
+    }
   }
 
   return merged;
@@ -340,9 +394,11 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
           ...DEFAULT_SITE_CONTENT['new-arrivals-page']!.seo,
           ...(parsed['new-arrivals-page']?.seo || {}),
         },
-        products: (parsed['new-arrivals-page']?.products && parsed['new-arrivals-page'].products.length > 0)
-          ? parsed['new-arrivals-page'].products
-          : DEFAULT_SITE_CONTENT['new-arrivals-page']!.products,
+        products: parsed['new-arrivals-page']?._products_synced_at
+          ? (Array.isArray(parsed['new-arrivals-page']?.products) ? parsed['new-arrivals-page'].products : [])
+          : (parsed['new-arrivals-page']?.products && parsed['new-arrivals-page'].products.length > 0)
+            ? parsed['new-arrivals-page'].products
+            : DEFAULT_SITE_CONTENT['new-arrivals-page']!.products,
       },
       'sale-page': {
         ...DEFAULT_SITE_CONTENT['sale-page'],
@@ -447,9 +503,11 @@ async function loadMergedSiteContent(): Promise<SiteContent> {
           ...(parsed['shop-page']?.seo || {}),
         },
         productsMode: parsed['shop-page']?.productsMode || DEFAULT_SITE_CONTENT['shop-page']!.productsMode || 'database',
-        products: (parsed['shop-page']?.products && parsed['shop-page'].products.length > 0)
-          ? parsed['shop-page'].products
-          : DEFAULT_SITE_CONTENT['shop-page']!.products,
+        products: parsed['shop-page']?._products_synced_at
+          ? (Array.isArray(parsed['shop-page']?.products) ? parsed['shop-page'].products : [])
+          : (parsed['shop-page']?.products && parsed['shop-page'].products.length > 0)
+            ? parsed['shop-page'].products
+            : DEFAULT_SITE_CONTENT['shop-page']!.products,
       },
       'about-page': (() => {
         const rawAbout = parsed['about-page'] || {};
@@ -1121,9 +1179,32 @@ export async function updateSectionContent(
           ...(sectionData?.seo || {}),
         },
         productsMode: sectionData?.productsMode || defaultSP.productsMode || 'database',
-        products: Array.isArray(sectionData?.products) && sectionData.products.length > 0
+        products: Array.isArray(sectionData?.products)
           ? sectionData.products
           : defaultSP.products,
+      };
+    }
+
+    if (sectionId === 'new-arrivals-page') {
+      const defaultNA = DEFAULT_SITE_CONTENT['new-arrivals-page']!;
+      normalizedData = {
+        ...defaultNA,
+        ...(sectionData || {}),
+        header: {
+          ...defaultNA.header,
+          ...(sectionData?.header || {}),
+        },
+        categories: Array.isArray(sectionData?.categories) && sectionData.categories.length > 0
+          ? sectionData.categories
+          : defaultNA.categories,
+        _categories_customized: true,
+        seo: {
+          ...defaultNA.seo,
+          ...(sectionData?.seo || {}),
+        },
+        products: Array.isArray(sectionData?.products)
+          ? sectionData.products
+          : defaultNA.products,
       };
     }
 
@@ -1133,6 +1214,16 @@ export async function updateSectionContent(
       normalizedData = {
         ...normalizedData,
         products: syncedProducts,
+        _products_synced_at: new Date().toISOString(),
+      };
+    } else if (
+      (sectionId === 'shop-page' || sectionId === 'new-arrivals-page') &&
+      Array.isArray(normalizedData?.products)
+    ) {
+      const syncedCatalogProducts = await syncCmsCatalogToDb(sectionId, normalizedData.products);
+      normalizedData = {
+        ...normalizedData,
+        products: syncedCatalogProducts,
         _products_synced_at: new Date().toISOString(),
       };
     }

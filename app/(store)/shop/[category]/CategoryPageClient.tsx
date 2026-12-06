@@ -143,7 +143,9 @@ export function CategoryPageClient({
     : isKurtis && kurtisContent?.title
       ? kurtisContent.title
       : (activeCategoryContent?.hero?.title || category.name || 'All Collections');
-  const showCategoryNav = isKurtis ? kurtisContent?.showCategoryStrip !== false : true;
+  const showCategoryNav = isKurtis
+    ? kurtisContent?.showCategoryStrip !== false
+    : activeCategoryContent?.navigation?.enabled !== false;
   const showSidebar = isKurtis ? kurtisContent?.showSidebar !== false : true;
   const showStyling = isKurtis && kurtisContent?.showStylingGuide !== false;
   const stylingBadge = isKurtis && kurtisContent?.stylingBadge ? kurtisContent.stylingBadge : 'COUTURE NOTES & STYLING';
@@ -155,10 +157,12 @@ export function CategoryPageClient({
   }, [storeCategories]);
 
   const syncedNavItems = useMemo(() => {
-    const baseItems =
-      activeCategoryContent?.navigation?.items && activeCategoryContent.navigation.items.length > 0
-        ? activeCategoryContent.navigation.items
-        : CATEGORIES_NAVIGATION;
+    const hasCustomNav =
+      Array.isArray(activeCategoryContent?.navigation?.items) &&
+      activeCategoryContent.navigation.items.length > 0;
+    const baseItems = hasCustomNav
+      ? activeCategoryContent!.navigation.items
+      : CATEGORIES_NAVIGATION;
     if (storeCategories.length === 0) return baseItems;
 
     const catBySlug = new Map(storeCategories.map((c) => [c.slug.toLowerCase(), c]));
@@ -177,13 +181,16 @@ export function CategoryPageClient({
         seenSlugs.add(slug);
         const dbCat = catBySlug.get(slug);
         if (!dbCat) return item;
-        const preserveEditorial = typeof item.image === 'string' && item.image.includes('/category-showcase/');
         return {
           ...item,
-          name: dbCat.name || item.name,
-          image: preserveEditorial ? item.image : (dbCat.image_url || item.image),
+          name: item.name || dbCat.name,
+          image: item.image || dbCat.image_url || '/images/collection-kurtis.jpg',
         };
       });
+
+    if (hasCustomNav) {
+      return merged;
+    }
 
     const extras = storeCategories
       .filter((c) => c.is_active !== false && !seenSlugs.has(c.slug.toLowerCase()))
@@ -195,7 +202,7 @@ export function CategoryPageClient({
       }));
 
     return [...merged, ...extras];
-  }, [activeCategoryContent?.navigation?.items, storeCategories]);
+  }, [activeCategoryContent, storeCategories]);
 
   // Convert custom Kurtis products from admin panel only when DB has no synced products yet
   const resolvedInitialProducts: ShopProductCard[] = useMemo(() => {
@@ -458,7 +465,8 @@ export function CategoryPageClient({
         return sorted.sort((a, b) => (b.discount || 0) - (a.discount || 0));
       case 'newest':
       default:
-        return sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        // Preserve server-resolved ordering (DB newest or admin custom positioning)
+        return sorted;
     }
   }, [filteredProducts, localSortBy]);
 

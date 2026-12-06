@@ -194,10 +194,6 @@ export default function NewArrivalsClient({ initialContent }: { initialContent?:
 
   let filteredProducts = productsList.filter(p => activeCategory === 'All' || p.category === activeCategory);
 
-  if (!filteredProducts.some(p => p.inStock)) {
-    filteredProducts = filteredProducts.filter(p => p.inStock);
-  }
-
   filteredProducts.sort((a, b) => {
     switch (sortBy) {
       case 'price-low': return a.price - b.price;

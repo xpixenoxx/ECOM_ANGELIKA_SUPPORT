@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 import { CategoryPageClient } from './[category]/CategoryPageClient';
 import type { Metadata } from 'next';
 import { getSiteContent } from '@/lib/actions/site-content';
+import { mergeDbAndCmsProducts } from '@/lib/utils/merge-cms-products';
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteContent = await getSiteContent();
@@ -78,6 +79,39 @@ export default async function ShopPage({
     getStorefrontCategoryStatuses(),
   ]);
   const shopContent = siteContent?.['shop-page'];
+  const shopSyncedAt = (shopContent as any)?._products_synced_at || null;
+  const hasActiveFilters = Boolean(
+    filters.categories?.length ||
+      filters.fabrics?.length ||
+      filters.colors?.length ||
+      filters.sizes?.length ||
+      filters.occasion?.length ||
+      filters.inStockOnly ||
+      filters.vidhyasPicksOnly ||
+      filters.search ||
+      (filters.priceRange && (filters.priceRange[0] > 0 || filters.priceRange[1] < 25000))
+  );
+
+  let effectiveProducts = products;
+  let effectiveTotalCount = totalCount;
+  let effectiveTotalPages = totalPages;
+
+  if (
+    shopContent?.products &&
+    shopContent.products.length > 0 &&
+    (shopContent.productsMode === 'custom' || Boolean(shopSyncedAt))
+  ) {
+    effectiveProducts = mergeDbAndCmsProducts({
+      dbProducts: products,
+      cmsList: shopContent.products,
+      sortBy,
+      syncedAt: shopSyncedAt,
+      customOnly: shopContent.productsMode === 'custom',
+      hasActiveFilters,
+    });
+    effectiveTotalCount = effectiveProducts.length;
+    effectiveTotalPages = Math.max(1, Math.ceil(effectiveTotalCount / 48));
+  }
 
   const shopCategory = {
     id: 'all',
@@ -90,9 +124,9 @@ export default async function ShopPage({
   return (
     <CategoryPageClient
       category={shopCategory}
-      initialProducts={products}
-      totalCount={totalCount}
-      totalPages={totalPages}
+      initialProducts={effectiveProducts}
+      totalCount={effectiveTotalCount}
+      totalPages={effectiveTotalPages}
       currentPage={page}
       sortBy={sortBy}
       initialFilters={filters}

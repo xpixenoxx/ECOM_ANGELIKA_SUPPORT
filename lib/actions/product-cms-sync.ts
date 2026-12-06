@@ -771,3 +771,285 @@ export async function syncLooksToSiteContent(): Promise<void> {
     console.warn('[syncLooksToSiteContent] failed:', err);
   }
 }
+
+async function fetchActiveDbProductsWithRelations(limit = 200): Promise<any[] | null> {
+  try {
+    const { data: rows, error } = await supabaseAdmin
+      .from('products')
+      .select(
+        `
+        id, name, slug, fabric, description, is_active, is_featured, is_vidyas_pick, tags, occasion, created_at, category_id,
+        category:categories!products_category_id_fkey ( id, name, slug ),
+        product_variants ( id, size, price, compare_at_price, inventory_quantity, is_active, sort_order ),
+        product_images ( id, url, is_primary, sort_order )
+      `
+      )
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !Array.isArray(rows) || rows.length === 0) {
+      return null;
+    }
+    return rows;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hydrates Shop Page (`shop-page`) with real active Supabase catalog products
+ * when no custom override has been saved yet or when syncing live DB inventory.
+ */
+export async function fetchInitialShopPageProducts(): Promise<any[] | null> {
+  const rows = await fetchActiveDbProductsWithRelations(200);
+  if (!rows) return null;
+
+  const emptyIdMap = new Map<string, any>();
+  const emptySlugMap = new Map<string, any>();
+
+  return rows.map((p: any) => {
+    const mapped = mapDbProductToCmsItem(
+      p,
+      p.category?.slug || 'kurtis',
+      emptyIdMap,
+      emptySlugMap
+    );
+    return {
+      ...mapped,
+      category: p.category?.name || mapped.category || 'Boutique',
+    };
+  });
+}
+
+/**
+ * Hydrates New Arrivals Page (`new-arrivals-page`) with the 24 most recently
+ * created active products in Supabase.
+ */
+export async function fetchInitialNewArrivalsPageProducts(): Promise<any[] | null> {
+  const rows = await fetchActiveDbProductsWithRelations(24);
+  if (!rows) return null;
+
+  const emptyIdMap = new Map<string, any>();
+  const emptySlugMap = new Map<string, any>();
+
+  return rows.map((p: any) => {
+    const mapped = mapDbProductToCmsItem(
+      p,
+      p.category?.slug || 'sarees',
+      emptyIdMap,
+      emptySlugMap
+    );
+    const categoryName = p.category?.name || 'Sarees';
+    const existingTags = Array.isArray(p.tags) ? p.tags : [];
+    const tags = Array.from(
+      new Set(
+        [
+          categoryName,
+          mapped.fabric,
+          p.is_vidyas_pick ? "Vidhya's Pick" : '',
+          p.is_featured ? 'Featured' : '',
+          ...existingTags,
+        ].filter(Boolean)
+      )
+    ) as string[];
+
+    return {
+      id: mapped.id,
+      slug: mapped.slug,
+      name: mapped.name,
+      price: mapped.price,
+      originalPrice: mapped.originalPrice || mapped.price,
+      image: mapped.image,
+      color: 'Classic',
+      colorHex: '#74590E',
+      category: categoryName,
+      discount: mapped.discount || 0,
+      isNew: true,
+      isTrending: Boolean(p.is_featured || p.is_vidyas_pick),
+      inStock: mapped.inStock !== false,
+      tags,
+    };
+  });
+}
+
+/**
+ * Syncs edits or newly added items from ShopPageEditor (`shop-page`) or
+ * NewArrivalsPageEditor (`new-arrivals-page`) into Supabase without deleting
+ * unrelated catalog records.
+ */
+export async function syncCmsCatalogToDb(
+  sectionId: 'shop-page' | 'new-arrivals-page',
+  cmsProducts: any[]
+): Promise<any[]> {
+  if (!Array.isArray(cmsProducts)) return [];
+  if (cmsProducts.length === 0) return [];
+
+  try {
+    const { data: categories } = await supabaseAdmin
+      .from('categories')
+      .select('id, name, slug');
+
+    const catBySlug = new Map<string, string>();
+    const catByName = new Map<string, string>();
+    let fallbackCategoryId: string | null = null;
+    for (const c of categories || []) {
+      if (!fallbackCategoryId) fallbackCategoryId = c.id;
+      if (c.slug) catBySlug.set(String(c.slug).toLowerCase(), c.id);
+      if (c.name) catByName.set(String(c.name).toLowerCase(), c.id);
+    }
+
+    const { data: dbProducts } = await supabaseAdmin
+      .from('products')
+      .select('id, slug, name, category_id, product_images ( id, url, is_primary, sort_order )');
+
+    const byId = new Map<string, any>();
+    const bySlug = new Map<string, any>();
+    for (const row of dbProducts || []) {
+      byId.set(String(row.id), row);
+      if (row.slug) bySlug.set(String(row.slug).toLowerCase(), row);
+    }
+
+    const resultList: any[] = [];
+    const seenSlugs = new Set(bySlug.keys());
+
+    for (let i = 0; i < cmsProducts.length; i++) {
+      const item = { ...cmsProducts[i] };
+      if (!item || !item.name) continue;
+
+      const rawId = item.id ? String(item.id) : '';
+      const rawSlug = extractCmsSlug(item);
+      const matched = byId.get(rawId) || (rawSlug ? bySlug.get(rawSlug.toLowerCase()) : undefined);
+
+      const price = Math.max(0, Number(item.price) || 0);
+      const compareAt =
+        item.originalPrice && Number(item.originalPrice) > price ? Number(item.originalPrice) : null;
+      const inStock = item.inStock !== false;
+      const categoryText = String(item.category || '').trim().toLowerCase();
+      const resolvedCatId =
+        catBySlug.get(categoryText) ||
+        catByName.get(categoryText) ||
+        matched?.category_id ||
+        fallbackCategoryId;
+
+      if (matched) {
+        const updatePayload: Record<string, any> = {
+          name: String(item.name).trim(),
+          updated_at: new Date().toISOString(),
+        };
+        if (sectionId === 'shop-page') {
+          updatePayload['is_vidyas_pick'] = Boolean(item.isVidhyasPick);
+          if (item.fabric) updatePayload['fabric'] = String(item.fabric).trim();
+          if (resolvedCatId) updatePayload['category_id'] = resolvedCatId;
+        }
+        await supabaseAdmin.from('products').update(updatePayload).eq('id', matched.id);
+
+        if (price > 0) {
+          const { data: existingVars } = await supabaseAdmin
+            .from('product_variants')
+            .select('id')
+            .eq('product_id', matched.id);
+          if (existingVars && existingVars.length > 0) {
+            await supabaseAdmin
+              .from('product_variants')
+              .update({ price, compare_at_price: compareAt })
+              .eq('product_id', matched.id);
+          }
+        }
+
+        if (item.image && String(item.image).trim()) {
+          const imgUrl = String(item.image).trim();
+          const primaryImg = (matched.product_images || []).find((img: any) => img.is_primary) ||
+            (matched.product_images || [])[0];
+          if (primaryImg?.id) {
+            if (primaryImg.url !== imgUrl) {
+              await supabaseAdmin
+                .from('product_images')
+                .update({ url: imgUrl, alt_text: String(item.name).trim() })
+                .eq('id', primaryImg.id);
+            }
+          } else {
+            await supabaseAdmin.from('product_images').insert({
+              product_id: matched.id,
+              url: imgUrl,
+              alt_text: String(item.name).trim(),
+              is_primary: true,
+              sort_order: 1,
+            });
+          }
+        }
+
+        resultList.push({
+          ...item,
+          id: matched.id,
+          slug: matched.slug,
+          href: `/product/${matched.slug}`,
+        });
+      } else {
+        let candidateSlug = rawSlug || normalizeSlug(String(item.name), 'couture');
+        while (seenSlugs.has(candidateSlug.toLowerCase())) {
+          candidateSlug = `${candidateSlug}-${Math.floor(Math.random() * 900 + 100)}`;
+        }
+        seenSlugs.add(candidateSlug.toLowerCase());
+
+        const sku = `${candidateSlug.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, 'X')}-${Date.now().toString().slice(-4)}-${i}`;
+        const { data: inserted, error: insertErr } = await supabaseAdmin
+          .from('products')
+          .insert({
+            sku,
+            name: String(item.name).trim(),
+            slug: candidateSlug,
+            category_id: resolvedCatId,
+            fabric: item.fabric ? String(item.fabric).trim() : null,
+            is_active: true,
+            is_featured: Boolean(item.isTrending || item.badge),
+            is_vidyas_pick: Boolean(item.isVidhyasPick),
+          })
+          .select('id, slug')
+          .single();
+
+        if (!insertErr && inserted) {
+          const sizes =
+            Array.isArray(item.sizes) && item.sizes.length > 0
+              ? item.sizes
+              : ['S', 'M', 'L', 'XL'];
+          const variantRows = sizes.map((sz: string, idx: number) => ({
+            product_id: inserted.id,
+            size: sz,
+            sku: `${sku}-${sz}`,
+            price: price > 0 ? price : 2999,
+            compare_at_price: compareAt,
+            inventory_quantity: inStock ? 10 : 0,
+            is_active: true,
+            sort_order: idx + 1,
+          }));
+          await supabaseAdmin.from('product_variants').insert(variantRows);
+
+          if (item.image && String(item.image).trim()) {
+            await supabaseAdmin.from('product_images').insert({
+              product_id: inserted.id,
+              url: String(item.image).trim(),
+              alt_text: String(item.name).trim(),
+              is_primary: true,
+              sort_order: 1,
+            });
+          }
+
+          resultList.push({
+            ...item,
+            id: inserted.id,
+            slug: inserted.slug,
+            href: `/product/${inserted.slug}`,
+          });
+        } else {
+          resultList.push(item);
+        }
+      }
+    }
+
+    return resultList;
+  } catch (err) {
+    console.warn(`[syncCmsCatalogToDb] failed for ${sectionId}:`, err);
+    return cmsProducts;
+  }
+}
