@@ -253,10 +253,16 @@ export function ProductCard({
       : (href && !href.startsWith('/shop') && !href.startsWith('/vidhyas-picks') ? href : (targetProductSlug ? `/product/${targetProductSlug}` : '#'));
   const isValidHref = Boolean(finalHref && !finalHref.includes('/undefined') && finalHref !== '#');
 
+  const rawVariants = Array.isArray(rest['variants']) ? rest['variants'] : [];
+  const firstInStockVariant = rawVariants.find((v: any) => Number(v?.inventory_quantity ?? 1) > 0);
+  const isProductInStock =
+    rest['inStock'] !== false &&
+    (rawVariants.length === 0 || Boolean(firstInStockVariant));
+
   const handleAddToBag = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (isAdding) return;
+    if (isAdding || !isProductInStock) return;
     setIsAdding(true);
     try {
       let added = false;
@@ -270,12 +276,24 @@ export function ProductCard({
         const cleanPrice = typeof price === 'number' && !isNaN(price) && price > 0
           ? price
           : Number(String(price || '').replace(/[^0-9.]/g, '')) || 2999;
-        const targetId = id || (rest['slug'] as string) || (rest['defaultVariantId'] as string) || (rest['variant_id'] as string) || name || 'prod-1';
-        const res = await cart.addItem(targetId, 1, 'Free Size', {
-          product_id: targetId,
+        const resolvedVariantId =
+          firstInStockVariant?.id ||
+          (rest['defaultVariantId'] as string) ||
+          (rest['variant_id'] as string) ||
+          id ||
+          (rest['slug'] as string) ||
+          name ||
+          'prod-1';
+        const resolvedSize =
+          firstInStockVariant?.size ||
+          (Array.isArray(sizes) && sizes.length > 0 ? sizes[0] : undefined) ||
+          'Free Size';
+        const res = await cart.addItem(resolvedVariantId, 1, resolvedSize, {
+          product_id: id || targetProductSlug || resolvedVariantId,
           product_name: name,
           price: cleanPrice,
           image: image || '/images/collection-kurtis.jpg',
+          size: resolvedSize,
           is_vidyas_pick: Boolean(isVidhyasPick),
         });
         if (res !== false) {
@@ -309,13 +327,15 @@ export function ProductCard({
     onAddToWishlist?.();
   };
 
-  const badgeText = badge
-    ? badge
-    : isNew || isVidhyasPick
-      ? 'New'
-      : effectiveDiscount > 0
-        ? `${effectiveDiscount}% OFF`
-        : 'New';
+  const badgeText = !isProductInStock
+    ? 'Out of Stock'
+    : badge
+      ? badge
+      : isNew || isVidhyasPick
+        ? 'New'
+        : effectiveDiscount > 0
+          ? `${effectiveDiscount}% OFF`
+          : 'New';
 
   const cardContent = (
     <div
@@ -426,11 +446,19 @@ export function ProductCard({
       <button
         type="button"
         onClick={handleAddToBag}
-        disabled={isAdding}
-        className="w-full py-2 bg-[#FAF7F2] hover:bg-[#1C1B1B] text-[#1C1B1B] hover:text-white transition-colors text-[11px] font-medium uppercase tracking-[0.16em] flex items-center justify-center gap-1.5 cursor-pointer border-t border-b border-[#EFECE6] active:scale-[0.99]"
-        aria-label={`Add ${name} to cart`}
+        disabled={isAdding || !isProductInStock}
+        className="w-full py-2 bg-[#FAF7F2] hover:bg-[#1C1B1B] text-[#1C1B1B] hover:text-white transition-colors text-[11px] font-medium uppercase tracking-[0.16em] flex items-center justify-center gap-1.5 cursor-pointer border-t border-b border-[#EFECE6] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#FAF7F2] disabled:hover:text-[#1C1B1B]"
+        aria-label={!isProductInStock ? `${name} out of stock` : `Add ${name} to cart`}
       >
-        <span>{isAdded ? "Added to Cart ✓" : isAdding ? "Adding..." : "ADD TO CART +"}</span>
+        <span>
+          {!isProductInStock
+            ? "OUT OF STOCK"
+            : isAdded
+              ? "Added to Cart ✓"
+              : isAdding
+                ? "Adding..."
+                : "ADD TO CART +"}
+        </span>
       </button>
 
       {/* ── 2. Title & Price Wrapper (div.title-price-wrapper: 276.71 x 37.95, font: 13px) ── */}

@@ -13,6 +13,7 @@ import {
   type ClientProductData,
 } from '@/lib/utils/product-transform';
 import { sortProductImages } from '@/lib/utils/product-images';
+import { PRODUCT_SLUG_ALIASES } from '@/lib/utils/product-slug-aliases';
 
 export type { ProductWithRelations, ClientProductData, ProductCardData };
 
@@ -38,23 +39,7 @@ async function getSupabaseClient() {
   return createPublicClient();
 }
 
-const SLUG_ALIASES: Record<string, string> = {
-  'royal-crimson-zari-bridal-lehenga-set': 'royal-crimson-bridal-zardozi-lehenga',
-  'royal-crimson-zari-bridal-lehenga': 'royal-crimson-bridal-zardozi-lehenga',
-  'royal-crimson-bridal-lehenga': 'royal-crimson-bridal-zardozi-lehenga',
-  'handcrafted-velvet-zardosi-couture-ensemble': 'velvet-kurti-set',
-  'handcrafted-velvet-zardosi-kurti-ensemble': 'velvet-kurti-set',
-  'velvet-kurti-set-with-cigarette-pants': 'velvet-kurti-set',
-  'banarasi-silk-brocade-palazzo-churidar-set': 'silk-palazzo-set',
-  'banarasi-silk-brocade-palazzo-and-churidar-set': 'silk-palazzo-set',
-  'hand-block-printed-chanderi-cotton-kurti': 'hand-block-printed-kurti',
-  'chanderi-cotton-kurti': 'chanderi-cotton-kurti',
-  'mirror-work-festive-lehenga': 'mirror-work-lehenga',
-  'jaipur-gota-patti-festive-kurta': 'gota-patti-kurta',
-  'silk-blend-palazzo-set': 'silk-palazzo-set',
-  'lucknow-chikankari-sharara-set': 'sharara-set-navy',
-  'banarasi-katan-silk-zari-dupatta': 'royal-gold-banarasi-katan-silk-dupatta',
-};
+const SLUG_ALIASES = PRODUCT_SLUG_ALIASES;
 
 export async function getProductBySlug(slug: string): Promise<ProductWithRelations | null> {
   const supabase = await getSupabaseClient();

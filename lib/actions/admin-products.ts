@@ -1476,6 +1476,7 @@ export async function getInventoryAlerts(options?: { scope?: 'alerts' | 'all' })
       size,
       price,
       barcode,
+      is_active,
       low_stock_threshold,
       updated_at,
       colors:colors!product_variants_color_id_fkey ( id, name, hex ),
@@ -1489,6 +1490,7 @@ export async function getInventoryAlerts(options?: { scope?: 'alerts' | 'all' })
         product_images:product_images!product_images_product_id_fkey ( url, is_primary, sort_order )
       )
     `)
+    .eq('is_active', true)
     .order('inventory_quantity', { ascending: true });
 
   if (options?.scope === 'alerts') {
@@ -1502,7 +1504,10 @@ export async function getInventoryAlerts(options?: { scope?: 'alerts' | 'all' })
     return { variants: [], error: error.message };
   }
 
-  const variants: AdminInventoryVariant[] = (data || []).map((v: any) => {
+  // Only include variants belonging to active storefront products
+  const activeRows = (data || []).filter((v: any) => v.products && v.products.is_active !== false);
+
+  const variants: AdminInventoryVariant[] = activeRows.map((v: any) => {
     const rawImages = v.products?.product_images || [];
     const sortedImages = [...rawImages].sort(
       (a: any, b: any) =>
@@ -1565,7 +1570,18 @@ export async function updateVariantInventory(variantId: string, quantity: number
       updated_at: new Date().toISOString(),
     })
     .eq('id', variantId)
-    .select('id, inventory_quantity, updated_at')
+    .select(`
+      id,
+      product_id,
+      inventory_quantity,
+      updated_at,
+      products:products!product_variants_product_id_fkey (
+        id,
+        slug,
+        category_id,
+        categories:categories!products_category_id_fkey ( slug )
+      )
+    `)
     .single();
 
   if (error) {
@@ -1573,14 +1589,31 @@ export async function updateVariantInventory(variantId: string, quantity: number
     return { success: false, error: error.message };
   }
 
+  const parentProduct = (data as any)?.products;
+  const categorySlug = parentProduct?.categories?.slug;
+  if (parentProduct?.category_id) {
+    await syncCategoriesForIds(supabase, [parentProduct.category_id]);
+  }
+
   await logAdminAction({ actorId: userId, action: 'update_variant_inventory', entityType: 'product_variant', entityId: variantId, afterState: { inventory_quantity: cleanQuantity } });
   safeRevalidatePath('/admin/products/inventory');
   safeRevalidatePath('/admin/products');
   safeRevalidatePath('/admin');
   safeRevalidatePath('/shop');
+  safeRevalidatePath('/new-arrivals');
+  if (categorySlug) safeRevalidatePath(`/shop/${categorySlug}`);
+  if (parentProduct?.slug) safeRevalidatePath(`/product/${parentProduct.slug}`);
   safeRevalidatePath('/');
 
-  return { success: true, updated: data, error: null };
+  return {
+    success: true,
+    updated: {
+      id: data.id,
+      inventory_quantity: data.inventory_quantity,
+      updated_at: data.updated_at,
+    },
+    error: null,
+  };
 }
 
 export async function bulkUpdateVariantInventory(
@@ -1599,14 +1632,27 @@ export async function bulkUpdateVariantInventory(
   );
 
   try {
+    const affectedCategoryIds = new Set<string>();
+    const affectedSlugs = new Set<string>();
+
     for (const item of validUpdates) {
-      await supabase
+      const { data: updatedRow } = await supabase
         .from('product_variants')
         .update({
           inventory_quantity: Math.floor(item.quantity),
           updated_at: new Date().toISOString(),
         })
-        .eq('id', item.id);
+        .eq('id', item.id)
+        .select('products:products!product_variants_product_id_fkey(slug, category_id)')
+        .maybeSingle();
+
+      const parent = (updatedRow as any)?.products;
+      if (parent?.category_id) affectedCategoryIds.add(parent.category_id);
+      if (parent?.slug) affectedSlugs.add(parent.slug);
+    }
+
+    if (affectedCategoryIds.size > 0) {
+      await syncCategoriesForIds(supabase, Array.from(affectedCategoryIds));
     }
 
     await logAdminAction({ actorId: userId, action: 'bulk_update_inventory', entityType: 'product_variant', afterState: { count: validUpdates.length } });
@@ -1615,6 +1661,10 @@ export async function bulkUpdateVariantInventory(
     safeRevalidatePath('/admin/products');
     safeRevalidatePath('/admin');
     safeRevalidatePath('/shop');
+    safeRevalidatePath('/new-arrivals');
+    for (const slug of affectedSlugs) {
+      safeRevalidatePath(`/product/${slug}`);
+    }
     safeRevalidatePath('/');
 
     return { success: true, count: validUpdates.length, error: null };

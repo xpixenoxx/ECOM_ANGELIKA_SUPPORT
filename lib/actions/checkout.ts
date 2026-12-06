@@ -22,6 +22,7 @@ import {
   normalizeIndianPhone,
   stripHtmlTags,
 } from '@/lib/validators/commerce';
+import { pickBestVariant, resolveAliasedSlug } from '@/lib/utils/product-slug-aliases';
 import {
   RAZORPAY_MIN_INR_PAISE,
   captureRazorpayPayment,
@@ -226,14 +227,31 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
               ? rawItem.product_id
               : null;
 
-          if (!candidateProductId && resolvedVariantId && !resolvedVariantId.startsWith('var-')) {
+          const slugCandidates = Array.from(
+            new Set(
+              [
+                resolvedVariantId && !resolvedVariantId.startsWith('var-')
+                  ? resolveAliasedSlug(resolvedVariantId)
+                  : '',
+                rawItem.product_name?.trim()
+                  ? resolveAliasedSlug(rawItem.product_name.trim())
+                  : '',
+              ].filter(Boolean)
+            )
+          );
+
+          for (const slugCandidate of slugCandidates) {
+            if (candidateProductId) break;
             const { data: prodBySlug } = await supabase
               .from('products')
               .select('id')
-              .eq('slug', resolvedVariantId)
+              .eq('slug', slugCandidate)
               .eq('is_active', true)
               .maybeSingle();
-            candidateProductId = prodBySlug?.id || null;
+            if (prodBySlug?.id) {
+              candidateProductId = prodBySlug.id;
+              break;
+            }
           }
 
           if (!candidateProductId && rawItem.product_name?.trim()) {
@@ -245,20 +263,37 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
               .limit(1)
               .maybeSingle();
             candidateProductId = prodByName?.id || null;
+
+            if (!candidateProductId) {
+              const words = rawItem.product_name
+                .trim()
+                .split(/\s+/)
+                .filter((w) => w.length > 3)
+                .slice(0, 2);
+              if (words.length > 0) {
+                const { data: fuzzyProd } = await supabase
+                  .from('products')
+                  .select('id')
+                  .ilike('name', `%${words.join('%')}%`)
+                  .eq('is_active', true)
+                  .limit(1)
+                  .maybeSingle();
+                candidateProductId = fuzzyProd?.id || null;
+              }
+            }
           }
 
           if (candidateProductId) {
-            const { data: activeVariant } = await supabase
+            const { data: prodVariants } = await supabase
               .from('product_variants')
-              .select('id')
+              .select('id, size, inventory_quantity, is_active, sort_order')
               .eq('product_id', candidateProductId)
               .eq('is_active', true)
-              .order('sort_order', { ascending: true })
-              .limit(1)
-              .maybeSingle();
+              .order('sort_order', { ascending: true });
 
-            if (activeVariant?.id) {
-              resolvedVariantId = activeVariant.id;
+            const matchedVariant = pickBestVariant(prodVariants || [], rawItem.size);
+            if (matchedVariant?.id) {
+              resolvedVariantId = matchedVariant.id;
             }
           }
         } catch {
@@ -448,6 +483,19 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
         return {
           success: false,
           error: `${item.product_name || 'Selected item'} is no longer available.`,
+        };
+      }
+      const availableQty = Number(v.inventory_quantity ?? 0);
+      if (availableQty <= 0) {
+        return {
+          success: false,
+          error: `${prod.name} (${v.size || item.size || 'Default'}) is currently out of stock.`,
+        };
+      }
+      if (availableQty < item.quantity) {
+        return {
+          success: false,
+          error: `Only ${availableQty} unit(s) left in stock for ${prod.name} (${v.size || item.size || 'Default'}).`,
         };
       }
       const imagesArr = Array.isArray(prod.images) ? prod.images : [];

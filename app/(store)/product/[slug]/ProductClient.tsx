@@ -163,6 +163,15 @@ export function ProductClient({
     };
   });
 
+  const selectedSizeInStock = selectedSize
+    ? Boolean(sizeOptions.find((opt) => opt.value === selectedSize)?.inStock)
+    : product.inStock;
+  const currentVariantStock = activeVariant
+    ? Number(activeVariant.inventory_quantity ?? 0)
+    : (product.inStock ? 10 : 0);
+  const canPurchaseSelected =
+    product.inStock && (!selectedSize || (selectedSizeInStock && currentVariantStock > 0));
+
   const openLightbox = useCallback((index: number) => {
     setLightboxIndex(index);
     const dialog = lightboxRef.current;
@@ -204,10 +213,14 @@ export function ProductClient({
       setSizePromptError(true);
       return;
     }
+    if (!canPurchaseSelected) {
+      toast.error('Selected size is currently out of stock.');
+      return;
+    }
     const targetVariantId = activeVariant?.id || product.id;
     setIsSubmitting(true);
     try {
-      await addItem(targetVariantId, 1, selectedSize, {
+      const ok = await addItem(targetVariantId, 1, selectedSize, {
         product_id: product.id,
         product_name: product.name,
         price: currentPrice,
@@ -216,8 +229,10 @@ export function ProductClient({
         color: currentColor?.name && currentColor.name !== 'Default' ? currentColor.name : undefined,
         is_vidyas_pick: product.isVidhyasPick,
       });
-      setAddedToBag(true);
-      setTimeout(() => setAddedToBag(false), 3000);
+      if (ok) {
+        setAddedToBag(true);
+        setTimeout(() => setAddedToBag(false), 3000);
+      }
     } catch (err) {
       console.error('Failed to add to bag:', err);
       toast.error('Could not add to bag. Please try again.');
@@ -232,10 +247,14 @@ export function ProductClient({
       setSizePromptError(true);
       return;
     }
+    if (!canPurchaseSelected) {
+      toast.error('Selected size is currently out of stock.');
+      return;
+    }
     const targetVariantId = activeVariant?.id || product.id;
     setIsSubmitting(true);
     try {
-      await addItem(targetVariantId, 1, selectedSize, {
+      const ok = await addItem(targetVariantId, 1, selectedSize, {
         product_id: product.id,
         product_name: product.name,
         price: currentPrice,
@@ -244,7 +263,9 @@ export function ProductClient({
         color: currentColor?.name && currentColor.name !== 'Default' ? currentColor.name : undefined,
         is_vidyas_pick: product.isVidhyasPick,
       });
-      router.push('/checkout');
+      if (ok) {
+        router.push('/checkout');
+      }
     } catch (err) {
       console.error('Failed to process buy now:', err);
       toast.error('Unable to proceed to checkout.');
@@ -669,15 +690,24 @@ export function ProductClient({
                   </div>
                 )}
 
+                {/* Low stock / availability indicator */}
+                {product.inStock && selectedSize && currentVariantStock > 0 && currentVariantStock <= 5 && (
+                  <p className="text-[11px] font-medium text-[#B85D3B] tracking-wide">
+                    Only {currentVariantStock} left in stock for size {selectedSize}
+                  </p>
+                )}
+
                 {/* Pill 2: ADD TO BAG (Solid Dark Charcoal Pill matching reference) */}
                 <button
                   type="button"
                   onClick={handleAddToBag}
-                  disabled={isSubmitting || !product.inStock}
+                  disabled={isSubmitting || !canPurchaseSelected}
                   className="w-full h-[42px] rounded-full bg-[#2B2B2B] hover:bg-[#141414] text-white text-[11px] font-medium uppercase tracking-[0.16em] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {!product.inStock ? (
                     'OUT OF STOCK'
+                  ) : !selectedSizeInStock || currentVariantStock <= 0 ? (
+                    'SIZE OUT OF STOCK'
                   ) : addedToBag ? (
                     <>
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -695,7 +725,7 @@ export function ProductClient({
                   <button
                     type="button"
                     onClick={handleBuyNow}
-                    disabled={isSubmitting || !product.inStock}
+                    disabled={isSubmitting || !canPurchaseSelected}
                     className="underline underline-offset-4 hover:text-[#1A1A1A] transition-colors cursor-pointer disabled:opacity-40"
                   >
                     Express Buy Now
@@ -1232,10 +1262,10 @@ export function ProductClient({
           <button
             type="button"
             onClick={handleAddToBag}
-            disabled={isSubmitting || !product.inStock}
+            disabled={isSubmitting || !canPurchaseSelected}
             className="h-[38px] px-5 rounded-full bg-[#2B2B2B] text-white text-[10.5px] font-medium uppercase tracking-[0.14em] disabled:opacity-45 cursor-pointer"
           >
-            {addedToBag ? 'Added ✓' : 'Add to Bag'}
+            {!canPurchaseSelected ? 'Out of Stock' : addedToBag ? 'Added ✓' : 'Add to Bag'}
           </button>
         </div>
       </div>

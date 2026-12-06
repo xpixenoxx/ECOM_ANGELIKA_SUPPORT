@@ -1016,7 +1016,6 @@ export async function syncCmsCatalogToDb(
           const variantRows = sizes.map((sz: string, idx: number) => ({
             product_id: inserted.id,
             size: sz,
-            sku: `${sku}-${sz}`,
             price: price > 0 ? price : 2999,
             compare_at_price: compareAt,
             inventory_quantity: inStock ? 10 : 0,

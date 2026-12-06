@@ -7,6 +7,7 @@ import { calculateCouponDiscount, calculateOrderTotals } from '@/lib/pricing';
 import { CartItem, CartState, AppliedCoupon } from '@/types/commerce';
 import { useAuth } from './useAuth';
 import { STORE_CATALOGUE, VIDHYAS_PICKS_LIST } from '@/lib/data/store-catalogue';
+import { pickBestVariant, resolveAliasedSlug } from '@/lib/utils/product-slug-aliases';
 import toast from 'react-hot-toast';
 
 type LegacyAddItemObject = {
@@ -210,11 +211,118 @@ export function CartProvider({ children }: { children: ReactNode }) {
       await Promise.resolve();
     }
 
+    const isUuid = (val?: string) =>
+      Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+
+    // Resolve any legacy/stale cart lines against live Supabase stock & canonical variant UUIDs
+    const reconcileLiveCartItems = async (rawItems: CartItem[]): Promise<CartItem[]> => {
+      if (isTestEnv || !hasValidSupabaseConfig() || rawItems.length === 0) {
+        return rawItems;
+      }
+
+      const selectCols = `
+        id, product_id, price, inventory_quantity, size, is_active, sort_order,
+        color:colors(id, name, hex),
+        product:products!product_variants_product_id_fkey(
+          id, name, slug, is_vidyas_pick, is_active,
+          product_images!product_images_product_id_fkey(url, is_primary)
+        )
+      `;
+
+      const uuidVariantIds = Array.from(
+        new Set(rawItems.map((i) => i.variant_id).filter((id) => isUuid(id)))
+      );
+      const variantsById = new Map<string, any>();
+
+      if (uuidVariantIds.length > 0) {
+        const { data: rows } = await supabase
+          .from('product_variants')
+          .select(selectCols)
+          .in('id', uuidVariantIds);
+        for (const r of rows || []) {
+          variantsById.set(r.id, r);
+        }
+      }
+
+      const resolved: CartItem[] = [];
+      for (const item of rawItems) {
+        let matchedVariant = isUuid(item.variant_id) ? variantsById.get(item.variant_id) : null;
+
+        if (!matchedVariant && item.product_name) {
+          const slugCandidate = resolveAliasedSlug(item.product_name);
+          const { data: prodBySlug } = await supabase
+            .from('products')
+            .select('id')
+            .eq('slug', slugCandidate)
+            .eq('is_active', true)
+            .maybeSingle();
+
+          let prodId = prodBySlug?.id || null;
+          if (!prodId) {
+            const { data: prodByName } = await supabase
+              .from('products')
+              .select('id')
+              .ilike('name', item.product_name.trim())
+              .eq('is_active', true)
+              .limit(1)
+              .maybeSingle();
+            prodId = prodByName?.id || null;
+          }
+
+          if (prodId) {
+            const { data: prodVariants } = await supabase
+              .from('product_variants')
+              .select(selectCols)
+              .eq('product_id', prodId)
+              .eq('is_active', true)
+              .order('sort_order', { ascending: true });
+            matchedVariant = pickBestVariant(prodVariants || [], item.size);
+          }
+        }
+
+        if (matchedVariant) {
+          const liveStock = Math.max(0, Number(matchedVariant.inventory_quantity ?? 0));
+          const primaryImg =
+            matchedVariant.product?.product_images?.find((img: any) => img.is_primary)?.url ||
+            matchedVariant.product?.product_images?.[0]?.url ||
+            item.image ||
+            '/images/collection-kurtis.jpg';
+
+          resolved.push({
+            ...item,
+            product_id: matchedVariant.product?.id || matchedVariant.product_id || item.product_id,
+            variant_id: matchedVariant.id,
+            product_name: matchedVariant.product?.name || item.product_name,
+            size: item.size || matchedVariant.size || 'Free Size',
+            color: matchedVariant.color?.name || item.color || 'Default',
+            color_hex: matchedVariant.color?.hex || item.color_hex || '#C9A84C',
+            price: Number(matchedVariant.price) || item.price,
+            image: primaryImg,
+            is_vidyas_pick: Boolean(matchedVariant.product?.is_vidyas_pick ?? item.is_vidyas_pick),
+            inventory_quantity: liveStock,
+            max_quantity: Math.min(10, liveStock),
+          });
+        } else {
+          resolved.push(item);
+        }
+      }
+
+      return resolved;
+    };
+
     if (!user && !isTestEnv) {
-      const totals = calculateTotals(localItems, savedCoupon);
+      const syncedGuestItems = await reconcileLiveCartItems(localItems).catch(() => localItems);
+      if (typeof window !== 'undefined' && syncedGuestItems.length > 0) {
+        try {
+          localStorage.setItem('guest_cart', JSON.stringify(syncedGuestItems));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      const totals = calculateTotals(syncedGuestItems, savedCoupon);
       setState((prev) => ({
         ...prev,
-        items: localItems,
+        items: syncedGuestItems,
         appliedCoupon: savedCoupon,
         ...totals,
         isLoading: false,
@@ -246,46 +354,53 @@ export function CartProvider({ children }: { children: ReactNode }) {
           const cart = carts?.[0];
 
           if (cart?.items && Array.isArray(cart.items) && cart.items.length > 0) {
-            const variantIds = cart.items.map((i: any) => i.variant_id).filter(Boolean);
+            const isUuid = (val?: string) =>
+              Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+            const variantIds = cart.items.map((i: any) => i.variant_id).filter((id: any) => isUuid(id));
 
-            const { data: variants } = await supabase
-              .from('product_variants')
-              .select(`
-                id, price, inventory_quantity, size,
-                color:colors(id, name, hex),
-                product:products!product_variants_product_id_fkey(
-                  id, name, slug, is_vidyas_pick,
-                  product_images!product_images_product_id_fkey(url, is_primary)
-                )
-              `)
-              .in('id', variantIds);
+            const { data: variants } = variantIds.length > 0
+              ? await supabase
+                  .from('product_variants')
+                  .select(`
+                    id, price, inventory_quantity, size,
+                    color:colors(id, name, hex),
+                    product:products!product_variants_product_id_fkey(
+                      id, name, slug, is_vidyas_pick,
+                      product_images!product_images_product_id_fkey(url, is_primary)
+                    )
+                  `)
+                  .in('id', variantIds)
+              : { data: [] as any[] };
 
-            const hydrated = cart.items
-              .map((item: any) => {
-                const variant: any = variants?.find((v: any) => v.id === item.variant_id);
-                const primaryImg =
-                  variant?.product?.product_images?.find((img: any) => img.is_primary)?.url ||
-                  variant?.product?.product_images?.[0]?.url ||
-                  item.image ||
-                  '/images/collection-kurtis.jpg';
+            const hydrated = await reconcileLiveCartItems(
+              cart.items
+                .map((item: any) => {
+                  const variant: any = variants?.find((v: any) => v.id === item.variant_id);
+                  const liveStock = variant ? Math.max(0, Number(variant.inventory_quantity ?? 0)) : Number(item.inventory_quantity ?? 10);
+                  const primaryImg =
+                    variant?.product?.product_images?.find((img: any) => img.is_primary)?.url ||
+                    variant?.product?.product_images?.[0]?.url ||
+                    item.image ||
+                    '/images/collection-kurtis.jpg';
 
-                return {
-                  id: item.id || generateCartItemId(),
-                  product_id: variant?.product?.id || item.product_id,
-                  variant_id: item.variant_id,
-                  quantity: item.quantity,
-                  product_name: variant?.product?.name || item.product_name || 'Product',
-                  size: item.size || variant?.size || 'Free Size',
-                  color: variant?.color?.name || item.color || 'Default',
-                  color_hex: variant?.color?.hex || item.color_hex || '#C9A84C',
-                  price: Number(variant?.price ?? item.price ?? 0),
-                  image: primaryImg,
-                  is_vidyas_pick: Boolean(variant?.product?.is_vidyas_pick ?? item.is_vidyas_pick),
-                  inventory_quantity: variant?.inventory_quantity ?? 10,
-                  max_quantity: Math.max(1, Math.min(10, variant?.inventory_quantity ?? 10)),
-                };
-              })
-              .filter((i: CartItem) => i.price > 0);
+                  return {
+                    id: item.id || generateCartItemId(),
+                    product_id: variant?.product?.id || item.product_id,
+                    variant_id: item.variant_id,
+                    quantity: item.quantity,
+                    product_name: variant?.product?.name || item.product_name || 'Product',
+                    size: item.size || variant?.size || 'Free Size',
+                    color: variant?.color?.name || item.color || 'Default',
+                    color_hex: variant?.color?.hex || item.color_hex || '#C9A84C',
+                    price: Number(variant?.price ?? item.price ?? 0),
+                    image: primaryImg,
+                    is_vidyas_pick: Boolean(variant?.product?.is_vidyas_pick ?? item.is_vidyas_pick),
+                    inventory_quantity: liveStock,
+                    max_quantity: Math.min(10, Math.max(0, liveStock)),
+                  };
+                })
+                .filter((i: CartItem) => i.price > 0)
+            );
 
             if (hydrated.length > 0) {
               return hydrated;
@@ -512,7 +627,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         const resolveVariantFromDb = async () => {
           const selectCols = `
-            id, price, inventory_quantity, size, is_active,
+            id, price, inventory_quantity, size, is_active, sort_order,
             color:colors(id, name, hex),
             product:products!product_variants_product_id_fkey(
               id, name, slug, is_vidyas_pick,
@@ -528,45 +643,47 @@ export function CartProvider({ children }: { children: ReactNode }) {
               .maybeSingle();
             if (vById) return vById;
 
-            const { data: vByProd } = await supabase
+            const { data: prodVars } = await supabase
               .from('product_variants')
               .select(selectCols)
               .eq('product_id', variantId)
               .eq('is_active', true)
-              .limit(1)
-              .maybeSingle();
-            if (vByProd) return vByProd;
+              .order('sort_order', { ascending: true });
+            const matchedByProd = pickBestVariant(prodVars || [], targetSize);
+            if (matchedByProd) return matchedByProd;
           }
 
           if (isUuid(productData?.product_id)) {
-            const { data: vByProdId } = await supabase
+            const { data: prodVars } = await supabase
               .from('product_variants')
               .select(selectCols)
               .eq('product_id', productData!.product_id!)
               .eq('is_active', true)
-              .limit(1)
-              .maybeSingle();
-            if (vByProdId) return vByProdId;
+              .order('sort_order', { ascending: true });
+            const matchedByProdId = pickBestVariant(prodVars || [], targetSize);
+            if (matchedByProdId) return matchedByProdId;
           }
 
           const candidateName = productData?.product_name?.trim();
-          const candidateSlug = !isUuid(variantId) ? variantId.trim() : '';
-          if (candidateSlug) {
+          const candidateSlug = !isUuid(variantId) ? resolveAliasedSlug(variantId) : '';
+          const slugFromName = candidateName ? resolveAliasedSlug(candidateName) : '';
+
+          for (const slugToTry of Array.from(new Set([candidateSlug, slugFromName].filter(Boolean)))) {
             const { data: prodBySlug } = await supabase
               .from('products')
               .select('id')
-              .eq('slug', candidateSlug)
+              .eq('slug', slugToTry)
               .eq('is_active', true)
               .maybeSingle();
             if (prodBySlug?.id) {
-              const { data: vBySlugProd } = await supabase
+              const { data: prodVars } = await supabase
                 .from('product_variants')
                 .select(selectCols)
                 .eq('product_id', prodBySlug.id)
                 .eq('is_active', true)
-                .limit(1)
-                .maybeSingle();
-              if (vBySlugProd) return vBySlugProd;
+                .order('sort_order', { ascending: true });
+              const matchedBySlug = pickBestVariant(prodVars || [], targetSize);
+              if (matchedBySlug) return matchedBySlug;
             }
           }
 
@@ -578,28 +695,54 @@ export function CartProvider({ children }: { children: ReactNode }) {
               .eq('is_active', true)
               .limit(1)
               .maybeSingle();
-            if (prodByName?.id) {
-              const { data: vByNameProd } = await supabase
+            let resolvedProdId = prodByName?.id || null;
+
+            if (!resolvedProdId) {
+              const words = candidateName.split(/\s+/).filter((w) => w.length > 3).slice(0, 2);
+              if (words.length > 0) {
+                const { data: fuzzyProd } = await supabase
+                  .from('products')
+                  .select('id')
+                  .ilike('name', `%${words.join('%')}%`)
+                  .eq('is_active', true)
+                  .limit(1)
+                  .maybeSingle();
+                resolvedProdId = fuzzyProd?.id || null;
+              }
+            }
+
+            if (resolvedProdId) {
+              const { data: prodVars } = await supabase
                 .from('product_variants')
                 .select(selectCols)
-                .eq('product_id', prodByName.id)
+                .eq('product_id', resolvedProdId)
                 .eq('is_active', true)
-                .limit(1)
-                .maybeSingle();
-              if (vByNameProd) return vByNameProd;
+                .order('sort_order', { ascending: true });
+              const matchedByName = pickBestVariant(prodVars || [], targetSize);
+              if (matchedByName) return matchedByName;
             }
           }
 
           return null;
         };
 
-        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200));
+        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
         resolvedDbVariant = await Promise.race([resolveVariantFromDb(), timeoutPromise]);
         if (resolvedDbVariant?.id) {
           variantId = resolvedDbVariant.id;
         }
       } catch (err) {
         console.warn('Canonical variant lookup notice:', err);
+      }
+    }
+
+    if (resolvedDbVariant) {
+      const liveStock = Number(resolvedDbVariant.inventory_quantity ?? 0);
+      if (resolvedDbVariant.is_active === false || liveStock <= 0) {
+        toast.error(
+          `${resolvedDbVariant.product?.name || productData?.product_name || 'This item'} (${targetSize}) is currently out of stock.`
+        );
+        return false;
       }
     }
 
@@ -610,9 +753,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     let newItems: CartItem[];
 
     if (existingIndex >= 0) {
+      const existingLine = state.items[existingIndex]!;
+      const allowedMax = resolvedDbVariant
+        ? Math.min(10, Number(resolvedDbVariant.inventory_quantity ?? 10))
+        : (existingLine.max_quantity || 10);
+      if (existingLine.quantity >= allowedMax) {
+        toast.error(`Only ${allowedMax} unit(s) available in stock.`);
+        return false;
+      }
       newItems = state.items.map((item, index) =>
         index === existingIndex
-          ? { ...item, quantity: Math.min(item.quantity + quantity, item.max_quantity || 10) }
+          ? {
+              ...item,
+              max_quantity: allowedMax,
+              inventory_quantity: resolvedDbVariant
+                ? Number(resolvedDbVariant.inventory_quantity ?? item.inventory_quantity)
+                : item.inventory_quantity,
+              quantity: Math.min(item.quantity + quantity, allowedMax),
+            }
           : item
       );
       await persistCart(newItems);
@@ -621,6 +779,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     if (resolvedDbVariant) {
+      const liveStock = Number(resolvedDbVariant.inventory_quantity ?? 0);
       const primaryImg =
         resolvedDbVariant.product?.product_images?.find((img: any) => img.is_primary)?.url ||
         resolvedDbVariant.product?.product_images?.[0]?.url ||
@@ -631,7 +790,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         id: generateCartItemId(),
         product_id: resolvedDbVariant.product?.id || productData?.product_id || variantId,
         variant_id: resolvedDbVariant.id,
-        quantity,
+        quantity: Math.min(quantity, liveStock),
         product_name: resolvedDbVariant.product?.name || productData?.product_name || 'Handcrafted Luxury Couture',
         size: size || resolvedDbVariant.size || productData?.size || 'Free Size',
         color: resolvedDbVariant.color?.name || targetColor,
@@ -639,8 +798,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         price: Number(resolvedDbVariant.price) || cleanPrice,
         image: primaryImg,
         is_vidyas_pick: Boolean(resolvedDbVariant.product?.is_vidyas_pick ?? productData?.is_vidyas_pick),
-        inventory_quantity: resolvedDbVariant.inventory_quantity || 10,
-        max_quantity: Math.max(1, Math.min(10, resolvedDbVariant.inventory_quantity || 10)),
+        inventory_quantity: liveStock,
+        max_quantity: Math.min(10, Math.max(0, liveStock)),
       };
 
       newItems = [...state.items, newItem];

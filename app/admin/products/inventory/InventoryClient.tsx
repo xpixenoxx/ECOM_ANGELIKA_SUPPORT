@@ -21,7 +21,7 @@ import {
   Radio,
   SlidersHorizontal,
 } from 'lucide-react';
-import { getInventoryAlerts, AdminInventoryVariant } from '@/lib/actions/admin-products';
+import type { AdminInventoryVariant } from '@/lib/actions/admin-products';
 import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import { getSupabaseClient } from '@/lib/supabase/client';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
@@ -104,15 +104,17 @@ export default function InventoryClient({ initialVariants }: Props) {
   const handleManualRefresh = useCallback(async (showNotice = true) => {
     setIsRefreshing(true);
     try {
-      const { variants: freshVariants, error } = await getInventoryAlerts({ scope: 'all' });
-      if (error) {
-        if (showNotice) showToast(`Sync error: ${error}`, 'error');
-      } else if (freshVariants) {
-        setVariants(freshVariants);
+      const res = await adminApiFetch<AdminInventoryVariant[]>('/api/admin/inventory?scope=all', {
+        method: 'GET',
+      });
+      if (!res.success || res.error) {
+        if (showNotice) showToast(`Sync error: ${res.error || 'Request failed'}`, 'error');
+      } else if (Array.isArray(res.data)) {
+        setVariants(res.data);
         setLastSyncedAt(new Date());
         if (showNotice) showToast('Inventory synced with Supabase', 'success');
       }
-    } catch (err: any) {
+    } catch {
       if (showNotice) showToast('Failed to sync inventory with Supabase', 'error');
     } finally {
       setIsRefreshing(false);
@@ -775,16 +777,17 @@ export default function InventoryClient({ initialVariants }: Props) {
                             </button>
                           </div>
 
-                          {/* Quick Preset Restock Pills */}
+                          {/* Quick Preset Set-Stock Pills */}
                           <div className="flex items-center gap-1">
                             {[0, 5, 10, 25].map((preset) => (
                               <button
                                 key={preset}
                                 type="button"
                                 onClick={() => setEditValue(String(preset))}
+                                title={`Set stock to ${preset}`}
                                 className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--color-snow)] hover:bg-[var(--color-gold)] hover:text-white border border-[var(--color-whisper)] transition-colors"
                               >
-                                {preset === 0 ? '0' : `+${preset}`}
+                                {preset === 0 ? '0 (Out)' : String(preset)}
                               </button>
                             ))}
                           </div>
@@ -808,9 +811,10 @@ export default function InventoryClient({ initialVariants }: Props) {
                             {v.inventory_quantity === 0 ? 'OUT' : v.inventory_quantity}
                           </button>
 
-                          {/* Quick inline +1 / -1 buttons on hover */}
-                          <div className="hidden group-hover:flex items-center gap-0.5">
+                          {/* Quick inline -1 / +1 buttons */}
+                          <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             <button
+                              type="button"
                               onClick={() => handleQuickAdjust(v, -1)}
                               disabled={v.inventory_quantity <= 0 || isSaving}
                               className="p-1 rounded hover:bg-[var(--color-whisper)] text-[var(--color-slate)] disabled:opacity-30"
@@ -819,6 +823,7 @@ export default function InventoryClient({ initialVariants }: Props) {
                               <Minus className="w-2.5 h-2.5" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleQuickAdjust(v, 1)}
                               disabled={isSaving}
                               className="p-1 rounded hover:bg-[var(--color-whisper)] text-[var(--color-slate)]"
