@@ -282,7 +282,7 @@ export function SalwarsPageEditor({ onCancel, onSaved }: SalwarsPageEditorProps)
       setIsSyncing(false);
     }
   };
-  const [activeTab, setActiveTab] = useState<'products' | 'hero' | 'announcement' | 'navigation' | 'sidebar' | 'seo'>('products');
+  const [activeTab, setActiveTab] = useState<'navigation' | 'products' | 'sidebar' | 'seo'>('products');
   const [productSearch, setProductSearch] = useState('');
   const [expandedProductIndex, setExpandedProductIndex] = useState<number | null>(0);
 
@@ -579,12 +579,10 @@ export function SalwarsPageEditor({ onCancel, onSaved }: SalwarsPageEditorProps)
       {/* Editor Sub-Tabs Navigation */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-whisper)] pb-3">
         {[
+          { id: 'navigation', label: `Collections Strip (${(formData.navigation.items || []).length})`, icon: '🧭' },
           { id: 'products', label: `Products Catalog (${(formData.products || []).length})`, icon: '👗' },
-          { id: 'hero', label: 'Hero Banner & Card', icon: '✨' },
-          { id: 'announcement', label: 'Announcement Bar', icon: '📢' },
-          { id: 'navigation', label: 'Collections Strip', icon: '🧭' },
           { id: 'sidebar', label: 'Sidebar & Filters', icon: '🏷️' },
-          { id: 'seo', label: 'Concierge & SEO', icon: '🔍' },
+          { id: 'seo', label: 'SEO Metadata', icon: '🔍' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -959,247 +957,6 @@ export function SalwarsPageEditor({ onCancel, onSaved }: SalwarsPageEditorProps)
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 2: HERO BANNER & CURATED CARD                                         */}
-      {/* ========================================================================= */}
-      {activeTab === 'hero' && (
-        <div className="space-y-5">
-          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-            <h3 className="font-semibold text-sm text-[var(--color-ink)] pb-2 border-b border-[var(--color-whisper)]">
-              Hero Header & Ambient Background
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AdminFormField
-                label="Eyebrow Badge"
-                value={formData.hero.badge}
-                placeholder="HANDCRAFTED LUXURY EDIT"
-                onChange={(val) =>
-                  setFormData((prev) => ({ ...prev, hero: { ...prev.hero, badge: val } }))
-                }
-              />
-              <AdminFormField
-                label="Gold Highlight Word"
-                value={formData.hero.titleHighlight || ''}
-                placeholder="Bridal"
-                onChange={(val) =>
-                  setFormData((prev) => ({ ...prev, hero: { ...prev.hero, titleHighlight: val } }))
-                }
-              />
-            </div>
-
-            <AdminFormField
-              label="Page Headline"
-              value={formData.hero.title}
-              placeholder="Salwars"
-              onChange={(val) =>
-                setFormData((prev) => ({ ...prev, hero: { ...prev.hero, title: val } }))
-              }
-            />
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
-                Hero Subtitle / Description
-              </label>
-              <textarea
-                rows={3}
-                value={formData.hero.description}
-                placeholder="Bridal & festive salwars handcrafted with royal zari..."
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, hero: { ...prev.hero, description: e.target.value } }))
-                }
-                className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)]"
-              />
-            </div>
-
-            <div className="pt-2">
-              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
-                Ambient Background Image
-              </label>
-              <SalwarProductImageUploader
-                imageUrl={formData.hero.backgroundImage}
-                onChange={(url) =>
-                  setFormData((prev) => ({ ...prev, hero: { ...prev.hero, backgroundImage: url } }))
-                }
-                aspectRatio="aspect-[16/9]"
-                title="Hero Background"
-              />
-            </div>
-          </div>
-
-          {/* Curated by Vidhya Floating Card */}
-          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
-              <div>
-                <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                  &ldquo;Curated by Vidhya&rdquo; Floating Showcase Card
-                </h3>
-                <p className="text-xs text-[var(--color-slate)]">
-                  The elegant luxury highlight card positioned on the right side of the hero header.
-                </p>
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
-                <input
-                  type="checkbox"
-                  checked={formData.hero.showFeaturedCard ?? true}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      hero: { ...prev.hero, showFeaturedCard: e.target.checked },
-                    }))
-                  }
-                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
-                />
-                <span>Show Floating Card</span>
-              </label>
-            </div>
-
-            {(formData.hero.showFeaturedCard ?? true) && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <AdminFormField
-                    label="Card Tag"
-                    value={formData.hero.featuredCardTag}
-                    placeholder="CURATED BY VIDHYA"
-                    onChange={(val) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        hero: { ...prev.hero, featuredCardTag: val },
-                      }))
-                    }
-                  />
-                  <AdminFormField
-                    label="Piece Count / Subtitle"
-                    value={formData.hero.featuredCardText}
-                    placeholder="5 Pieces"
-                    onChange={(val) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        hero: { ...prev.hero, featuredCardText: val },
-                      }))
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
-                    Featured Card Image
-                  </label>
-                  <SalwarProductImageUploader
-                    imageUrl={formData.hero.featuredCardImage}
-                    onChange={(url) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        hero: { ...prev.hero, featuredCardImage: url },
-                      }))
-                    }
-                    aspectRatio="aspect-[4/3]"
-                    title="Featured Card Photo"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 3: ANNOUNCEMENT BAR                                                   */}
-      {/* ========================================================================= */}
-      {activeTab === 'announcement' && (
-        <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
-            <div>
-              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                Promotional Announcement Bar
-              </h3>
-              <p className="text-xs text-[var(--color-slate)]">
-                A gold banner strip displayed directly below the hero header on /shop/salwars.
-              </p>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
-              <input
-                type="checkbox"
-                checked={formData.announcement.enabled}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    announcement: { ...prev.announcement, enabled: e.target.checked },
-                  }))
-                }
-                className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
-              />
-              <span>Enable Strip</span>
-            </label>
-          </div>
-
-          {formData.announcement.enabled && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <AdminFormField
-                  label="Offer Badge"
-                  value={formData.announcement.badge}
-                  placeholder="BRIDAL OFFER"
-                  onChange={(val) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      announcement: { ...prev.announcement, badge: val },
-                    }))
-                  }
-                />
-                <AdminFormField
-                  label="Discount Coupon Code"
-                  value={formData.announcement.code || ''}
-                  placeholder="BRIDAL20"
-                  onChange={(val) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      announcement: { ...prev.announcement, code: val },
-                    }))
-                  }
-                />
-              </div>
-
-              <AdminFormField
-                label="Headline Announcement"
-                value={formData.announcement.headline}
-                placeholder="Bridal Special: Complimentary matching cancan skirt & bespoke tailoring..."
-                onChange={(val) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    announcement: { ...prev.announcement, headline: val },
-                  }))
-                }
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <AdminFormField
-                  label="Button Destination Link"
-                  value={formData.announcement.link || ''}
-                  placeholder="/shop/salwars"
-                  onChange={(val) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      announcement: { ...prev.announcement, link: val },
-                    }))
-                  }
-                />
-                <AdminFormField
-                  label="Button Text"
-                  value={formData.announcement.linkText || ''}
-                  placeholder="Shop Salwars →"
-                  onChange={(val) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      announcement: { ...prev.announcement, linkText: val },
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       {/* ========================================================================= */}
       {/* TAB 4: QUICK NAVIGATION STRIP                                             */}
       {/* ========================================================================= */}
@@ -1349,88 +1106,29 @@ export function SalwarsPageEditor({ onCancel, onSaved }: SalwarsPageEditorProps)
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 6: CONCIERGE & SEO                                                    */}
+      {/* TAB 6: SEO METADATA                                                       */}
       {/* ========================================================================= */}
       {activeTab === 'seo' && (
         <div className="space-y-5">
-          {/* Concierge Widget */}
-          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
-              <div>
-                <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                  Vidhya&apos;s Concierge Floating Chat
-                </h3>
-                <p className="text-xs text-[var(--color-slate)]">
-                  The bespoke styling chat button fixed to the bottom right of the storefront.
-                </p>
-              </div>
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
-                <input
-                  type="checkbox"
-                  checked={formData.concierge.enabled}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      concierge: { ...prev.concierge, enabled: e.target.checked },
-                    }))
-                  }
-                  className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
-                />
-                <span>Enable Chat Button</span>
-              </label>
-            </div>
-
-            {formData.concierge.enabled && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <AdminFormField
-                  label="Widget Title"
-                  value={formData.concierge.title}
-                  placeholder="VIDHYA'S CONCIERGE"
-                  onChange={(val) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      concierge: { ...prev.concierge, title: val },
-                    }))
-                  }
-                />
-                <AdminFormField
-                  label="Widget Subtitle"
-                  value={formData.concierge.subtitle}
-                  placeholder="Bespoke Styling Chat"
-                  onChange={(val) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      concierge: { ...prev.concierge, subtitle: val },
-                    }))
-                  }
-                />
-                <div className="sm:col-span-2">
-                  <AdminFormField
-                    label="WhatsApp Chat Destination Link"
-                    value={formData.concierge.link}
-                    placeholder="https://wa.me/919704644780?text=..."
-                    onChange={(val) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        concierge: { ...prev.concierge, link: val },
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* SEO Metadata */}
           <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
             <div className="pb-3 border-b border-[var(--color-whisper)]">
               <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                SEO Search Engine Optimization
+                Collection Title &amp; SEO Metadata
               </h3>
               <p className="text-xs text-[var(--color-slate)]">
-                Meta title and meta description tag shown on Google searches and browser tabs for /shop/salwars.
+                Collection page title, meta title, and meta description tags for /shop/salwars.
               </p>
             </div>
+
+            <AdminFormField
+              label="Collection Page Title"
+              value={formData.hero.title}
+              placeholder="Salwars"
+              onChange={(val) =>
+                setFormData((prev) => ({ ...prev, hero: { ...prev.hero, title: val } }))
+              }
+            />
 
             <AdminFormField
               label="Meta Browser Title"

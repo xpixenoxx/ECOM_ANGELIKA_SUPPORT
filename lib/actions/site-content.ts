@@ -121,10 +121,20 @@ async function readSiteContentOverrides(): Promise<Record<string, any>> {
       existingNewArrivalsProds.length === 0 ||
       hasMockNewArrivalsOnly);
 
-  if (needsShopHydration || needsNewArrivalsHydration) {
-    const [liveShopProducts, liveNewArrivalsProducts] = await Promise.all([
+  const navSections = ['shop-page', 'salwars-page', 'lehengas-page', 'sarees-page', 'dupattas-page'].filter(
+    (secId) => !merged[secId]?._updated_at
+  );
+
+  if (needsShopHydration || needsNewArrivalsHydration || navSections.length > 0) {
+    const [liveShopProducts, liveNewArrivalsProducts, dbCategoriesRes] = await Promise.all([
       needsShopHydration ? fetchInitialShopPageProducts() : Promise.resolve(null),
       needsNewArrivalsHydration ? fetchInitialNewArrivalsPageProducts() : Promise.resolve(null),
+      navSections.length > 0
+        ? supabaseAdmin
+            .from('categories')
+            .select('slug, name, image_url, is_active, sort_order')
+            .order('sort_order', { ascending: true })
+        : Promise.resolve({ data: null }),
     ]);
 
     if (needsShopHydration && Array.isArray(liveShopProducts) && liveShopProducts.length > 0) {
@@ -153,6 +163,54 @@ async function readSiteContentOverrides(): Promise<Record<string, any>> {
           : liveCats,
         products: liveNewArrivalsProducts,
       };
+    }
+
+    const dbCats = Array.isArray((dbCategoriesRes as any)?.data) ? (dbCategoriesRes as any).data : [];
+    if (dbCats.length > 0 && navSections.length > 0) {
+      const catBySlug = new Map<string, any>(
+        dbCats.map((c: any) => [String(c.slug || '').toLowerCase(), c])
+      );
+      for (const secId of navSections) {
+        const defaultSec = (DEFAULT_SITE_CONTENT as Record<string, any>)[secId] || {};
+        const sec = merged[secId] || defaultSec;
+        if (!sec?.navigation?.items || !Array.isArray(sec.navigation.items)) continue;
+        const seen = new Set<string>();
+        const hydratedNav = sec.navigation.items
+          .filter((item: any) => {
+            const s = String(item?.slug || '').toLowerCase();
+            if (!s) return true;
+            const dbCat = catBySlug.get(s);
+            return !(dbCat && dbCat.is_active === false);
+          })
+          .map((item: any) => {
+            const s = String(item?.slug || '').toLowerCase();
+            if (!s) return item;
+            seen.add(s);
+            const dbCat = catBySlug.get(s);
+            if (!dbCat) return item;
+            return {
+              ...item,
+              name: dbCat.name || item.name,
+              image: dbCat.image_url || item.image,
+            };
+          });
+        const extras = dbCats
+          .filter((c: any) => c.is_active !== false && c.slug && !seen.has(String(c.slug).toLowerCase()))
+          .map((c: any) => ({
+            slug: c.slug,
+            name: c.name,
+            image: c.image_url || '/images/collection-kurtis.jpg',
+            href: `/shop/${c.slug}`,
+          }));
+        merged[secId] = {
+          ...defaultSec,
+          ...sec,
+          navigation: {
+            ...sec.navigation,
+            items: [...hydratedNav, ...extras],
+          },
+        };
+      }
     }
   }
 

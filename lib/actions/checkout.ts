@@ -102,6 +102,129 @@ function formatInventoryRpcError(message: string): string {
   return 'Selected inventory is currently unavailable. Please review your bag.';
 }
 
+async function reserveInventoryCasFallback(
+  supabase: typeof supabaseAdmin,
+  orderId: string,
+  items: Array<{ variant_id: string; product_id: string; product_name: string; size: string; quantity: number }>
+): Promise<{
+  ok: boolean;
+  error?: string;
+  decremented: Array<{ variant_id: string; quantity: number; usedReservationTable: boolean }>;
+}> {
+  const decremented: Array<{ variant_id: string; quantity: number; usedReservationTable: boolean }> = [];
+
+  const rollback = async () => {
+    for (const d of decremented) {
+      if (d.usedReservationTable) {
+        try {
+          await supabase
+            .from('inventory_reservations')
+            .update({ status: 'released', released_at: new Date().toISOString() })
+            .eq('order_id', orderId)
+            .eq('variant_id', d.variant_id);
+        } catch {
+          // Non-blocking
+        }
+      }
+      const { data: curr } = await supabase
+        .from('product_variants')
+        .select('inventory_quantity')
+        .eq('id', d.variant_id)
+        .maybeSingle();
+      if (curr) {
+        await supabase
+          .from('product_variants')
+          .update({
+            inventory_quantity: Number(curr.inventory_quantity ?? 0) + d.quantity,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', d.variant_id);
+      }
+    }
+  };
+
+  for (const item of items) {
+    let reserved = false;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: variantRow, error: readErr } = await supabase
+        .from('product_variants')
+        .select('id, inventory_quantity, is_active')
+        .eq('id', item.variant_id)
+        .maybeSingle();
+
+      if (readErr || !variantRow || variantRow.is_active === false) {
+        await rollback();
+        return {
+          ok: false,
+          error: 'One or more selected garment sizes are no longer available.',
+          decremented: [],
+        };
+      }
+
+      const freshStock = Number(variantRow.inventory_quantity ?? 0);
+      if (freshStock < item.quantity) {
+        await rollback();
+        return {
+          ok: false,
+          error: `Sorry, insufficient stock for ${item.product_name} (${item.size}). Available: ${freshStock}, Requested: ${item.quantity}.`,
+          decremented: [],
+        };
+      }
+
+      const { data: casUpdated, error: casErr } = await supabase
+        .from('product_variants')
+        .update({
+          inventory_quantity: freshStock - item.quantity,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', item.variant_id)
+        .eq('inventory_quantity', freshStock)
+        .gte('inventory_quantity', item.quantity)
+        .select('id');
+
+      if (!casErr && Array.isArray(casUpdated) && casUpdated.length === 1) {
+        let usedReservationTable = false;
+        try {
+          const { error: resInsErr } = await supabase.from('inventory_reservations').upsert(
+            {
+              order_id: orderId,
+              product_id: item.product_id,
+              variant_id: item.variant_id,
+              quantity: item.quantity,
+              status: 'reserved',
+              expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+              released_at: null,
+            },
+            { onConflict: 'order_id,variant_id' }
+          );
+          usedReservationTable = !resInsErr;
+        } catch {
+          usedReservationTable = false;
+        }
+        decremented.push({
+          variant_id: item.variant_id,
+          quantity: item.quantity,
+          usedReservationTable,
+        });
+        reserved = true;
+        break;
+      }
+    }
+
+    if (!reserved) {
+      await rollback();
+      return {
+        ok: false,
+        error: `Could not reserve inventory for ${item.product_name} due to concurrent updates. Please try again.`,
+        decremented: [],
+      };
+    }
+  }
+
+  return { ok: true, decremented };
+}
+
 export async function createOrder(orderData: OrderData): Promise<CreateOrderResult> {
   const userClient = await getSupabaseClient();
   const supabase = supabaseAdmin;
@@ -602,12 +725,35 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
       return { success: false, error: orderError?.message || 'Failed to create order' };
     }
 
+    let casDecremented: Array<{ variant_id: string; quantity: number; usedReservationTable: boolean }> = [];
+
     const cleanupOrder = async (releaseInventoryFirst: boolean) => {
       if (releaseInventoryFirst) {
+        let releasedCount = 0;
         try {
-          await supabase.rpc('release_order_inventory', { p_order_id: order.id });
+          const relRes = await supabase.rpc('release_order_inventory', { p_order_id: order.id });
+          releasedCount = Number(relRes?.data ?? 0);
         } catch (relErr) {
           console.error('Cleanup inventory release failed:', relErr);
+        }
+
+        if (casDecremented.length > 0 && releasedCount === 0) {
+          for (const d of casDecremented) {
+            const { data: curr } = await supabase
+              .from('product_variants')
+              .select('inventory_quantity')
+              .eq('id', d.variant_id)
+              .maybeSingle();
+            if (curr) {
+              await supabase
+                .from('product_variants')
+                .update({
+                  inventory_quantity: Number(curr.inventory_quantity ?? 0) + d.quantity,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq('id', d.variant_id);
+            }
+          }
         }
       }
       await supabase.from('order_items').delete().eq('order_id', order.id);
@@ -653,9 +799,31 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     });
 
     if (invErr) {
-      console.error('[createOrder] reserve_order_inventory RPC failed:', invErr.message);
-      await cleanupOrder(false);
-      return { success: false, error: formatInventoryRpcError(invErr.message) };
+      const msg = invErr.message || '';
+      const isBusinessInventoryError =
+        msg.includes('INSUFFICIENT_STOCK:') ||
+        msg.includes('VARIANT_UNAVAILABLE:') ||
+        msg.includes('INVALID_QUANTITY') ||
+        msg.includes('INVALID_RESERVATION_PAYLOAD');
+
+      if (isBusinessInventoryError) {
+        console.error('[createOrder] reserve_order_inventory RPC failed:', msg);
+        await cleanupOrder(false);
+        return { success: false, error: formatInventoryRpcError(msg) };
+      }
+
+      // Database RPC hit a schema/migration error (e.g., SQLSTATE 42883 max(uuid) on un-migrated DB):
+      // execute atomic compare-and-swap (CAS) reservation fallback directly.
+      console.warn('[createOrder] reserve_order_inventory RPC unavailable, using CAS fallback:', msg);
+      const casRes = await reserveInventoryCasFallback(supabase, order.id, verifiedItems);
+      if (!casRes.ok) {
+        await cleanupOrder(false);
+        return {
+          success: false,
+          error: casRes.error || 'Selected inventory is currently unavailable. Please review your bag.',
+        };
+      }
+      casDecremented = casRes.decremented;
     }
 
     // 10. Atomic Coupon Validation & Reservation RPC (NEVER trust client discountAmount)

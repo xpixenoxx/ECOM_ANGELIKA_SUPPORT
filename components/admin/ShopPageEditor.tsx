@@ -486,23 +486,6 @@ const DEFAULT_SHOP_PAGE_DATA: ShopPageContent = {
   products: [],
 };
 
-const PRESET_BACKGROUND_IMAGES = [
-  { label: 'Shop Hero Main (Default)', url: '/images/hero-bg.jpg' },
-  { label: 'Luxury Couture Drape', url: '/images/hero-new-couture.jpg' },
-  { label: 'Heirloom Salwars Drape', url: '/images/collection-salwars.jpg' },
-  { label: 'Royal Lehengas Drape', url: '/images/collection-lehengas.jpg' },
-  { label: 'Banarasi Sarees Weave', url: '/images/collection-sarees.jpg' },
-  { label: 'Artisan Workshop Boutique', url: '/images/artisan-workshop.jpg' },
-];
-
-const PRESET_CARD_IMAGES = [
-  { label: 'Signature Kurti Ensemble', url: '/images/collection-kurtis.jpg' },
-  { label: 'Chanderi Salwar Suit', url: '/images/collection-salwars.jpg' },
-  { label: 'Royal Red Bridal Lehenga', url: '/images/collection-lehengas.jpg' },
-  { label: 'Banarasi Teal Saree', url: '/images/collection-sarees.jpg' },
-  { label: 'Handcrafted Dupatta Rack', url: '/images/collection-dupattas.jpg' },
-];
-
 export function ShopPageEditor({
   onCancel,
   onSaved,
@@ -511,7 +494,7 @@ export function ShopPageEditor({
   onSaved: () => void;
 }) {
   const [formData, setFormData] = useState<ShopPageContent>(DEFAULT_SHOP_PAGE_DATA);
-  const [activeTab, setActiveTab] = useState<'hero' | 'announcement' | 'navigation' | 'sidebar' | 'products' | 'concierge' | 'seo'>('hero');
+  const [activeTab, setActiveTab] = useState<'navigation' | 'products' | 'sidebar' | 'seo'>('navigation');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -823,7 +806,7 @@ export function ShopPageEditor({
             <span>Shop All Collections Editor</span>
           </h2>
           <p className="text-xs text-white/70">
-            Customize the main shop hero banner, announcements, category strip, and catalog for the storefront.
+            Manage the collections strip, product catalog, filter sidebar, and SEO metadata shown on /shop.
           </p>
         </div>
 
@@ -875,12 +858,9 @@ export function ShopPageEditor({
       {/* Editor Sub-Navigation Tabs */}
       <div className="flex items-center gap-1.5 p-1 bg-[var(--color-snow)] rounded-xl border border-[var(--color-whisper)] overflow-x-auto no-scrollbar">
         {[
-          { id: 'hero', label: 'Hero Banner', icon: '✨' },
-          { id: 'announcement', label: 'Announcement Bar', icon: '📢' },
-          { id: 'navigation', label: 'Collections Strip', icon: '🗂️' },
-          { id: 'sidebar', label: 'Sidebar Filters', icon: '⚙️' },
+          { id: 'navigation', label: `Collections Strip (${formData.navigation.items.length})`, icon: '🗂️' },
           { id: 'products', label: `Products Catalog (${formData.products.length})`, icon: '👗' },
-          { id: 'concierge', label: 'Concierge Desk', icon: '💬' },
+          { id: 'sidebar', label: 'Sidebar Filters', icon: '⚙️' },
           { id: 'seo', label: 'SEO Metadata', icon: '🔍' },
         ].map((tab) => (
           <button
@@ -900,271 +880,7 @@ export function ShopPageEditor({
         ))}
       </div>
 
-      {/* TAB 1: HERO BANNER */}
-      {activeTab === 'hero' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Hero Banner & Featured Card</h3>
-            <p className="text-xs text-[var(--color-slate)]">
-              Controls the top luxury atmospheric banner and right-side featured card on /shop.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Eyebrow Badge"
-              value={formData.hero.badge}
-              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, badge: val } }))}
-              placeholder="e.g. HANDCRAFTED LUXURY EDIT"
-            />
-            <AdminFormField
-              label="Highlight Word in Title"
-              value={formData.hero.titleHighlight || ''}
-              onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, titleHighlight: val } }))}
-              placeholder="e.g. Collections"
-            />
-          </div>
-
-          <AdminFormField
-            label="Hero Main Title"
-            value={formData.hero.title}
-            onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, title: val } }))}
-            placeholder="e.g. All Collections"
-          />
-
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--color-ink)]">
-              Hero Description Subtitle
-            </label>
-            <textarea
-              rows={3}
-              value={formData.hero.description}
-              onChange={(e) => setFormData((p) => ({ ...p, hero: { ...p.hero, description: e.target.value } }))}
-              className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] placeholder:text-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)] transition-colors"
-              placeholder="Describe the entire collection..."
-            />
-          </div>
-
-          {/* Background image uploader */}
-          <div className="space-y-3 pt-2">
-            <ShopProductImageUploader
-              title="Hero Background Ambient Image"
-              aspectRatio="aspect-[16/6]"
-              imageUrl={formData.hero.backgroundImage}
-              onChange={(url) => setFormData((p) => ({ ...p, hero: { ...p.hero, backgroundImage: url } }))}
-            />
-
-            {/* Background presets */}
-            <div>
-              <span className="text-[10px] uppercase font-bold text-[var(--color-slate)] tracking-wider block mb-1.5">
-                Quick Presets:
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {PRESET_BACKGROUND_IMAGES.map((preset) => (
-                  <button
-                    key={preset.url}
-                    type="button"
-                    onClick={() => setFormData((p) => ({ ...p, hero: { ...p.hero, backgroundImage: preset.url } }))}
-                    className={cn(
-                      'px-2.5 py-1 text-[11px] rounded-md border transition-all',
-                      formData.hero.backgroundImage === preset.url
-                        ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
-                        : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
-                    )}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Featured Card */}
-          <div className="pt-4 border-t border-[var(--color-whisper)] space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                  Right-Side Featured Banner Card
-                </h4>
-                <p className="text-[11px] text-[var(--color-slate)]">
-                  Displays the elegant right-hand card with preview image and curator tag
-                </p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formData.hero.showFeaturedCard ?? true}
-                  onChange={(e) =>
-                    setFormData((p) => ({ ...p, hero: { ...p.hero, showFeaturedCard: e.target.checked } }))
-                  }
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--color-gold)]"></div>
-              </label>
-            </div>
-
-            {(formData.hero.showFeaturedCard ?? true) && (
-              <div className="p-4 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <AdminFormField
-                    label="Card Curator Tag"
-                    value={formData.hero.featuredCardTag}
-                    onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, featuredCardTag: val } }))}
-                    placeholder="e.g. CURATED BY VIDHYA"
-                  />
-                  <AdminFormField
-                    label="Card Subtitle / Pieces Count"
-                    value={formData.hero.featuredCardText}
-                    onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, featuredCardText: val } }))}
-                    placeholder="e.g. 27 Pieces • Pure Handloom"
-                  />
-                </div>
-
-                <ShopProductImageUploader
-                  title="Featured Card Image"
-                  aspectRatio="aspect-[4/3]"
-                  imageUrl={formData.hero.featuredCardImage}
-                  onChange={(url) => setFormData((p) => ({ ...p, hero: { ...p.hero, featuredCardImage: url } }))}
-                />
-
-                <div className="flex flex-wrap gap-2">
-                  {PRESET_CARD_IMAGES.map((preset) => (
-                    <button
-                      key={preset.url}
-                      type="button"
-                      onClick={() => setFormData((p) => ({ ...p, hero: { ...p.hero, featuredCardImage: preset.url } }))}
-                      className={cn(
-                        'px-2.5 py-1 text-[11px] rounded-md border transition-all',
-                        formData.hero.featuredCardImage === preset.url
-                          ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
-                          : 'border-[var(--color-whisper)] bg-white text-[var(--color-slate)] hover:bg-[var(--color-snow)]'
-                      )}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 2: ANNOUNCEMENT BAR */}
-      {activeTab === 'announcement' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="flex items-center justify-between border-b border-[var(--color-whisper)] pb-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[var(--color-ink)]">Promotional Announcement Bar</h3>
-              <p className="text-xs text-[var(--color-slate)]">
-                Banner displayed right below the hero with coupon codes and special offers.
-              </p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(formData.announcement?.enabled)}
-                onChange={(e) =>
-                  setFormData((p) => ({
-                    ...p,
-                    announcement: {
-                      ...DEFAULT_SHOP_PAGE_DATA.announcement,
-                      ...(p.announcement || {}),
-                      enabled: e.target.checked,
-                    },
-                  }))
-                }
-                className="sr-only peer"
-              />
-              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--color-gold)]"></div>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Offer Badge"
-              value={formData.announcement?.badge || ''}
-              onChange={(val) =>
-                setFormData((p) => ({
-                  ...p,
-                  announcement: {
-                    ...DEFAULT_SHOP_PAGE_DATA.announcement,
-                    ...(p.announcement || {}),
-                    badge: val,
-                  },
-                }))
-              }
-              placeholder="e.g. SPECIAL OFFER"
-            />
-            <AdminFormField
-              label="Coupon Code"
-              value={formData.announcement?.code || ''}
-              onChange={(val) =>
-                setFormData((p) => ({
-                  ...p,
-                  announcement: {
-                    ...DEFAULT_SHOP_PAGE_DATA.announcement,
-                    ...(p.announcement || {}),
-                    code: val,
-                  },
-                }))
-              }
-              placeholder="e.g. COUTURE"
-            />
-          </div>
-
-          <AdminFormField
-            label="Offer Headline Text"
-            value={formData.announcement?.headline || ''}
-            onChange={(val) =>
-              setFormData((p) => ({
-                ...p,
-                announcement: {
-                  ...DEFAULT_SHOP_PAGE_DATA.announcement,
-                  ...(p.announcement || {}),
-                  headline: val,
-                },
-              }))
-            }
-            placeholder="e.g. Complimentary Bespoke Consultation on orders above ₹15,000"
-          />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <AdminFormField
-              label="Button / Link Text"
-              value={formData.announcement?.linkText || ''}
-              onChange={(val) =>
-                setFormData((p) => ({
-                  ...p,
-                  announcement: {
-                    ...DEFAULT_SHOP_PAGE_DATA.announcement,
-                    ...(p.announcement || {}),
-                    linkText: val,
-                  },
-                }))
-              }
-              placeholder="e.g. Explore Boutique →"
-            />
-            <AdminFormField
-              label="Button / Link Destination URL"
-              value={formData.announcement?.link || ''}
-              onChange={(val) =>
-                setFormData((p) => ({
-                  ...p,
-                  announcement: {
-                    ...DEFAULT_SHOP_PAGE_DATA.announcement,
-                    ...(p.announcement || {}),
-                    link: val,
-                  },
-                }))
-              }
-              placeholder="e.g. /shop"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: COLLECTIONS NAVIGATION STRIP */}
+      {/* TAB 1: COLLECTIONS NAVIGATION STRIP */}
       {activeTab === 'navigation' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="flex items-center justify-between border-b border-[var(--color-whisper)] pb-3">
@@ -1630,69 +1346,22 @@ export function ShopPageEditor({
         </div>
       )}
 
-      {/* TAB 6: CONCIERGE DESK */}
-      {activeTab === 'concierge' && (
-        <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
-          <div className="flex items-center justify-between border-b border-[var(--color-whisper)] pb-3">
-            <div>
-              <h3 className="text-sm font-semibold text-[var(--color-ink)]">Concierge Assistance Desk</h3>
-              <p className="text-xs text-[var(--color-slate)]">
-                WhatsApp styling guidance card at the bottom of the catalog.
-              </p>
-            </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formData.concierge.enabled}
-                onChange={(e) =>
-                  setFormData((p) => ({
-                    ...p,
-                    concierge: { ...p.concierge, enabled: e.target.checked },
-                  }))
-                }
-                className="sr-only peer"
-              />
-              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--color-gold)]"></div>
-            </label>
-          </div>
-
-          <AdminFormField
-            label="Concierge Card Title"
-            value={formData.concierge.title}
-            onChange={(val) => setFormData((p) => ({ ...p, concierge: { ...p.concierge, title: val } }))}
-            placeholder="e.g. Need Bespoke Sizing or Styling?"
-          />
-
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-[var(--color-ink)]">
-              Concierge Card Subtitle
-            </label>
-            <textarea
-              rows={2}
-              value={formData.concierge.subtitle}
-              onChange={(e) => setFormData((p) => ({ ...p, concierge: { ...p.concierge, subtitle: e.target.value } }))}
-              className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] placeholder:text-[var(--color-mist)] focus:outline-none focus:border-[var(--color-gold)] transition-colors"
-            />
-          </div>
-
-          <AdminFormField
-            label="WhatsApp / Support Link"
-            value={formData.concierge.link}
-            onChange={(val) => setFormData((p) => ({ ...p, concierge: { ...p.concierge, link: val } }))}
-            placeholder="https://wa.me/..."
-          />
-        </div>
-      )}
-
-      {/* TAB 7: SEO METADATA */}
+      {/* TAB 4: SEO METADATA */}
       {activeTab === 'seo' && (
         <div className="p-6 rounded-2xl bg-white border border-[var(--color-whisper)] shadow-xs space-y-6">
           <div className="border-b border-[var(--color-whisper)] pb-3">
-            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Search Engine Optimization (SEO)</h3>
+            <h3 className="text-sm font-semibold text-[var(--color-ink)]">Page Title &amp; Search Engine Optimization (SEO)</h3>
             <p className="text-xs text-[var(--color-slate)]">
-              Configure meta tags and descriptions for Google and social previews on /shop.
+              Configure the page title, meta tags, and search descriptions for /shop.
             </p>
           </div>
+
+          <AdminFormField
+            label="Collection Page Title"
+            value={formData.hero.title}
+            onChange={(val) => setFormData((p) => ({ ...p, hero: { ...p.hero, title: val } }))}
+            placeholder="e.g. All Collections"
+          />
 
           <div className="space-y-1">
             <AdminFormField

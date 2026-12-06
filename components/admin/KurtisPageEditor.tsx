@@ -376,7 +376,7 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState<
-    'products' | 'hero' | 'announcement' | 'navigation' | 'sidebar' | 'seo'
+    'navigation' | 'products' | 'sidebar' | 'seo'
   >('products');
   const [productSearch, setProductSearch] = useState('');
   const [expandedProductIndex, setExpandedProductIndex] = useState<number | null>(0);
@@ -722,10 +722,8 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
       {/* Editor Sub-Tabs Navigation (Unified with Salwars/Lehengas/Sarees/Dupattas) */}
       <div className="flex flex-wrap items-center gap-2 border-b border-[var(--color-whisper)] pb-3">
         {[
-          { id: 'products', label: `Products Catalog (${(formData.products || []).length})`, icon: '👗' },
-          { id: 'hero', label: 'Hero Banner & Card', icon: '✨' },
-          { id: 'announcement', label: 'Announcement Bar', icon: '📢' },
           { id: 'navigation', label: 'Collections Strip', icon: '🧭' },
+          { id: 'products', label: `Products Catalog (${(formData.products || []).length})`, icon: '👗' },
           { id: 'sidebar', label: 'Sidebar & Styling', icon: '🏷️' },
           { id: 'seo', label: 'SEO Metadata', icon: '🔍' },
         ].map((tab) => (
@@ -1069,211 +1067,6 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 2: HERO BANNER & CURATED CARD                                         */}
-      {/* ========================================================================= */}
-      {activeTab === 'hero' && (
-        <div className="space-y-5">
-          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-            <h3 className="font-semibold text-sm text-[var(--color-ink)] pb-2 border-b border-[var(--color-whisper)]">
-              Hero Header &amp; Ambient Background
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AdminFormField
-                label="Eyebrow Badge"
-                value={formData.badge}
-                placeholder="HANDCRAFTED LUXURY EDIT"
-                onChange={(val) => setData((prev) => ({ ...prev, badge: val }))}
-              />
-              <AdminFormField
-                label="Page Headline"
-                value={formData.title}
-                placeholder="Kurtis"
-                onChange={(val) => setData((prev) => ({ ...prev, title: val }))}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--color-ink)] mb-1">
-                Hero Subtitle / Description
-              </label>
-              <textarea
-                rows={3}
-                value={formData.description}
-                placeholder="Discover our complete range of handcrafted Indian ethnic kurtis..."
-                onChange={(e) => setData((prev) => ({ ...prev, description: e.target.value }))}
-                className="w-full text-xs p-3 rounded-lg border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-ink)] focus:outline-none focus:border-[var(--color-gold)] focus:ring-1 focus:ring-[var(--color-gold)]"
-              />
-            </div>
-
-            <div className="space-y-2 pt-2">
-              <label className="block text-xs font-semibold text-[var(--color-ink)]">
-                Ambient Background Image
-              </label>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                <div className="md:col-span-5">
-                  <KurtisImageUploader
-                    imageUrl={formData.heroImage}
-                    onChange={(url) => setData((prev) => ({ ...prev, heroImage: url }))}
-                    aspectRatio="aspect-[16/9]"
-                    title="Hero Background"
-                    target="kurtis-hero"
-                  />
-                </div>
-                <div className="md:col-span-7 space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-slate)]">
-                    Quick Presets
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {PRESET_HERO_IMAGES.map((preset) => (
-                      <button
-                        key={preset.url}
-                        type="button"
-                        onClick={() => setData((prev) => ({ ...prev, heroImage: preset.url }))}
-                        className={cn(
-                          'px-2.5 py-1.5 text-[11px] rounded-lg border transition-all cursor-pointer',
-                          formData.heroImage === preset.url
-                            ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
-                            : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
-                        )}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Curated by Vidhya Floating Showcase Card */}
-          <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-            <div className="pb-3 border-b border-[var(--color-whisper)]">
-              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                &ldquo;Curated by Vidhya&rdquo; Floating Showcase Card
-              </h3>
-              <p className="text-xs text-[var(--color-slate)]">
-                Featured editorial card configuration for Kurtis.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <AdminFormField
-                label="Card Badge / Tag"
-                value={formData.cardBadge}
-                placeholder="CURATED BY VIDHYA"
-                onChange={(val) => setData((prev) => ({ ...prev, cardBadge: val }))}
-              />
-              <AdminFormField
-                label="Piece Count / Subtitle"
-                value={formData.cardSubtitle}
-                placeholder="48 Handcrafted Pieces"
-                onChange={(val) => setData((prev) => ({ ...prev, cardSubtitle: val }))}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-[var(--color-ink)]">
-                Featured Card Image
-              </label>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                <div className="md:col-span-5">
-                  <KurtisImageUploader
-                    imageUrl={formData.cardImage}
-                    onChange={(url) => setData((prev) => ({ ...prev, cardImage: url }))}
-                    aspectRatio="aspect-[4/3]"
-                    title="Featured Card Photo"
-                    target="kurtis-card"
-                  />
-                </div>
-                <div className="md:col-span-7 space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-slate)]">
-                    Quick Presets
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {PRESET_CARD_IMAGES.map((preset) => (
-                      <button
-                        key={preset.url}
-                        type="button"
-                        onClick={() => setData((prev) => ({ ...prev, cardImage: preset.url }))}
-                        className={cn(
-                          'px-2.5 py-1.5 text-[11px] rounded-lg border transition-all cursor-pointer',
-                          formData.cardImage === preset.url
-                            ? 'border-[var(--color-gold)] bg-[var(--color-gold)]/10 text-[var(--color-ink)] font-semibold'
-                            : 'border-[var(--color-whisper)] bg-[var(--color-snow)] text-[var(--color-slate)] hover:bg-white'
-                        )}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* TAB 3: ANNOUNCEMENT BAR                                                   */}
-      {/* ========================================================================= */}
-      {activeTab === 'announcement' && (
-        <div className="p-5 border border-[var(--color-whisper)] rounded-2xl bg-[var(--color-white)] space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[var(--color-whisper)]">
-            <div>
-              <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                Promotional Announcement Bar
-              </h3>
-              <p className="text-xs text-[var(--color-slate)]">
-                Promotional strip banner settings for /shop/kurtis.
-              </p>
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--color-ink)]">
-              <input
-                type="checkbox"
-                checked={formData.showPromoBanner}
-                onChange={(e) => setData((prev) => ({ ...prev, showPromoBanner: e.target.checked }))}
-                className="rounded border-[var(--color-whisper)] text-[var(--color-gold)] w-4 h-4 cursor-pointer"
-              />
-              <span>Enable Strip</span>
-            </label>
-          </div>
-
-          {formData.showPromoBanner && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <AdminFormField
-                  label="Offer Badge"
-                  value={formData.promoBadge}
-                  placeholder="FESTIVE OFFER"
-                  onChange={(val) => setData((prev) => ({ ...prev, promoBadge: val }))}
-                />
-                <AdminFormField
-                  label="Button Text"
-                  value={formData.promoCtaText}
-                  placeholder="Shop Kurtis"
-                  onChange={(val) => setData((prev) => ({ ...prev, promoCtaText: val }))}
-                />
-              </div>
-
-              <AdminFormField
-                label="Headline Announcement"
-                value={formData.promoText}
-                placeholder="Enjoy 15% off on all handcrafted Chanderi and Silk Kurtis. Use code: KURTI15"
-                onChange={(val) => setData((prev) => ({ ...prev, promoText: val }))}
-              />
-
-              <AdminFormField
-                label="Button Destination Link"
-                value={formData.promoCtaLink}
-                placeholder="/shop/kurtis"
-                onChange={(val) => setData((prev) => ({ ...prev, promoCtaLink: val }))}
-              />
-            </div>
-          )}
-        </div>
-      )}
-
       {/* ========================================================================= */}
       {/* TAB 4: COLLECTIONS STRIP                                                  */}
       {/* ========================================================================= */}
@@ -1495,6 +1288,13 @@ export function KurtisPageEditor({ onCancel, onSaved }: KurtisPageEditorProps) {
                 Meta title and meta description tags shown on Google search results and browser tabs for /shop/kurtis.
               </p>
             </div>
+
+            <AdminFormField
+              label="Collection Page Title"
+              value={formData.title}
+              placeholder="Kurtis"
+              onChange={(val) => setData((prev) => ({ ...prev, title: val }))}
+            />
 
             <AdminFormField
               label="Meta Browser Title"
