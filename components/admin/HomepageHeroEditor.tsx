@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
-import { Plus, Trash2, Upload, Images as ImagesIcon } from 'lucide-react';
+import { Plus, Trash2, Upload, Images as ImagesIcon, ArrowUp, ArrowDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   HomepageHeroData,
@@ -544,6 +544,18 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
           updateHeroImages(updated);
         };
 
+        const handleMoveSlide = (idx: number, direction: 'up' | 'down') => {
+          const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+          if (targetIdx < 0 || targetIdx >= heroImagesList.length) return;
+          const updated = [...heroImagesList];
+          const current = updated[idx];
+          const target = updated[targetIdx];
+          if (!current || !target) return;
+          updated[idx] = target;
+          updated[targetIdx] = current;
+          updateHeroImages(updated);
+        };
+
         return (
           <div className="space-y-6">
             <div className="p-4 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -647,17 +659,41 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                         </span>
                       )}
                     </div>
-                    {heroImagesList.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSlide(idx)}
-                        className="text-xs text-rose-600 hover:text-rose-700 flex items-center gap-1 p-1 hover:bg-rose-50 rounded"
-                        title="Remove this slide"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {heroImagesList.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveSlide(idx, 'up')}
+                            disabled={idx === 0}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--color-snow)] hover:bg-[var(--color-whisper)] text-[var(--color-ink)] border border-[var(--color-whisper)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                            title="Move slide up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                            <span>Up</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveSlide(idx, 'down')}
+                            disabled={idx === heroImagesList.length - 1}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--color-snow)] hover:bg-[var(--color-whisper)] text-[var(--color-ink)] border border-[var(--color-whisper)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+                            title="Move slide down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                            <span>Down</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSlide(idx)}
+                            className="text-xs text-rose-600 hover:text-rose-700 flex items-center gap-1 px-2 py-1 hover:bg-rose-50 rounded-lg cursor-pointer ml-1"
+                            title="Remove this slide"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="grid sm:grid-cols-12 gap-3 items-start">
