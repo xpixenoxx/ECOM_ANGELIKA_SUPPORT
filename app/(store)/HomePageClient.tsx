@@ -210,6 +210,106 @@ export default function HomePageClient({
     : (vidhyasPicks && vidhyasPicks.length > 0 ? vidhyasPicks : mappedCmsVidhyasPicks);
 
   const brandStorySection = siteContent?.['brand-story'];
+  const customCollectionSections = (siteContent?.['homepage-collections']?.sections || []).filter(
+    (s) => s && s.enabled !== false && Array.isArray(s.items) && s.items.length > 0
+  );
+
+  const renderCustomCollectionSection = (section: NonNullable<SiteContent['homepage-collections']>['sections'][number]) => {
+    const title = section.title || 'Curated Edit';
+    const highlight = section.titleHighlight?.trim();
+    const ctaText = section.ctaText?.trim();
+    const ctaLink = section.ctaLink?.trim() || '/shop';
+    const isEditorial = section.style !== 'minimal';
+
+    return (
+      <section
+        key={section.id}
+        className={cn('section', isEditorial ? 'bg-[var(--color-white)]' : 'bg-white')}
+      >
+        <div className="max-w-[1560px] mx-auto px-4 sm:px-6 py-12">
+          {isEditorial ? (
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
+              <div>
+                {section.badge?.trim() && (
+                  <span className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] text-[#8C6A16] mb-2">
+                    {section.badge.trim()}
+                  </span>
+                )}
+                <h2 className="font-display text-4xl md:text-5xl font-semibold text-[#11100E]">
+                  {highlight && title.includes(highlight) ? (
+                    <>
+                      {title.split(highlight)[0]}
+                      <span className="text-gradient-gold">{highlight}</span>
+                      {title.split(highlight)[1]}
+                    </>
+                  ) : (
+                    title
+                  )}
+                </h2>
+                {section.subtitle?.trim() && (
+                  <p className="mt-2.5 text-sm sm:text-base text-[var(--color-slate)] max-w-2xl">
+                    {section.subtitle.trim()}
+                  </p>
+                )}
+              </div>
+              {ctaText && (
+                <Button variant="outline" asChild className="mt-4 md:mt-0">
+                  <Link href={ctaLink}>
+                    {ctaText} <span aria-hidden="true">&rarr;</span>
+                  </Link>
+                </Button>
+              )}
+            </div>
+          ) : (
+            (title || ctaText) && (
+              <div className="flex items-center justify-between border-b border-[#EBE6DE] pb-3 mb-8">
+                <h2 className="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#111111]">
+                  {title}
+                </h2>
+                {ctaText && (
+                  <Link
+                    href={ctaLink}
+                    className="text-xs uppercase tracking-[0.2em] text-[#666666] hover:text-[#111111] font-medium transition-colors"
+                  >
+                    {ctaText}
+                  </Link>
+                )}
+              </div>
+            )
+          )}
+
+          <StaggerContainer
+            variant="default"
+            className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full"
+          >
+            {section.items.map((product, index) => {
+              const cleanSlug = (
+                product.slug ||
+                product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+              ).replace(/^\/product\//, '');
+              return (
+                <StaggerItem key={`${section.id}-${product.id}-${index}`} delay={index * 0.08} variant="scale" className="w-full">
+                  <ProductCard
+                    image={product.image || '/images/collection-kurtis.jpg'}
+                    name={product.name}
+                    price={Number(product.price) || 0}
+                    originalPrice={product.originalPrice ? Number(product.originalPrice) : undefined}
+                    category={product.category || ''}
+                    isVidhyasPick={Boolean(product.isVidhyasPick)}
+                    discount={product.discount}
+                    href={`/product/${cleanSlug}`}
+                    onAddToBag={() => handleAddToBag(product)}
+                    onAddToWishlist={() => handleToggleWishlist(product)}
+                    isWishlisted={isInWishlist(cleanSlug || product.id)}
+                  />
+                </StaggerItem>
+              );
+            })}
+          </StaggerContainer>
+        </div>
+      </section>
+    );
+  };
 
   const hasSavedFeatures = Boolean((siteContent?.features as any)?._updated_at);
   const activeFeatureItems =
@@ -543,6 +643,7 @@ export default function HomePageClient({
 
       {/* Vidhya's Picks */}
       {(() => {
+        if (vidhyasPicksSection?.enabled === false) return null;
         const vpBadge = vidhyasPicksSection?.badge !== undefined ? vidhyasPicksSection.badge.trim() : '';
         const vpSubtitle = vidhyasPicksSection?.subtitle !== undefined ? vidhyasPicksSection.subtitle.trim() : '';
         const vpCtaText = vidhyasPicksSection?.ctaText !== undefined ? vidhyasPicksSection.ctaText.trim() : 'View All Picks';
@@ -627,6 +728,10 @@ export default function HomePageClient({
         );
       })()}
 
+      {customCollectionSections
+        .filter((s) => s.placement === 'after-vidhyas-picks')
+        .map(renderCustomCollectionSection)}
+
       {/* Shop the Look Editorial Hotspots */}
       {(() => {
         const stlContent = siteContent?.['shop-the-look'] as any;
@@ -688,6 +793,7 @@ export default function HomePageClient({
       {/* New Arrivals: Reference Style */}
       {(() => {
         const naContent = siteContent?.['new-arrivals'];
+        if (naContent?.enabled === false) return null;
         const rawHeading = naContent?.heading !== undefined
           ? `${naContent.heading} ${naContent.headingHighlight || ''}`.trim()
           : 'NEW COLLECTION: NEW ARRIVALS';
@@ -772,6 +878,10 @@ export default function HomePageClient({
           </section>
         );
       })()}
+
+      {customCollectionSections
+        .filter((s) => s.placement !== 'after-vidhyas-picks')
+        .map(renderCustomCollectionSection)}
 
       {/* About Vidhya / Brand Story */}
       {(() => {

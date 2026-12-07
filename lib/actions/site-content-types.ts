@@ -57,6 +57,7 @@ export interface NewArrivalProductItem {
 }
 
 export interface NewArrivalsContent {
+  enabled?: boolean;
   badge: string;
   heading: string;
   headingHighlight: string;
@@ -65,6 +66,36 @@ export interface NewArrivalsContent {
   mode: 'auto' | 'custom';
   limit?: number;
   items: NewArrivalProductItem[];
+}
+
+export interface HomepageCollectionProductItem {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  price: number;
+  originalPrice?: number | null;
+  discount?: number;
+  image: string;
+  isVidhyasPick?: boolean;
+}
+
+export interface HomepageCustomCollectionSection {
+  id: string;
+  enabled: boolean;
+  badge?: string;
+  title: string;
+  titleHighlight?: string;
+  subtitle?: string;
+  ctaText?: string;
+  ctaLink?: string;
+  style: 'editorial' | 'minimal';
+  placement: 'after-vidhyas-picks' | 'after-new-arrivals';
+  items: HomepageCollectionProductItem[];
+}
+
+export interface HomepageCollectionsContent {
+  sections: HomepageCustomCollectionSection[];
 }
 
 export interface VidhyasPickItem {
@@ -82,6 +113,7 @@ export interface VidhyasPickItem {
 }
 
 export interface VidhyasPicksSection {
+  enabled?: boolean;
   badge?: string;
   title?: string;
   titleHighlight?: string;
@@ -1124,6 +1156,7 @@ export interface SiteContent {
   'vidhyas-picks-page'?: VidhyasPicksPageContent;
   categories?: CategoriesContent;
   'new-arrivals'?: NewArrivalsContent;
+  'homepage-collections'?: HomepageCollectionsContent;
   'shop-the-look'?: ShopTheLookSection;
   'salwars-page'?: SalwarsPageContent;
   'lehengas-page'?: SalwarsPageContent;

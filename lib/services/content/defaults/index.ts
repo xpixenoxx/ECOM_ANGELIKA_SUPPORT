@@ -3778,6 +3778,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       { label: 'Accessibility', href: '/accessibility' },
     ],
   },
+  'homepage-collections': {
+    sections: [],
+  },
   newsletter: {
     title: 'Join the Angelika Circle',
     subtitle: 'Receive exclusive invitations to preview new arrivals, bespoke styling sessions, and private editorial drops.',
