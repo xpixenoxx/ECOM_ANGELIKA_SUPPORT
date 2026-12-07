@@ -216,6 +216,7 @@ export async function getProductsByCategory(
 
   // Build query if category ID was resolved from database
   let rawProducts: any[] | null = null;
+  let dbQuerySucceeded = false;
   if (categoryId) {
     try {
       let query = supabase
@@ -268,15 +269,20 @@ export async function getProductsByCategory(
           .eq('is_active', true)
           .order('created_at', { ascending: false })
           .limit(60);
-        if (!allNewRes.error && allNewRes.data && allNewRes.data.length > 0) {
-          const explicitNew = allNewRes.data.filter((p: any) =>
-            p.category_id === categoryId ||
-            (p.tags || []).some((t: string) => {
-              const lower = t.toLowerCase();
-              return lower === 'new-arrival' || lower === 'new-arrivals' || lower === 'new arrival';
-            })
-          );
-          rawProducts = explicitNew.length > 0 ? explicitNew : allNewRes.data;
+        if (!allNewRes.error) {
+          dbQuerySucceeded = true;
+          if (allNewRes.data && allNewRes.data.length > 0) {
+            const explicitNew = allNewRes.data.filter((p: any) =>
+              p.category_id === categoryId ||
+              (p.tags || []).some((t: string) => {
+                const lower = t.toLowerCase();
+                return lower === 'new-arrival' || lower === 'new-arrivals' || lower === 'new arrival';
+              })
+            );
+            rawProducts = explicitNew.length > 0 ? explicitNew : allNewRes.data;
+          } else {
+            rawProducts = [];
+          }
         }
       } else if (categorySlug === 'best-sellers') {
         const bestRes = await supabase
@@ -300,18 +306,21 @@ export async function getProductsByCategory(
           .eq('is_active', true)
           .order('created_at', { ascending: false })
           .limit(60);
-        if (!bestRes.error && bestRes.data && bestRes.data.length > 0) {
-          const matched = bestRes.data.filter((p: any) =>
-            p.category_id === categoryId ||
-            p.is_featured === true ||
-            p.is_vidyas_pick === true ||
-            (p.tags || []).some((t: string) => {
-              const lower = t.toLowerCase();
-              return lower === 'bestseller' || lower === 'best-seller' || lower === 'best-sellers';
-            })
-          );
-          if (matched.length > 0) {
+        if (!bestRes.error) {
+          dbQuerySucceeded = true;
+          if (bestRes.data && bestRes.data.length > 0) {
+            const matched = bestRes.data.filter((p: any) =>
+              p.category_id === categoryId ||
+              p.is_featured === true ||
+              p.is_vidyas_pick === true ||
+              (p.tags || []).some((t: string) => {
+                const lower = t.toLowerCase();
+                return lower === 'bestseller' || lower === 'best-seller' || lower === 'best-sellers';
+              })
+            );
             rawProducts = matched;
+          } else {
+            rawProducts = [];
           }
         }
       } else if (categorySlug === 'sale') {
@@ -336,18 +345,24 @@ export async function getProductsByCategory(
           .eq('is_active', true)
           .order('created_at', { ascending: false })
           .limit(60);
-        if (!allRes.error && allRes.data && allRes.data.length > 0) {
-          const onSale = allRes.data.filter((p: any) =>
-            p.category_id === categoryId ||
-            (p.product_variants || []).some((v: any) => v.compare_at_price && v.compare_at_price > v.price) ||
-            (p.tags || []).some((t: string) => t.toLowerCase().includes('sale'))
-          );
-          rawProducts = onSale.length > 0 ? onSale : allRes.data;
+        if (!allRes.error) {
+          dbQuerySucceeded = true;
+          if (allRes.data && allRes.data.length > 0) {
+            const onSale = allRes.data.filter((p: any) =>
+              p.category_id === categoryId ||
+              (p.product_variants || []).some((v: any) => v.compare_at_price && v.compare_at_price > v.price) ||
+              (p.tags || []).some((t: string) => t.toLowerCase().includes('sale'))
+            );
+            rawProducts = onSale.length > 0 ? onSale : allRes.data;
+          } else {
+            rawProducts = [];
+          }
         }
       } else {
         const res = await query.order('created_at', { ascending: false });
-        if (!res.error && res.data && res.data.length > 0) {
-          rawProducts = res.data;
+        if (!res.error) {
+          dbQuerySucceeded = true;
+          rawProducts = res.data || [];
         }
       }
     } catch (err) {
@@ -355,7 +370,11 @@ export async function getProductsByCategory(
     }
   }
 
-  // Graceful fallback products from catalogue if database returned empty
+  if (dbQuerySucceeded && (!rawProducts || rawProducts.length === 0)) {
+    return { products: [], totalCount: 0, totalPages: 1 };
+  }
+
+  // Graceful fallback products from catalogue only if the database failed or could not be reached
   if (!rawProducts || rawProducts.length === 0) {
     let matchingCatalogue = STORE_CATALOGUE.filter(
       (p) => (p.category || '').toLowerCase() === categorySlug.toLowerCase()
@@ -371,7 +390,7 @@ export async function getProductsByCategory(
         matchingCatalogue = [...STORE_CATALOGUE];
       }
     }
-    let mappedCatalogue = (matchingCatalogue.length > 0 ? matchingCatalogue : STORE_CATALOGUE).map(mapCatalogueProductToCard);
+    let mappedCatalogue = matchingCatalogue.map(mapCatalogueProductToCard);
 
     if (filters.vidhyasPicksOnly) {
       mappedCatalogue = mappedCatalogue.filter((p) => p.is_vidyas_pick);
@@ -592,6 +611,10 @@ export async function getAllProducts(
   }
 
   const { data: rawProducts, error } = await query.order('created_at', { ascending: false });
+
+  if (!error && (!rawProducts || rawProducts.length === 0)) {
+    return { products: [], totalCount: 0, totalPages: 1 };
+  }
 
   if (error || !rawProducts || rawProducts.length === 0) {
     let mapped = STORE_CATALOGUE.map(mapCatalogueProductToCard);
