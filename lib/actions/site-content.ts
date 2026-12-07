@@ -1004,6 +1004,7 @@ export async function updateSectionContent(
           slug: item.slug || (item.name ? item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : `product-${idx + 1}`),
           badge: item.badge || "VIDHYA'S PICK",
           isVidhyasPick: item.isVidhyasPick ?? true,
+          featured: item.featured !== false,
         })),
       };
     } else if (sectionId === 'categories') {

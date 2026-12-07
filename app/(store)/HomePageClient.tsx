@@ -26,6 +26,30 @@ import type { Database } from '@/types/database';
 
 type StorefrontCategoryRow = Database['public']['Tables']['categories']['Row'];
 
+function getHomepageItemKey(item: any): string {
+  const cleanSlug = String(item?.slug || item?.href?.replace(/^\/product\//, '') || '')
+    .replace(/^\/product\//, '')
+    .trim()
+    .toLowerCase();
+  if (cleanSlug) return cleanSlug;
+  const cleanId = String(item?.id || '').trim().toLowerCase();
+  if (cleanId) return cleanId;
+  return String(item?.name || '').trim().toLowerCase();
+}
+
+function getFeaturedHomepageItems<T>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    if ((item as any)?.featured === false) continue;
+    const key = getHomepageItemKey(item);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 const navigation = [
   { label: 'Kurtis', href: '/shop/kurtis' },
   { label: 'Salwars', href: '/shop/salwars' },
@@ -174,7 +198,9 @@ export default function HomePageClient({
     Array.isArray(vidhyasPicksSection?.items) &&
     (vidhyasPicksSection.items.length > 0 || hasExplicitEmptyVidhyasPicks)
   );
-  const mappedCmsVidhyasPicks: HomepageProductCard[] = (vidhyasPicksSection?.items || []).map((item: any, idx: number) => {
+  const mappedCmsVidhyasPicks: HomepageProductCard[] = getFeaturedHomepageItems(
+    vidhyasPicksSection?.items || []
+  ).map((item: any, idx: number) => {
     const priceNum = Number(String(item.price ?? '').replace(/[^0-9.]/g, '')) || 0;
     const compareNum = item.originalPrice || item.compare_at_price
       ? Number(String(item.originalPrice || item.compare_at_price).replace(/[^0-9.]/g, ''))
@@ -210,9 +236,13 @@ export default function HomePageClient({
     : (vidhyasPicks && vidhyasPicks.length > 0 ? vidhyasPicks : mappedCmsVidhyasPicks);
 
   const brandStorySection = siteContent?.['brand-story'];
-  const customCollectionSections = (siteContent?.['homepage-collections']?.sections || []).filter(
-    (s) => s && s.enabled !== false && Array.isArray(s.items) && s.items.length > 0
-  );
+  const customCollectionSections = (siteContent?.['homepage-collections']?.sections || [])
+    .filter((s) => s && s.enabled !== false && Array.isArray(s.items) && s.items.length > 0)
+    .map((s) => ({
+      ...s,
+      items: getFeaturedHomepageItems(s.items),
+    }))
+    .filter((s) => s.items.length > 0);
 
   const renderCustomCollectionSection = (section: NonNullable<SiteContent['homepage-collections']>['sections'][number]) => {
     const title = section.title || 'Curated Edit';
@@ -812,8 +842,8 @@ export default function HomePageClient({
           Array.isArray(naContent?.items)
         );
         const productsToDisplay = isCustomMode
-          ? (naContent?.items || [])
-          : (newArrivals.length > 0 ? newArrivals : (naContent?.items || []));
+          ? getFeaturedHomepageItems(naContent?.items || [])
+          : (newArrivals.length > 0 ? newArrivals : getFeaturedHomepageItems(naContent?.items || []));
 
         return (
           <section className="section bg-white">

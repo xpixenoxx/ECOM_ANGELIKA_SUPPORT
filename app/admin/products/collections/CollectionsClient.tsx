@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
@@ -64,12 +65,33 @@ function cardToCollectionItem(p: HomepageProductCard): HomepageCollectionProduct
     discount: p.discount || 0,
     image: p.images?.[0]?.url || '/images/collection-kurtis.jpg',
     isVidhyasPick: Boolean(p.is_vidyas_pick),
+    featured: true,
   };
+}
+
+function getCollectionItemKey(item: { id?: string; slug?: string; name?: string }): string {
+  const cleanSlug = (item.slug || '').replace(/^\/product\//, '').trim().toLowerCase();
+  if (cleanSlug) return cleanSlug;
+  const cleanId = (item.id || '').trim().toLowerCase();
+  if (cleanId) return cleanId;
+  return (item.name || '').trim().toLowerCase();
+}
+
+function deduplicateCollectionItems<T extends { id?: string; slug?: string; name?: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = getCollectionItemKey(item);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 function normalizeExistingItems(rawItems: any[] | undefined): HomepageCollectionProductItem[] {
   if (!Array.isArray(rawItems)) return [];
-  return rawItems.map((item, idx) => {
+  const mapped = rawItems.map((item, idx) => {
     const price = Number(String(item.price ?? 0).replace(/[^0-9.]/g, '')) || 0;
     const origRaw = item.originalPrice ?? item.compare_at_price ?? null;
     const orig = origRaw ? Number(String(origRaw).replace(/[^0-9.]/g, '')) || null : null;
@@ -86,8 +108,10 @@ function normalizeExistingItems(rawItems: any[] | undefined): HomepageCollection
         (orig && price > 0 && orig > price ? Math.round(((orig - price) / orig) * 100) : 0),
       image: item.image || '/images/collection-kurtis.jpg',
       isVidhyasPick: Boolean(item.isVidhyasPick ?? item.is_vidyas_pick),
+      featured: item.featured !== false,
     };
   });
+  return deduplicateCollectionItems(mapped);
 }
 
 export default function CollectionsClient({
@@ -225,8 +249,9 @@ export default function CollectionsClient({
             subtitle: vpState.subtitle.trim(),
             ctaText: vpState.ctaText.trim(),
             ctaLink: vpState.ctaLink.trim() || '/vidhyas-picks',
-            items: vpState.items.map((item) => ({
+            items: deduplicateCollectionItems(vpState.items).map((item) => ({
               ...item,
+              featured: item.featured !== false,
               badge: "VIDHYA'S PICK",
             })),
             _updated_at: new Date().toISOString(),
@@ -257,8 +282,9 @@ export default function CollectionsClient({
             headingHighlight: '',
             ctaText: naState.ctaText.trim(),
             ctaLink: naState.ctaLink.trim() || '/new-arrivals',
-            items: naState.items.map((item) => ({
+            items: deduplicateCollectionItems(naState.items).map((item) => ({
               ...item,
+              featured: item.featured !== false,
               href: `/product/${item.slug}`,
             })),
             _updated_at: new Date().toISOString(),
@@ -280,8 +306,16 @@ export default function CollectionsClient({
       return;
     }
 
+    const normalizedCustomSections = customSections.map((section) => ({
+      ...section,
+      items: deduplicateCollectionItems(section.items).map((item) => ({
+        ...item,
+        featured: item.featured !== false,
+      })),
+    }));
+
     await saveCustomSectionsToServer(
-      customSections,
+      normalizedCustomSections,
       `"${selectedCustomSection?.title || 'Collection'}" saved and synced to homepage.`
     );
   }
@@ -295,8 +329,8 @@ export default function CollectionsClient({
       title: 'Festive Favorites',
       titleHighlight: 'Favorites',
       subtitle: '',
-      ctaText: 'Explore Edit',
-      ctaLink: '/shop',
+      ctaText: 'View All',
+      ctaLink: `/collections/${newId}`,
       style: 'editorial',
       placement: 'after-new-arrivals',
       items: [],
@@ -365,10 +399,15 @@ export default function CollectionsClient({
   }
 
   function toggleProductInCurrent(product: CatalogPickerProduct) {
+    const prodKey = getCollectionItemKey(product);
     setCurrentItems((items) => {
-      const exists = items.some((i) => i.id === product.id || i.slug === product.slug);
+      const exists = items.some(
+        (i) => i.id === product.id || getCollectionItemKey(i) === prodKey
+      );
       if (exists) {
-        return items.filter((i) => i.id !== product.id && i.slug !== product.slug);
+        return items.filter(
+          (i) => i.id !== product.id && getCollectionItemKey(i) !== prodKey
+        );
       }
       return [
         ...items,
@@ -382,9 +421,20 @@ export default function CollectionsClient({
           discount: product.discount || 0,
           image: product.image,
           isVidhyasPick: Boolean(product.isVidhyasPick),
+          featured: true,
         },
       ];
     });
+  }
+
+  function toggleFeatured(index: number) {
+    setCurrentItems((items) =>
+      items.map((item, idx) =>
+        idx === index
+          ? { ...item, featured: item.featured !== false ? false : true }
+          : item
+      )
+    );
   }
 
   function moveItem(index: number, delta: -1 | 1) {
@@ -940,11 +990,14 @@ export default function CollectionsClient({
               <div>
                 <h3 className="text-base font-semibold text-[#1A1A1A] flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#A4832E]" />
-                  Selected Products ({currentItems.length})
+                  Selected Products ({currentItems.length}) ·{' '}
+                  <span className="text-xs font-medium text-[#74590E]">
+                    {currentItems.filter((i) => i.featured !== false).length} on Homepage
+                  </span>
                 </h3>
                 <p className="text-xs text-[#6B6258]">
                   {isCuratedEditable
-                    ? 'Order or pick exact products from your live catalog below.'
+                    ? 'Starred Featured products show on Homepage + View All page; Page Only products show on the View All page.'
                     : 'Currently set to Auto from Database — switch to Select Products Manually to customize the list.'}
                 </p>
               </div>
@@ -989,6 +1042,29 @@ export default function CollectionsClient({
                           </p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleFeatured(idx)}
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2 py-1 text-[10px] font-semibold rounded border transition-colors cursor-pointer mr-1',
+                              item.featured !== false
+                                ? 'bg-[#FAF4E8] border-[#C9A84C] text-[#74590E] hover:bg-[#F3E7CC]'
+                                : 'bg-white border-[#DFD5C8] text-[#6B6258] hover:border-[#1A1A1A] hover:text-[#1A1A1A]'
+                            )}
+                            title={
+                              item.featured !== false
+                                ? 'Featured: Shown on Homepage + View All page'
+                                : 'Page Only: Shown on View All page only'
+                            }
+                          >
+                            <Star
+                              className={cn(
+                                'w-3 h-3',
+                                item.featured !== false ? 'fill-[#C9A84C] text-[#A4832E]' : 'text-[#9A9086]'
+                              )}
+                            />
+                            {item.featured !== false ? 'Featured' : 'Page Only'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => moveItem(idx, -1)}

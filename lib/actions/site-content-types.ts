@@ -54,6 +54,7 @@ export interface NewArrivalProductItem {
   href: string;
   isVidhyasPick?: boolean;
   discount?: number;
+  featured?: boolean;
 }
 
 export interface NewArrivalsContent {
@@ -78,6 +79,7 @@ export interface HomepageCollectionProductItem {
   discount?: number;
   image: string;
   isVidhyasPick?: boolean;
+  featured?: boolean;
 }
 
 export interface HomepageCustomCollectionSection {
@@ -110,6 +112,7 @@ export interface VidhyasPickItem {
   slug?: string;
   badge?: string;
   isVidhyasPick?: boolean;
+  featured?: boolean;
 }
 
 export interface VidhyasPicksSection {
@@ -1060,7 +1063,7 @@ export interface VidhyasPicksPageProduct {
   image: string;
   color: string;
   colorFamily?: 'red' | 'green' | 'blue' | 'gold' | 'yellow' | 'pink' | 'white' | 'black';
-  category: 'Sarees' | 'Lehengas' | 'Kurtis' | 'Salwars' | 'Dupattas';
+  category: string;
   fabric: string;
   origin: string;
   discount: number;

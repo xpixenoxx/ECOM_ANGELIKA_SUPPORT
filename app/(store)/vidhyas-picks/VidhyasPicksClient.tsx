@@ -18,8 +18,6 @@ import type {
 export type PickProduct = VidhyasPicksPageProduct;
 export type MonthlyEdit = VidhyasPicksMonthlyEdit;
 
-const CATEGORIES = ['All', 'Sarees', 'Kurtis', 'Salwars', 'Lehengas', 'Dupattas'] as const;
-
 const COLOR_FILTERS = [
   { label: 'All Colors', value: 'All', bgHex: '#f4f4f5' },
   { label: 'Red & Crimson', value: 'red', bgHex: '#b91c1c' },
@@ -378,9 +376,13 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
     const seen = new Set<string>();
     const combined: PickProduct[] = [];
     const pushUnique = (item: PickProduct) => {
-      const key = (item.id || item.slug || item.name || '').trim().toLowerCase();
-      if (!key || seen.has(key)) return;
-      seen.add(key);
+      const slugKey = (item.slug || '').replace(/^\/product\//, '').trim().toLowerCase();
+      const idKey = (item.id || '').trim().toLowerCase();
+      const nameKey = (item.name || '').trim().toLowerCase();
+      const keys = [slugKey, idKey].filter(Boolean);
+      if (keys.length === 0 && nameKey) keys.push(nameKey);
+      if (keys.length === 0 || keys.some((k) => seen.has(k))) return;
+      for (const k of keys) seen.add(k);
       combined.push(item);
     };
 
@@ -394,6 +396,14 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
     }
     return combined;
   }, [monthlyEdits, additionalPicks]);
+
+  const categories = useMemo(
+    () => [
+      'All',
+      ...Array.from(new Set(allPicks.map((p) => p.category).filter(Boolean))),
+    ],
+    [allPicks]
+  );
 
   const [searchQuery, setSearchQuery] = useState(urlSearch);
   const [activeCategory, setActiveCategory] = useState<string>(urlCategory);
@@ -641,7 +651,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
 
             {/* 1-Tap Horizontal Category Rail (Scrolls naturally with page, NEVER sticky) */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none -mx-4 px-4">
-              {CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const count =
                   cat === 'All'
                     ? allPicks.length
@@ -673,7 +683,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
           {/* Desktop Single-Row Refined Toolbar (>= lg) */}
           <div className="hidden lg:flex items-center justify-between gap-4 py-3.5">
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-              {CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const count =
                   cat === 'All'
                     ? allPicks.length
@@ -897,7 +907,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
                 Silhouette / Type
               </p>
               <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((cat) => {
+                {categories.map((cat) => {
                   const count =
                     cat === 'All'
                       ? allPicks.length

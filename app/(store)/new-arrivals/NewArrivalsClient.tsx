@@ -181,10 +181,28 @@ function ProductCardList({ product }: { product: NewArrivalProduct }) {
   );
 }
 
-export default function NewArrivalsClient({ initialContent }: { initialContent?: NewArrivalsPageContent | null }) {
-    const content = initialContent;
+export default function NewArrivalsClient({
+  initialContent,
+  isCurated = false,
+}: {
+  initialContent?: NewArrivalsPageContent | null;
+  isCurated?: boolean;
+}) {
+  const content = initialContent;
   const pageCategories = content?.categories && content.categories.length > 0 ? content.categories : categories;
-  const productsList = content?.products && content.products.length > 0 ? content.products : mockNewArrivals;
+  const rawProductsList = isCurated
+    ? (content?.products || [])
+    : (content?.products && content.products.length > 0 ? content.products : mockNewArrivals);
+
+  const productsList = (() => {
+    const seen = new Set<string>();
+    return rawProductsList.filter((p) => {
+      const key = (p.slug || p.id || p.name || '').trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })();
 
   const [activeCategory, setActiveCategory] = useState('All');
   const [sortBy, setSortBy] = useState('newest');
