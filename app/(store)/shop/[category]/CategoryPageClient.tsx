@@ -175,7 +175,7 @@ export function CategoryPageClient({
         const slug = (item.slug || '').toLowerCase();
         if (!slug) return true;
         const dbCat = catBySlug.get(slug);
-        return !(dbCat && dbCat.is_active === false);
+        return Boolean(dbCat && dbCat.is_active !== false);
       })
       .map((item) => {
         const slug = (item.slug || '').toLowerCase();

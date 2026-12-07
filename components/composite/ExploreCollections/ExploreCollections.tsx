@@ -174,11 +174,11 @@ export function ExploreCollections({
 
   // Check if a collection link points to a category that was hidden in Product Categories
   const isCardCategoryHidden = (href?: string) => {
-    if (!href) return false;
+    if (!href || storeCategories.length === 0) return false;
     const match = href.match(/^\/shop\/([^/?#]+)$/);
     if (!match?.[1]) return false;
     const cat = catBySlug.get(match[1].toLowerCase());
-    return Boolean(cat && cat.is_active === false);
+    return !cat || cat.is_active === false;
   };
 
   const hasSavedCategories = Boolean((categoriesContent as any)?._updated_at);
