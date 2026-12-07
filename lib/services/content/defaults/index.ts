@@ -191,8 +191,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   },
   'new-arrivals': {
     badge: 'New Arrivals',
-    heading: 'Fresh from',
-    headingHighlight: 'the Boutique',
+    heading: 'New Arrivals',
+    headingHighlight: '',
     ctaText: 'View All New',
     ctaLink: '/new-arrivals',
     mode: 'auto',

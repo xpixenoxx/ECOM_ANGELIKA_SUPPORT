@@ -795,9 +795,13 @@ export default function HomePageClient({
         const naContent = siteContent?.['new-arrivals'];
         if (naContent?.enabled === false) return null;
         const rawHeading = naContent?.heading !== undefined
-          ? `${naContent.heading} ${naContent.headingHighlight || ''}`.trim()
-          : 'NEW COLLECTION: NEW ARRIVALS';
-        const headingTitle = rawHeading.replace(new RegExp('\\b' + 'ate' + 'lier\\b', 'gi'), 'Boutique');
+          ? naContent.heading.trim()
+          : 'NEW ARRIVALS';
+        const headingTitle = rawHeading
+          .replace(new RegExp('\\b' + 'ate' + 'lier\\b', 'gi'), 'Boutique')
+          .replace(/\bthe\s+(boutique|atelier)\b/gi, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
         const ctaText = naContent?.ctaText !== undefined ? naContent.ctaText.trim() : 'OPEN';
         const ctaLink = naContent?.ctaLink || '/new-arrivals';
 

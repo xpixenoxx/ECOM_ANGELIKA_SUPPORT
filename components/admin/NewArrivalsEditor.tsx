@@ -17,8 +17,8 @@ interface NewArrivalsEditorProps {
 
 const DEFAULT_NEW_ARRIVALS: NewArrivalsContent = {
   badge: 'New Arrivals',
-  heading: 'Fresh from',
-  headingHighlight: 'the Boutique',
+  heading: 'New Arrivals',
+  headingHighlight: '',
   ctaText: 'View All New',
   ctaLink: '/new-arrivals',
   mode: 'auto',
