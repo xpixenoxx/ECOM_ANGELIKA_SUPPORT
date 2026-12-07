@@ -146,7 +146,7 @@ export default function CollectionsClient({
     mode: initialNewArrivals?.mode === 'custom' ? 'custom' : 'auto',
     badge: initialNewArrivals?.badge ?? 'Latest Drops',
     heading: initialNewArrivals?.heading ?? 'Fresh from the Boutique',
-    headingHighlight: initialNewArrivals?.headingHighlight ?? '',
+    headingHighlight: '',
     ctaText: initialNewArrivals?.ctaText ?? 'View All New',
     ctaLink: initialNewArrivals?.ctaLink ?? '/new-arrivals',
     items:
@@ -254,7 +254,7 @@ export default function CollectionsClient({
             mode: naState.mode,
             badge: naState.badge.trim(),
             heading: naState.heading.trim() || 'Fresh from the Boutique',
-            headingHighlight: naState.headingHighlight.trim(),
+            headingHighlight: '',
             ctaText: naState.ctaText.trim(),
             ctaLink: naState.ctaLink.trim() || '/new-arrivals',
             items: naState.items.map((item) => ({
