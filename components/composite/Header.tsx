@@ -303,16 +303,11 @@ export function Header({
                 aria-label="Main navigation"
               >
                 <ul className="flex items-center gap-0.5 2xl:gap-1.5 list-none m-0 p-0">
-                  {visibleNavItems.map((item, index) => (
+                  {visibleNavItems.map((item) => (
                     <NavItemComponent
                       key={item.href}
                       item={item}
-                      index={index}
-                      visibleCount={visibleNavItems.length}
-                      hasOverflow={overflowNavItems.length > 0}
                       pathname={pathname}
-                      searchInputRef={searchInputRef}
-                      setShowSearchResults={setShowSearchResults}
                     />
                   ))}
                   {overflowNavItems.length > 0 && (
@@ -326,24 +321,15 @@ export function Header({
                   aria-hidden="true"
                   className="fixed -top-[9999px] left-0 flex items-center gap-0.5 2xl:gap-1.5 pointer-events-none invisible whitespace-nowrap"
                 >
-                  {navigation.map((item) => {
-                    const itemHasDropdown = Boolean(
-                      (item.children && item.children.length > 0) ||
-                        (item.megaMenu && item.megaMenu.columns.length > 0)
-                    );
-                    return (
-                      <span
-                        key={`measure-${item.href}`}
-                        data-nav-measure-item="true"
-                        className="px-1.5 xl:px-1.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider whitespace-nowrap inline-flex items-center"
-                      >
-                        {item.label}
-                        {itemHasDropdown && (
-                          <svg className="ml-0.5 2xl:ml-1 inline h-3 w-3 xl:h-3.5 xl:w-3.5" viewBox="0 0 24 24" aria-hidden="true" />
-                        )}
-                      </span>
-                    );
-                  })}
+                  {navigation.map((item) => (
+                    <span
+                      key={`measure-${item.href}`}
+                      data-nav-measure-item="true"
+                      className="px-1.5 xl:px-1.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider whitespace-nowrap inline-flex items-center"
+                    >
+                      {item.label}
+                    </span>
+                  ))}
                   <span
                     data-nav-measure-more="true"
                     className="px-2 xl:px-2.5 2xl:px-3 py-1.5 2xl:py-2 text-[11px] 2xl:text-sm font-medium uppercase tracking-normal 2xl:tracking-wider whitespace-nowrap inline-flex items-center"
@@ -516,12 +502,7 @@ export function Header({
 
 interface NavItemComponentProps {
   item: NavItem;
-  index: number;
-  visibleCount: number;
-  hasOverflow: boolean;
   pathname: string | null;
-  searchInputRef: React.RefObject<HTMLInputElement>;
-  setShowSearchResults: (show: boolean) => void;
 }
 
 function isRouteActive(pathname: string | null, href: string): boolean {
@@ -532,58 +513,13 @@ function isRouteActive(pathname: string | null, href: string): boolean {
 
 function NavItemComponent({
   item,
-  index,
-  visibleCount,
-  hasOverflow,
   pathname,
 }: NavItemComponentProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLLIElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
-  const hasChildren = item.children && item.children.length > 0;
-  const hasMegaMenu = Boolean(item.megaMenu && item.megaMenu.columns.length > 0);
   const isCurrentPage = isRouteActive(pathname, item.href);
 
-  // Align mega-menus safely inside the viewport based on item position
-  const isNearEnd = index >= Math.max(2, visibleCount - (hasOverflow ? 1 : 2));
-  const isNearMiddle = !isNearEnd && index >= 2;
-
-  const menuAlignmentClass = isNearEnd
-    ? 'right-0'
-    : isNearMiddle
-      ? 'left-1/2 -translate-x-1/2'
-      : 'left-0';
-
   return (
-    <li
-      ref={dropdownRef}
-      className="relative list-none"
-      onMouseEnter={() => { setIsHovered(true); if (hasChildren || hasMegaMenu) setIsOpen(true); }}
-      onMouseLeave={() => { setIsHovered(false); setIsOpen(false); }}
-      onBlur={(e) => {
-        if (e.relatedTarget && !dropdownRef.current?.contains(e.relatedTarget as Node)) {
-          setIsOpen(false);
-        }
-      }}
-    >
+    <li className="relative list-none">
       <Link
         href={item.href}
         aria-current={isCurrentPage ? 'page' : undefined}
@@ -597,107 +533,7 @@ function NavItemComponent({
         onMouseLeave={() => setIsHovered(false)}
       >
         {item.label}
-        {(hasChildren || hasMegaMenu) && (
-          <svg className="ml-0.5 2xl:ml-1 inline h-3 w-3 xl:h-3.5 xl:w-3.5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        )}
       </Link>
-
-      {isOpen && (hasChildren || hasMegaMenu) && (
-        <AnimatePresence>
-          <motion.div
-            className={cn(
-              "absolute top-full z-[var(--z-dropdown)] bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-[var(--radius-lg)] shadow-[var(--shadow-xl)] overflow-hidden",
-              hasMegaMenu ? "w-[760px] lg:w-[840px] max-w-[calc(100dvw-2rem)]" : "min-w-[200px] md:min-w-[240px]",
-              menuAlignmentClass
-            )}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-          >
-            {hasMegaMenu && item.megaMenu ? (
-              <div className="flex flex-col md:flex-row items-stretch">
-                {/* 3 Columns */}
-                <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 p-5">
-                  {item.megaMenu.columns.map((column, colIndex) => (
-                    <div key={colIndex} className="pr-3 border-r border-[var(--color-whisper)] last:border-r-0">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)] mb-3 pb-2 border-b border-[var(--color-whisper)]">
-                        {column.title}
-                      </h4>
-                      <ul className="space-y-1.5" role="list">
-                        {column.links.map((link) => (
-                          <li key={link.href}>
-                            <Link
-                              href={link.href}
-                              onClick={() => setIsOpen(false)}
-                              className="block px-2 py-1 text-sm text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-[var(--color-whisper)] rounded-[var(--radius-sm)] transition-colors"
-                            >
-                              {link.label}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Featured promo image card */}
-                {item.megaMenu.featured && (
-                  <Link
-                    href={item.megaMenu.featured.href}
-                    onClick={() => setIsOpen(false)}
-                    className="w-full md:w-64 p-4 bg-gradient-to-b from-[var(--color-snow)] to-[var(--color-gold-light)]/40 border-t md:border-t-0 md:border-l border-[var(--color-whisper)] hover:bg-[var(--color-gold)]/10 transition-colors flex flex-col justify-between group"
-                  >
-                    <div>
-                      <div className="aspect-[4/3] rounded-[var(--radius-md)] overflow-hidden mb-3 relative shadow-sm">
-                        <img
-                          src={item.megaMenu.featured.image}
-                          alt={item.megaMenu.featured.title}
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          loading="lazy"
-                          decoding="async"
-                          fetchPriority="low"
-                        />
-                        <div className="absolute top-2 left-2 px-2 py-0.5 bg-black/60 backdrop-blur-sm text-[10px] uppercase tracking-wider text-white rounded">
-                          Featured
-                        </div>
-                      </div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-gold)] mb-1">
-                        {item.megaMenu.featured.title}
-                      </p>
-                      <p className="text-xs text-[var(--color-slate)] mb-3 line-clamp-2 leading-relaxed">
-                        {item.megaMenu.featured.description}
-                      </p>
-                    </div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[var(--color-ink)] group-hover:text-[var(--color-gold)] inline-flex items-center gap-1 transition-colors">
-                      {item.megaMenu.featured.cta}
-                      <svg className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                        <path d="M5 12h14M12 5l7 7-7 7" />
-                      </svg>
-                    </span>
-                  </Link>
-                )}
-              </div>
-            ) : hasChildren && (
-              <ul className="py-2" role="list">
-                {item.children?.map((child) => (
-                  <li key={child.href}>
-                    <Link
-                      href={child.href}
-                      onClick={() => setIsOpen(false)}
-                      className="block px-4 py-2 text-sm text-[var(--color-slate)] hover:text-[var(--color-gold)] hover:bg-[var(--color-whisper)] transition-colors"
-                    >
-                      {child.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      )}
     </li>
   );
 }

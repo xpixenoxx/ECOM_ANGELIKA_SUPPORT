@@ -14,7 +14,23 @@ import { cn } from '@/lib/utils/cn';
 import { createProduct, updateProduct, deleteProduct, duplicateProduct, bulkUpdateProducts, bulkDeleteProducts } from '@/lib/actions/admin-products';
 import type { AdminProduct, ProductFilters } from '@/lib/actions/admin-products';
 
-const categories = ['All', 'Sarees', 'Lehengas', 'Kurtis', 'Salwars', 'Dupattas', 'Gowns', 'Co-ords'];
+const categories = [
+  'All',
+  'Sarees',
+  'Lehengas',
+  'Kurtis',
+  'Salwars',
+  'Dupattas',
+  'Gowns',
+  'Co-ords',
+  'Party Wear Dresses',
+  'Office Wear 3-Piece',
+  'Co-ord Sets',
+  'Daily Wear Sarees',
+  'Office Wear Sarees',
+  'Party Wear Sarees',
+  "Women's Frocks",
+];
 const statuses = ['All', 'Active', 'Draft', 'Low Stock', 'Out of Stock'];
 
 interface AdminProductsClientProps {

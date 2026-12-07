@@ -55,15 +55,17 @@ interface CategoryPageClientProps {
 
 const CATEGORIES_NAVIGATION = [
   { slug: '', name: 'All Collections', image: '/images/hero-new-couture.jpg', href: '/shop' },
-  { slug: 'party-wear-sarees', name: 'Party Sarees', image: '/images/category-showcase/showcase-party-wear-sarees.jpg', href: '/shop/sarees?occasion=party' },
-  { slug: 'daily-wear-sarees', name: 'Daily Sarees', image: '/images/category-showcase/showcase-daily-wear-sarees.jpg', href: '/shop/sarees?occasion=casual' },
-  { slug: 'office-wear-3piece', name: 'Office 3-Piece', image: '/images/category-showcase/showcase-office-wear-3piece.jpg', href: '/shop/salwars?occasion=office' },
-  { slug: 'coord-sets', name: 'Co-ord Sets', image: '/images/category-showcase/showcase-coord-sets.jpg', href: '/shop/kurtis?type=coord-sets' },
+  { slug: 'party-wear-dresses', name: 'Party Wear Dresses', image: '/images/category-showcase/showcase-party-wear-dresses.jpg', href: '/shop/party-wear-dresses' },
+  { slug: 'office-wear-3piece', name: 'Office Wear 3-Piece', image: '/images/category-showcase/showcase-office-wear-3piece.jpg', href: '/shop/office-wear-3piece' },
+  { slug: 'coord-sets', name: 'Co-ord Sets', image: '/images/category-showcase/showcase-coord-sets.jpg', href: '/shop/coord-sets' },
   { slug: 'lehengas', name: 'Lehengas', image: '/images/category-showcase/showcase-lehengas.jpg', href: '/shop/lehengas' },
-  { slug: 'womens-frocks', name: "Women's Frocks", image: '/images/category-showcase/showcase-womens-frocks.jpg', href: '/shop/salwars?type=anarkali' },
-  { slug: 'kurtis', name: 'Kurtas & Tunics', image: '/images/collection-kurtis.jpg', href: '/shop/kurtis' },
-  { slug: 'salwars', name: 'Salwars & Suits', image: '/images/collection-salwars.jpg', href: '/shop/salwars' },
-  { slug: 'sarees', name: 'Saris & Blouses', image: '/images/collection-sarees.jpg', href: '/shop/sarees' },
+  { slug: 'daily-wear-sarees', name: 'Daily Wear Sarees', image: '/images/category-showcase/showcase-daily-wear-sarees.jpg', href: '/shop/daily-wear-sarees' },
+  { slug: 'office-wear-sarees', name: 'Office Wear Sarees', image: '/images/category-showcase/showcase-office-wear-sarees.jpg', href: '/shop/office-wear-sarees' },
+  { slug: 'party-wear-sarees', name: 'Party Wear Sarees', image: '/images/category-showcase/showcase-party-wear-sarees.jpg', href: '/shop/party-wear-sarees' },
+  { slug: 'womens-frocks', name: "Women's Frocks", image: '/images/category-showcase/showcase-womens-frocks.jpg', href: '/shop/womens-frocks' },
+  { slug: 'kurtis', name: 'Kurtis', image: '/images/collection-kurtis.jpg', href: '/shop/kurtis' },
+  { slug: 'salwars', name: 'Salwars', image: '/images/collection-salwars.jpg', href: '/shop/salwars' },
+  { slug: 'sarees', name: 'Sarees', image: '/images/collection-sarees.jpg', href: '/shop/sarees' },
   { slug: 'dupattas', name: 'Dupattas', image: '/images/collection-dupattas.jpg', href: '/shop/dupattas' },
 ];
 
@@ -187,10 +189,6 @@ export function CategoryPageClient({
           image: item.image || dbCat.image_url || '/images/collection-kurtis.jpg',
         };
       });
-
-    if (hasCustomNav) {
-      return merged;
-    }
 
     const extras = storeCategories
       .filter((c) => c.is_active !== false && !seenSlugs.has(c.slug.toLowerCase()))
