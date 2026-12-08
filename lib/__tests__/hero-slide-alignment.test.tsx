@@ -118,12 +118,15 @@ describe('HomePageClient Hero Dual Desktop & Mobile Carousels', () => {
     expect(desktopSlides[0]?.querySelector('source')?.getAttribute('media')).toBe('(max-width: 767px)');
     expect(mobileSlides[0]?.querySelector('source')?.getAttribute('media')).toBe('(min-width: 768px)');
 
-    // Advance desktop and mobile independently via timers
+    // Advance desktop and mobile independently via timers -> Slide 2 (even) aligns right
     act(() => {
       vi.advanceTimersByTime(5500);
     });
     expect(screen.getByText('Grace in')).toBeInTheDocument();
-    expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('left');
+    expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('right');
+    expect(getHeroTextBlock()?.className).toContain('md:text-right');
+    expect(getHeroTextBlock()?.className).toContain('md:items-end');
+    expect(getHeroTextBlock()?.parentElement?.className).toContain('md:justify-end');
     expect(desktopSlides[1]?.className).toContain('opacity-100');
     expect(mobileSlides[1]?.className).toContain('opacity-100');
 
@@ -131,6 +134,43 @@ describe('HomePageClient Hero Dual Desktop & Mobile Carousels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to mobile slide 3' }));
     expect(mobileSlides[2]?.className).toContain('opacity-100');
     expect(screen.getByText('Grace in')).toBeInTheDocument();
+  });
+
+  it('alternates hero text left on odd slides (1, 3, 5) and right on even slides (2, 4)', () => {
+    const fiveSlideHeroData: HomepageHeroData = {
+      ...dualCarouselHeroData,
+      backgroundImages: [
+        { url: '/images/hero-1.jpg', alt: 'Slide 1' },
+        { url: '/images/hero-2.jpg', alt: 'Slide 2' },
+        { url: '/images/hero-3.jpg', alt: 'Slide 3' },
+        { url: '/images/hero-4.jpg', alt: 'Slide 4' },
+        { url: '/images/hero-5.jpg', alt: 'Slide 5' },
+      ],
+    };
+
+    const { container } = render(
+      <HomePageClient
+        vidhyasPicks={[]}
+        newArrivals={[]}
+        looks={[]}
+        heroData={fiveSlideHeroData}
+      />
+    );
+
+    const getAlignment = () =>
+      (container.querySelector('[data-hero-alignment]') as HTMLElement | null)?.getAttribute(
+        'data-hero-alignment'
+      );
+
+    expect(getAlignment()).toBe('left'); // Slide 1 (odd)
+    fireEvent.click(screen.getByRole('button', { name: 'Go to desktop slide 2' }));
+    expect(getAlignment()).toBe('right'); // Slide 2 (even)
+    fireEvent.click(screen.getByRole('button', { name: 'Go to desktop slide 3' }));
+    expect(getAlignment()).toBe('left'); // Slide 3 (odd)
+    fireEvent.click(screen.getByRole('button', { name: 'Go to desktop slide 4' }));
+    expect(getAlignment()).toBe('right'); // Slide 4 (even)
+    fireEvent.click(screen.getByRole('button', { name: 'Go to desktop slide 5' }));
+    expect(getAlignment()).toBe('left'); // Slide 5 (odd)
   });
 
   it('derives default mobile slides when legacy heroData has no mobileBackgroundImages', () => {

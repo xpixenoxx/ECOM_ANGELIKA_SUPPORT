@@ -149,17 +149,6 @@ interface HomePageClientProps {
   storeCategories?: StorefrontCategoryRow[];
 }
 
-function normalizeHeroAlignment(
-  value?: string | null,
-  fallback: 'left' | 'right' | 'center' = 'left'
-): 'left' | 'right' | 'center' {
-  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
-  if (normalized === 'left' || normalized === 'center' || normalized === 'right') {
-    return normalized;
-  }
-  return fallback;
-}
-
 export default function HomePageClient({
   vidhyasPicks,
   newArrivals,
@@ -432,8 +421,10 @@ export default function HomePageClient({
   const badgeText = (heroData?.badgeText ?? 'A N G E L I K A').trim();
   const badgeTagline = (heroData?.badgeTagline ?? 'Tradition in Every Thread').trim();
 
-  // Section-level alignment (defaults to 'left'; mobile is always anchored bottom-left)
-  const heroAlignment = normalizeHeroAlignment(heroData?.textAlignment, 'left');
+  // Odd-numbered desktop slides (1, 3, 5 -> idx 0, 2, 4) align text Left;
+  // Even-numbered desktop slides (2, 4, 6 -> idx 1, 3, 5) align text Right.
+  // Mobile (< md) always remains anchored bottom-left.
+  const currentAlignment: 'left' | 'right' = safeDesktopSlide % 2 === 0 ? 'left' : 'right';
 
   // Determine if heroData exists (allows user to explicitly empty fields so no text appears)
   const hasHeroData = Boolean(heroData && typeof heroData === 'object');
@@ -461,8 +452,6 @@ export default function HomePageClient({
   const rawSecondaryCtaLink = heroData?.secondaryCtaLink?.trim() || heroContent.secondaryCtaLink || '/vidhyas-picks';
 
   // Unified hero copy & CTA content shared across all desktop & mobile hero slides
-  const currentAlignment = heroAlignment;
-
   const currentHeadlinePrimary = rawHeadline;
   const currentHeadlineHighlight = rawHighlight;
   const currentSubtitle = rawSubtitle;
@@ -576,9 +565,8 @@ export default function HomePageClient({
 
         {/* Dynamic Overlays tuned to text alignment:
             - If user specified NO text: overlays are hidden for a 100% clean, clear full-bleed photo!
-            - Left alignment: dark gradient on left side for text readability
-            - Right alignment: dark gradient on right side for text readability
-            - Center alignment: balanced dark backdrop
+            - Odd slides (1, 3, 5... -> left): dark gradient on left side for text readability
+            - Even slides (2, 4, 6... -> right): dark gradient on right side for text readability
         */}
         {hasAnyText && (
           <>
@@ -586,12 +574,6 @@ export default function HomePageClient({
               className={cn(
                 "hidden md:block absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent z-[1] pointer-events-none transition-opacity duration-700",
                 currentAlignment === 'left' ? "opacity-100" : "opacity-0"
-              )}
-            />
-            <div
-              className={cn(
-                "hidden md:block absolute inset-0 bg-black/45 z-[1] pointer-events-none transition-opacity duration-700",
-                currentAlignment === 'center' ? "opacity-100" : "opacity-0"
               )}
             />
             <div
@@ -610,9 +592,7 @@ export default function HomePageClient({
               "relative z-10 container-custom px-5 sm:px-10 pt-44 pb-16 md:py-24 flex w-full justify-start text-left",
               currentAlignment === 'left'
                 ? "md:justify-start md:text-left"
-                : currentAlignment === 'center'
-                  ? "md:justify-center md:text-center"
-                  : "md:justify-end md:text-right"
+                : "md:justify-end md:text-right"
             )}
           >
             <div
@@ -621,9 +601,7 @@ export default function HomePageClient({
                 "max-w-[92%] sm:max-w-lg lg:max-w-xl flex flex-col text-left mr-auto items-start",
                 currentAlignment === 'left'
                   ? "md:text-left md:mr-auto md:items-start"
-                  : currentAlignment === 'center'
-                    ? "md:text-center md:mx-auto md:items-center"
-                    : "md:text-right md:ml-auto md:mr-0 md:items-end"
+                  : "md:text-right md:ml-auto md:mr-0 md:items-end"
               )}
             >
                 {/* Optional Top Brand Signature Badge */}
@@ -633,9 +611,7 @@ export default function HomePageClient({
                       "mb-2.5 md:mb-4 flex flex-col gap-0.5 items-start text-left",
                       currentAlignment === 'left'
                         ? "md:items-start md:text-left"
-                        : currentAlignment === 'center'
-                          ? "md:items-center md:text-center"
-                          : "md:items-end md:text-right"
+                        : "md:items-end md:text-right"
                     )}
                   >
                     {badgeText && (
@@ -665,9 +641,7 @@ export default function HomePageClient({
                       "flex flex-col gap-1 mb-2.5 md:mb-6 items-start text-left",
                       currentAlignment === 'left'
                         ? "md:items-start md:text-left"
-                        : currentAlignment === 'center'
-                          ? "md:items-center md:text-center"
-                          : "md:items-end md:text-right"
+                        : "md:items-end md:text-right"
                     )}
                   >
                     <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
@@ -687,10 +661,7 @@ export default function HomePageClient({
                 {currentSubtitle && (
                   <p
                     style={{ color: '#FAF6F0' }}
-                    className={cn(
-                      "text-[#FAF6F0] text-xs sm:text-base md:text-[17px] leading-snug sm:leading-relaxed mb-4 md:mb-8 max-w-md sm:max-w-lg font-sans font-normal tracking-wide whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
-                      currentAlignment === 'center' && "md:mx-auto"
-                    )}
+                    className="text-[#FAF6F0] text-xs sm:text-base md:text-[17px] leading-snug sm:leading-relaxed mb-4 md:mb-8 max-w-md sm:max-w-lg font-sans font-normal tracking-wide whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]"
                   >
                     {currentSubtitle}
                   </p>
@@ -703,9 +674,7 @@ export default function HomePageClient({
                       "flex flex-wrap items-center gap-2.5 sm:gap-3.5 pt-1 md:pt-2 justify-start",
                       currentAlignment === 'left'
                         ? "md:justify-start"
-                        : currentAlignment === 'center'
-                          ? "md:justify-center"
-                          : "md:justify-end"
+                        : "md:justify-end"
                     )}
                   >
                     {currentPrimaryCtaText && (
