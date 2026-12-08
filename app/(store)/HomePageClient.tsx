@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils/cn';
@@ -143,6 +143,17 @@ interface HomePageClientProps {
   heroData?: HomepageHeroData;
   siteContent?: SiteContent;
   storeCategories?: StorefrontCategoryRow[];
+}
+
+function normalizeHeroAlignment(
+  value?: string | null,
+  fallback: 'left' | 'right' | 'center' = 'left'
+): 'left' | 'right' | 'center' {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (normalized === 'left' || normalized === 'center' || normalized === 'right') {
+    return normalized;
+  }
+  return fallback;
 }
 
 export default function HomePageClient({
@@ -381,22 +392,26 @@ export default function HomePageClient({
   }, [heroData?.backgroundImages, heroBg, heroBgAlt]);
 
   const [activeSlide, setActiveSlide] = useState(0);
+  const [hasSlideChanged, setHasSlideChanged] = useState(false);
+
+  const safeActiveSlide = activeSlide < heroImages.length ? activeSlide : 0;
 
   // Auto-advance slides smoothly every 5.5s if multiple hero images exist
   useEffect(() => {
     if (heroImages.length <= 1) return;
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
+      setHasSlideChanged(true);
       setActiveSlide((prev) => (prev + 1) % heroImages.length);
     }, 5500);
-    return () => clearInterval(timer);
-  }, [heroImages.length]);
+    return () => clearTimeout(timer);
+  }, [safeActiveSlide, heroImages.length]);
 
   const showBadge = Boolean(heroData?.showBadge);
   const badgeText = (heroData?.badgeText ?? 'A N G E L I K A').trim();
   const badgeTagline = (heroData?.badgeTagline ?? 'Tradition in Every Thread').trim();
 
   // Section-level alignment (defaults to 'left')
-  const heroAlignment: 'left' | 'right' | 'center' = heroData?.textAlignment || 'left';
+  const heroAlignment = normalizeHeroAlignment(heroData?.textAlignment, 'left');
 
   // Determine if heroData exists (allows user to explicitly empty fields so no text appears)
   const hasHeroData = Boolean(heroData && typeof heroData === 'object');
@@ -425,8 +440,8 @@ export default function HomePageClient({
 
   // Unified hero copy & CTA content shared across ALL hero slide images,
   // with per-slide customizable screen position (left / center / right).
-  const currentSlide = (heroImages[activeSlide] as any) || heroImages[0] || {};
-  const currentAlignment: 'left' | 'right' | 'center' = currentSlide?.textAlignment || heroAlignment;
+  const currentSlide = (heroImages[safeActiveSlide] as any) || heroImages[0] || {};
+  const currentAlignment = normalizeHeroAlignment(currentSlide?.textAlignment, heroAlignment);
 
   const currentHeadlinePrimary = rawHeadline;
   const currentHeadlineHighlight = rawHighlight;
@@ -454,7 +469,7 @@ export default function HomePageClient({
             key={img.url + idx}
             className={cn(
               "absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
-              idx === activeSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+              idx === safeActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
             )}
           >
             <Image
@@ -477,10 +492,15 @@ export default function HomePageClient({
               <button
                 key={dotIdx}
                 type="button"
-                onClick={() => setActiveSlide(dotIdx)}
+                onClick={() => {
+                  if (dotIdx !== safeActiveSlide) {
+                    setHasSlideChanged(true);
+                    setActiveSlide(dotIdx);
+                  }
+                }}
                 className={cn(
                   "transition-all duration-300 rounded-full cursor-pointer",
-                  dotIdx === activeSlide
+                  dotIdx === safeActiveSlide
                     ? "w-6 h-2 bg-[var(--color-gold)]"
                     : "w-2 h-2 bg-white/60 hover:bg-white"
                 )}
@@ -498,13 +518,24 @@ export default function HomePageClient({
         */}
         {hasAnyText && (
           <>
-            {currentAlignment === 'left' ? (
-              <div className="hidden md:block absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent z-[1] pointer-events-none transition-all duration-700" />
-            ) : currentAlignment === 'center' ? (
-              <div className="hidden md:block absolute inset-0 bg-black/45 z-[1] pointer-events-none transition-all duration-700" />
-            ) : (
-              <div className="hidden md:block absolute inset-0 bg-gradient-to-l from-black/80 via-black/40 to-transparent z-[1] pointer-events-none transition-all duration-700" />
-            )}
+            <div
+              className={cn(
+                "hidden md:block absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent z-[1] pointer-events-none transition-opacity duration-700",
+                currentAlignment === 'left' ? "opacity-100" : "opacity-0"
+              )}
+            />
+            <div
+              className={cn(
+                "hidden md:block absolute inset-0 bg-black/45 z-[1] pointer-events-none transition-opacity duration-700",
+                currentAlignment === 'center' ? "opacity-100" : "opacity-0"
+              )}
+            />
+            <div
+              className={cn(
+                "hidden md:block absolute inset-0 bg-gradient-to-l from-black/80 via-black/40 to-transparent z-[1] pointer-events-none transition-opacity duration-700",
+                currentAlignment === 'right' ? "opacity-100" : "opacity-0"
+              )}
+            />
             <div className="md:hidden absolute inset-0 bg-black/50 z-[1] pointer-events-none" />
           </>
         )}
@@ -512,7 +543,7 @@ export default function HomePageClient({
         {hasAnyText && (
           <div
             className={cn(
-              "relative z-10 container-custom px-6 sm:px-10 py-16 md:py-24 flex w-full transition-all duration-500",
+              "relative z-10 container-custom px-6 sm:px-10 py-16 md:py-24 flex w-full",
               currentAlignment === 'left'
                 ? "justify-start text-left"
                 : currentAlignment === 'center'
@@ -520,22 +551,19 @@ export default function HomePageClient({
                   : "justify-end text-left md:text-right"
             )}
           >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentAlignment}
-                className={cn(
-                  "max-w-lg lg:max-w-xl transition-all duration-500 flex flex-col",
-                  currentAlignment === 'left'
-                    ? "text-left mr-auto items-start"
-                    : currentAlignment === 'center'
-                      ? "text-center mx-auto items-center"
-                      : "text-left md:text-right ml-auto items-start md:items-end"
-                )}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              >
+            <div
+              key={currentAlignment}
+              data-hero-alignment={currentAlignment}
+              className={cn(
+                "max-w-lg lg:max-w-xl flex flex-col",
+                hasSlideChanged && "hero-text-enter",
+                currentAlignment === 'left'
+                  ? "text-left mr-auto items-start"
+                  : currentAlignment === 'center'
+                    ? "text-center mx-auto items-center"
+                    : "text-left md:text-right ml-auto items-start md:items-end"
+              )}
+            >
                 {/* Optional Top Brand Signature Badge */}
                 {showBadge && (badgeText || badgeTagline) && (
                   <div
@@ -639,8 +667,7 @@ export default function HomePageClient({
                     )}
                   </div>
                 )}
-              </motion.div>
-            </AnimatePresence>
+              </div>
           </div>
         )}
 
