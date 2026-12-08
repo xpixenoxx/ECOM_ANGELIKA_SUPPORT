@@ -8,7 +8,7 @@ import { reconcileCustomerOrderPayment } from '@/lib/actions/payments';
 import {
   submitCustomerOrderReview,
   submitCustomerReturnRequest,
-  cancelCustomerOrder,
+  requestCustomerOrderCancellation,
   trackOrderPublic,
 } from '@/lib/actions/customer-orders';
 
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
  * - track_public
  * - submit_review
  * - submit_return
- * - cancel_order
+ * - request_cancel / cancel_order (request-only; requires admin approval)
  */
 export async function POST(request: NextRequest) {
   const sameOrigin = verifySameOrigin(request);
@@ -140,12 +140,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(res, { status: res.success ? 200 : 400 });
       }
 
+      case 'request_cancel':
       case 'cancel_order': {
         const { orderId, reason } = body as { orderId?: string; reason?: string };
         if (!orderId) {
           return NextResponse.json({ success: false, error: 'Order ID is required' }, { status: 400 });
         }
-        const res = await cancelCustomerOrder(orderId, reason);
+        const res = await requestCustomerOrderCancellation(orderId, reason);
         return NextResponse.json(res, { status: res.success ? 200 : 400 });
       }
 

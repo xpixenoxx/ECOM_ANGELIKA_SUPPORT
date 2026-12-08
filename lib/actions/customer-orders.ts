@@ -4,13 +4,18 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { OPS_ADMIN_ROLES, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { canCustomerCancelOrder } from '@/lib/orders/state-machine';
+import {
+  extractCancellationRequest,
+  type OrderCancellationRequest,
+} from '@/lib/orders/cancellation-request';
 import { normalizeAddress } from '@/lib/utils/address';
 import { normalizeIndianPhone, sanitizePostgrestSearchTerm, stripHtmlTags } from '@/lib/validators/commerce';
 import { checkRateLimitAsync } from '@/lib/utils/rate-limit';
 import { createOrderReceiptToken, verifyOrderReceiptToken } from '@/lib/utils/order-access-token';
-import { sendOrderCancelledNotification } from '@/lib/actions/notifications';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import type { Json } from '@/types/database';
+
+export type { OrderCancellationRequest };
 
 export interface CustomerOrderItemReview {
   id: string;
@@ -31,6 +36,7 @@ export interface CustomerOrderItemReturn {
   status: string;
   reason: string;
   reason_detail?: string | null;
+  admin_notes?: string | null;
   refund_amount?: number | null;
   exchange_size?: string | null;
   created_at: string;
@@ -99,6 +105,7 @@ export interface CustomerOrder {
   delivered_at: string | null;
   cancelled_at: string | null;
   cancel_reason?: string | null;
+  cancellation_request?: OrderCancellationRequest | null;
   notes?: string | null;
   created_at: string;
   updated_at?: string;
@@ -260,6 +267,7 @@ export async function getCustomerOrders(_options?: {
         delivered_at: order.delivered_at || null,
         cancelled_at: order.cancelled_at || null,
         cancel_reason: order.cancel_reason || null,
+        cancellation_request: extractCancellationRequest(order.metadata),
         notes: order.notes || null,
         created_at: order.created_at,
         updated_at: order.updated_at,
@@ -358,7 +366,7 @@ export async function getCustomerOrderById(
         : Promise.resolve({ data: [] as any[] }),
       supabaseAdmin
         .from('returns')
-        .select('id, order_id, order_item_id, type, status, reason, reason_detail, refund_amount, exchange_size, created_at')
+        .select('id, order_id, order_item_id, type, status, reason, reason_detail, admin_notes, refund_amount, exchange_size, created_at')
         .eq('order_id', order.id),
       prodIds.length > 0
         ? supabaseAdmin.from('products').select('id, slug, tags').in('id', prodIds)
@@ -432,6 +440,7 @@ export async function getCustomerOrderById(
         status: matchReturn.status || 'requested',
         reason: matchReturn.reason,
         reason_detail: matchReturn.reason_detail,
+        admin_notes: matchReturn.admin_notes || null,
         refund_amount: matchReturn.refund_amount ? Number(matchReturn.refund_amount) : null,
         exchange_size: matchReturn.exchange_size || null,
         created_at: matchReturn.created_at,
@@ -507,6 +516,7 @@ export async function getCustomerOrderById(
       delivered_at: order.delivered_at || null,
       cancelled_at: order.cancelled_at || null,
       cancel_reason: order.cancel_reason || null,
+      cancellation_request: extractCancellationRequest(order.metadata),
       notes: order.notes || null,
       created_at: order.created_at,
       updated_at: order.updated_at,
@@ -909,18 +919,24 @@ export async function submitCustomerReturnRequest(data: {
 }
 
 /**
- * Allows authenticated customer to cancel their own eligible pre-dispatch order,
- * atomically releasing reserved inventory & coupon allocations.
+ * Allows an authenticated customer to submit a cancellation request for their own
+ * pre-dispatch order. Orders are never directly cancelled by customers; an admin
+ * must approve the request before inventory is released or a refund is issued.
  */
-export async function cancelCustomerOrder(
+export async function requestCustomerOrderCancellation(
   orderId: string,
   reason?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+  success: boolean;
+  requestStatus?: 'pending';
+  cancellationRequest?: OrderCancellationRequest;
+  error?: string;
+}> {
   try {
     const serverSupabase = createServerClient();
     const { data: { user } } = await serverSupabase.auth.getUser();
     if (!user) {
-      return { success: false, error: 'Please sign in to cancel your order' };
+      return { success: false, error: 'Please sign in to request order cancellation' };
     }
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
@@ -934,6 +950,7 @@ export async function cancelCustomerOrder(
 
     const isOwner =
       (order.user_id && order.user_id === user.id) ||
+      (!order.user_id && user.email && order.email.toLowerCase() === user.email.toLowerCase()) ||
       (user.email && order.email.toLowerCase() === user.email.toLowerCase());
     if (!isOwner) {
       return { success: false, error: 'Unauthorized: you do not own this order' };
@@ -942,18 +959,11 @@ export async function cancelCustomerOrder(
     if (!canCustomerCancelOrder(order.status)) {
       return {
         success: false,
-        error: `Orders already in "${order.status}" stage cannot be cancelled online. Please contact concierge or request a return after delivery.`,
+        error: `Orders already in "${order.status}" stage cannot be requested for cancellation. Please contact concierge or request a return after delivery.`,
       };
     }
 
-    // Check active Shiprocket shipment before cancelling so we never refund an already-picked-up parcel
-    // and always cancel pre-pickup AWBs on Shiprocket automatically.
-    let activePrePickupShipment: {
-      id: string;
-      shiprocket_order_id: string | null;
-      awb_code: string | null;
-      shipment_status: string;
-    } | null = null;
+    // Check active Shiprocket shipment before accepting a cancellation request for already-picked-up parcels
     try {
       const shipTable: any = supabaseAdmin.from('shipments');
       if (shipTable && typeof shipTable.select === 'function') {
@@ -974,131 +984,92 @@ export async function cancelCustomerOrder(
             return {
               success: false,
               error:
-                'This parcel has already been handed over to the courier and cannot be cancelled online. You may refuse delivery or request a return after arrival.',
+                'This parcel has already been picked up by the courier and can no longer be requested for cancellation. You may request a return after delivery.',
             };
           }
-          activePrePickupShipment = activeShip;
         }
       }
     } catch {
       // Non-fatal in minimal unit-test mocks without shipments table
     }
 
-    const cleanReason = reason ? stripHtmlTags(reason).slice(0, 300) : 'Cancelled by customer';
-    const existingMeta = (typeof order.metadata === 'object' && order.metadata !== null && !Array.isArray(order.metadata))
-      ? (order.metadata as Record<string, unknown>)
-      : {};
-
-    let shiprocketCancelWarning: string | null = null;
-    if (activePrePickupShipment) {
-      try {
-        const { cancelShiprocketShipment } = await import('@/lib/services/logistics');
-        const srCancel = await cancelShiprocketShipment({
-          shiprocketOrderId: activePrePickupShipment.shiprocket_order_id,
-          awbCode: activePrePickupShipment.awb_code,
-        });
-        if (!srCancel.success) {
-          shiprocketCancelWarning = srCancel.error || 'Shiprocket pre-pickup cancel returned error';
-        }
-      } catch (srErr: any) {
-        shiprocketCancelWarning = srErr?.message || 'Shiprocket cancel call failed';
-      }
-
-      try {
-        await supabaseAdmin
-          .from('shipments')
-          .update({
-            shipment_status: 'cancelled',
-            pickup_status: 'cancelled',
-            cancelled_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', activePrePickupShipment.id);
-      } catch {
-        // Non-fatal in minimal unit-test mocks
-      }
+    const existingReq = extractCancellationRequest(order.metadata);
+    if (existingReq?.status === 'pending') {
+      return {
+        success: false,
+        error: 'A cancellation request for this order is already pending admin approval.',
+      };
+    }
+    if (existingReq?.status === 'rejected') {
+      return {
+        success: false,
+        error: 'Your previous cancellation request for this order was declined by our team. Please contact support for assistance.',
+      };
     }
 
-    const orderCancelPatch: Record<string, unknown> = {
-      status: 'cancelled',
-      cancelled_at: new Date().toISOString(),
-      cancel_reason: cleanReason,
-      updated_at: new Date().toISOString(),
+    const cleanReason = reason ? stripHtmlTags(reason).trim().slice(0, 300) : '';
+    const existingMeta =
+      typeof order.metadata === 'object' && order.metadata !== null && !Array.isArray(order.metadata)
+        ? (order.metadata as Record<string, unknown>)
+        : {};
+    const nowIso = new Date().toISOString();
+
+    const cancellationRequest: OrderCancellationRequest = {
+      status: 'pending',
+      reason: cleanReason || 'Customer requested cancellation',
+      requested_at: nowIso,
+      requested_by: user.id,
+      reviewed_at: null,
+      reviewed_by: null,
+      admin_note: null,
     };
-    if (activePrePickupShipment) {
-      orderCancelPatch['tracking_number'] = null;
-      orderCancelPatch['tracking_url'] = null;
-      if (shiprocketCancelWarning) {
-        orderCancelPatch['metadata'] = {
-          ...existingMeta,
-          shiprocket_cancel_warning: shiprocketCancelWarning,
-        } as unknown as Json;
-      }
-    }
 
     const { error: updateErr } = await supabaseAdmin
       .from('orders')
-      .update(orderCancelPatch)
+      .update({
+        metadata: {
+          ...existingMeta,
+          cancellation_request: cancellationRequest,
+        } as unknown as Json,
+        updated_at: nowIso,
+      })
       .eq('id', order.id);
 
     if (updateErr) {
       return { success: false, error: updateErr.message };
     }
 
-    await supabaseAdmin.rpc('release_order_inventory', { p_order_id: order.id });
-
-    // If order was paid online, trigger automatic gateway refund WITHOUT double-restoring inventory
-    if (order.payment_status === 'paid' && order.payment_method !== 'cod') {
-      try {
-        const { executeGatewayRefundInternal } = await import('@/lib/services/payment-lifecycle');
-        const refundRes = await executeGatewayRefundInternal(order.id, undefined, cleanReason, {
-          restoreInventory: false,
-          speed: 'normal',
-          actorId: user.id,
-          idempotencyKey: `cust_cancel_${order.id.replace(/-/g, '')}`,
-        });
-        if (!refundRes.success) {
-          console.warn('[cancelCustomerOrder] Gateway refund failed, flagged for admin review:', refundRes.error);
-          await supabaseAdmin
-            .from('orders')
-            .update({
-              metadata: {
-                ...existingMeta,
-                manual_refund_required: true,
-                refund_pending_reason: cleanReason,
-                gateway_refund_error: refundRes.error || 'Gateway refund invocation failed',
-              } as unknown as Json,
-            })
-            .eq('id', order.id);
-        }
-      } catch (refundErr: any) {
-        console.error('[cancelCustomerOrder] Refund execution error:', refundErr);
-        await supabaseAdmin
-          .from('orders')
-          .update({
-            metadata: {
-              ...existingMeta,
-              manual_refund_required: true,
-              refund_pending_reason: cleanReason,
-              gateway_refund_error: refundErr?.message || 'Unexpected refund error',
-            } as unknown as Json,
-          })
-          .eq('id', order.id);
-      }
-    }
-
-    await sendOrderCancelledNotification(order.id, cleanReason);
-
     safeRevalidatePath('/account/orders');
     safeRevalidatePath(`/account/orders/${order.id}`);
     safeRevalidatePath(`/account/orders/${order.order_number}`);
     safeRevalidatePath('/admin/orders');
+    safeRevalidatePath(`/admin/orders/${order.id}`);
 
-    return { success: true };
+    return {
+      success: true,
+      requestStatus: 'pending',
+      cancellationRequest,
+    };
   } catch (err: any) {
-    console.error('cancelCustomerOrder error:', err);
-    return { success: false, error: err?.message || 'Failed to cancel order' };
+    console.error('requestCustomerOrderCancellation error:', err);
+    return { success: false, error: err?.message || 'Failed to submit cancellation request' };
   }
+}
+
+/**
+ * Backward-compatible entrypoint: submitting via `cancelCustomerOrder` records a
+ * pending cancellation request that requires explicit admin approval before cancellation.
+ */
+export async function cancelCustomerOrder(
+  orderId: string,
+  reason?: string
+): Promise<{
+  success: boolean;
+  requestStatus?: 'pending';
+  cancellationRequest?: OrderCancellationRequest;
+  error?: string;
+}> {
+  return requestCustomerOrderCancellation(orderId, reason);
 }
 
 export interface PublicTrackedOrder {

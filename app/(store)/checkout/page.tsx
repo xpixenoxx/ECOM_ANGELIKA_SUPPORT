@@ -9,13 +9,8 @@ import { useCart } from '@/lib/hooks/useCart';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { AuthModal } from '@/components/ui/AuthModal';
 import { createOrder, getUserAddresses, saveAddress } from '@/lib/actions/checkout';
-import {
-  getCheckoutOtpStatus,
-  sendCheckoutOtp,
-  verifyCheckoutOtpAndSignIn,
-  type CheckoutOtpStatus,
-} from '@/lib/actions/checkout-otp';
-import { createClient } from '@/lib/supabase/client';
+import { getCheckoutOtpStatus, sendCheckoutOtp, verifyCheckoutOtpAndSignIn, type CheckoutOtpStatus } from '@/lib/actions/checkout-otp';
+import { useVisibleCoupons, formatCouponOfferLabel } from '@/lib/hooks/useVisibleCoupons';
 import { lookupPincode, type PincodeDetails } from '@/lib/utils/pincode';
 import { PRICING_CONSTANTS } from '@/lib/pricing';
 import type { Address } from '@/types/commerce';
@@ -181,11 +176,13 @@ export default function CheckoutPage() {
   const [couponCodeInput, setCouponCodeInput] = useState('');
   const [couponApplying, setCouponApplying] = useState(false);
   const [couponNotice, setCouponNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [availableOffers, setAvailableOffers] = useState([
-    { code: 'FIRST10', title: '10% OFF', desc: 'Min ₹1,999' },
-    { code: 'ROYAL500', title: '₹500 OFF', desc: 'Min ₹4,999' },
-    { code: 'COUTURE15', title: '15% OFF', desc: 'Min ₹5,999' },
-  ]);
+  const { coupons: visibleCoupons } = useVisibleCoupons();
+  const availableOffers = visibleCoupons.map((c) => ({
+    code: c.code,
+    title: formatCouponOfferLabel(c),
+    desc: c.min_order_amount ? `Min ₹${Number(c.min_order_amount).toLocaleString('en-IN')}` : c.name,
+    isPrivate: c.is_private,
+  }));
 
   // Submission & Validation State
   const submittingRef = useRef(false);
@@ -221,7 +218,7 @@ export default function CheckoutPage() {
     prevCheckoutSigRef.current = nextSig;
   }, [selectedPayment, appliedCoupon?.code, giftWrap, cartCompositionSignature, generateIdempotencyKey]);
 
-  // Load OTP availability & active coupons on mount
+  // Load OTP availability on mount
   useEffect(() => {
     getCheckoutOtpStatus()
       .then((st) => {
@@ -229,31 +226,6 @@ export default function CheckoutPage() {
         setOtpChannel(st.mobileOtpReady ? 'mobile' : 'email');
       })
       .catch(() => {});
-
-    async function loadOffers() {
-      try {
-        const supabase = createClient();
-        const { data, error: cErr } = await supabase
-          .from('coupons')
-          .select('code, name, type, value, min_order_amount, is_active')
-          .eq('is_active', true)
-          .order('value', { ascending: false })
-          .limit(4);
-
-        if (!cErr && data && data.length > 0) {
-          setAvailableOffers(
-            data.map((c: any) => ({
-              code: c.code,
-              title: c.type === 'percentage' ? `${c.value}% OFF` : `₹${Number(c.value).toLocaleString('en-IN')} OFF`,
-              desc: c.min_order_amount ? `Min ₹${Number(c.min_order_amount).toLocaleString('en-IN')}` : c.name,
-            }))
-          );
-        }
-      } catch {
-        // Fallback offers remain active
-      }
-    }
-    loadOffers();
   }, []);
 
   // OTP resend countdown
@@ -1780,6 +1752,11 @@ export default function CheckoutPage() {
                                 <span className="text-[10px] text-[#6B6256]">
                                   — {offer.title}
                                 </span>
+                                {offer.isPrivate && (
+                                  <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-semibold">
+                                    Private
+                                  </span>
+                                )}
                                 <span className="text-[10px] text-[#B89334] font-bold ml-0.5">
                                   +
                                 </span>

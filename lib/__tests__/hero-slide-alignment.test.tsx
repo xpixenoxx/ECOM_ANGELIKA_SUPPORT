@@ -42,6 +42,10 @@ vi.mock('@/components/composite/CoutureAssurancesStrip', () => ({
   CoutureAssurancesStrip: () => <div data-testid="couture-assurances" />,
 }));
 
+vi.mock('@/components/composite/StorefrontCouponBanner', () => ({
+  StorefrontCouponBanner: () => <div data-testid="storefront-coupon-banner" />,
+}));
+
 const dualCarouselHeroData: HomepageHeroData = {
   brandName: 'Angelika',
   brandTagline: 'Fashions',

@@ -2,8 +2,21 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { Coupon } from '@/lib/actions/admin-dashboard';
-import { Search, Plus, Edit2, Trash2, Copy, Check, X, Tag, AlertCircle } from 'lucide-react';
+import type { Coupon, CouponAssignableCustomer } from '@/lib/actions/admin-dashboard';
+import {
+  Search,
+  Plus,
+  Edit2,
+  Trash2,
+  Copy,
+  Check,
+  X,
+  Tag,
+  AlertCircle,
+  Globe,
+  Lock,
+  UserCheck,
+} from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import toast from 'react-hot-toast';
 
@@ -20,33 +33,58 @@ const EMPTY_FORM = {
   valid_until: '',
   first_order_only: false,
   is_active: true,
+  visibility: 'public' as 'public' | 'private',
+  assigned_user_id: '',
+  assigned_username: '',
 };
 
 interface Props {
   initialCoupons: Coupon[];
+  customers?: CouponAssignableCustomer[];
 }
 
-export default function CouponsClient({ initialCoupons }: Props) {
+export default function CouponsClient({ initialCoupons, customers = [] }: Props) {
   const [coupons, setCoupons] = useState<Coupon[]>(initialCoupons);
   const [search, setSearch] = useState('');
+  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'public' | 'private'>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [showCustomerSuggestions, setShowCustomerSuggestions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const filtered = coupons.filter(c =>
-    !search ||
-    c.code.toLowerCase().includes(search.toLowerCase()) ||
-    c.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = coupons.filter((c) => {
+    if (visibilityFilter !== 'all' && (c.visibility || 'public') !== visibilityFilter) {
+      return false;
+    }
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      c.code.toLowerCase().includes(q) ||
+      c.name.toLowerCase().includes(q) ||
+      (c.assigned_username || '').toLowerCase().includes(q)
+    );
+  });
+
+  const matchingCustomers = customers
+    .filter((cust) => {
+      const q = form.assigned_username.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        (cust.full_name || '').toLowerCase().includes(q) ||
+        cust.email.toLowerCase().includes(q)
+      );
+    })
+    .slice(0, 8);
 
   function openCreate() {
     setEditingCoupon(null);
     setForm({ ...EMPTY_FORM });
+    setShowCustomerSuggestions(false);
     setFormError(null);
     setShowModal(true);
   }
@@ -66,7 +104,11 @@ export default function CouponsClient({ initialCoupons }: Props) {
       valid_until: c.valid_until ? c.valid_until.slice(0, 10) : '',
       first_order_only: c.first_order_only,
       is_active: c.is_active,
+      visibility: c.visibility === 'private' ? 'private' : 'public',
+      assigned_user_id: c.assigned_user_id || '',
+      assigned_username: c.assigned_username || '',
     });
+    setShowCustomerSuggestions(false);
     setFormError(null);
     setShowModal(true);
   }
@@ -104,6 +146,13 @@ export default function CouponsClient({ initialCoupons }: Props) {
       return;
     }
 
+    const cleanAssignedUsername = form.assigned_username.trim();
+    if (form.visibility === 'private' && !cleanAssignedUsername && !form.assigned_user_id) {
+      setFormError('Please assign a username or customer account for a private coupon.');
+      toast.error('Username is required for private coupons');
+      return;
+    }
+
     setSaving(true);
     // Convert date strings (YYYY-MM-DD) to IST-aware ISO timestamps:
     // valid_from → start of that day in IST (00:00:00 IST = 18:30:00 UTC previous day)
@@ -129,6 +178,9 @@ export default function CouponsClient({ initialCoupons }: Props) {
       valid_until: form.valid_until ? toISTEndOfDay(form.valid_until) : null,
       first_order_only: Boolean(form.first_order_only),
       is_active: Boolean(form.is_active),
+      visibility: form.visibility,
+      assigned_user_id: form.visibility === 'private' ? (form.assigned_user_id || null) : null,
+      assigned_username: form.visibility === 'private' ? cleanAssignedUsername : null,
     };
 
     try {
@@ -274,17 +326,33 @@ export default function CouponsClient({ initialCoupons }: Props) {
         </button>
       </div>
 
-      {/* Search Bar */}
-      <div className="bg-white rounded-2xl border border-[var(--color-whisper)] shadow-sm p-4">
-        <div className="relative max-w-sm">
+      {/* Search & Visibility Filter Bar */}
+      <div className="bg-white rounded-2xl border border-[var(--color-whisper)] shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative max-w-sm flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-mist)]" />
           <input
             type="search"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search by code or name..."
+            placeholder="Search by code, name, or assigned username..."
             className="w-full pl-10 pr-4 py-2 border border-[var(--color-whisper)] rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
           />
+        </div>
+        <div className="inline-flex items-center gap-1.5 bg-[var(--color-snow)] p-1 rounded-xl border border-[var(--color-whisper)]">
+          {(['all', 'public', 'private'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setVisibilityFilter(tab)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${
+                visibilityFilter === tab
+                  ? 'bg-[var(--color-ink)] text-white shadow-xs'
+                  : 'text-[var(--color-slate)] hover:text-[var(--color-ink)]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -296,6 +364,7 @@ export default function CouponsClient({ initialCoupons }: Props) {
               <tr className="border-b border-[var(--color-whisper)] bg-[var(--color-snow)]">
                 <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Code</th>
                 <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Name</th>
+                <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Visibility</th>
                 <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Discount</th>
                 <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Min. Order</th>
                 <th className="text-left px-5 py-3.5 font-medium text-[var(--color-slate)] text-xs uppercase tracking-wide">Usage</th>
@@ -307,7 +376,7 @@ export default function CouponsClient({ initialCoupons }: Props) {
             <tbody className="divide-y divide-[var(--color-whisper)]">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-16 text-[var(--color-mist)]">
+                  <td colSpan={9} className="text-center py-16 text-[var(--color-mist)]">
                     <Tag className="w-8 h-8 mx-auto mb-2 opacity-30" />
                     <p className="text-sm">{search ? 'No coupons match your search.' : 'No coupons yet. Create your first one!'}</p>
                   </td>
@@ -340,6 +409,27 @@ export default function CouponsClient({ initialCoupons }: Props) {
 
                       {/* Name */}
                       <td className="px-5 py-4 text-[var(--color-ink)] font-medium max-w-[160px] truncate">{coupon.name}</td>
+
+                      {/* Visibility */}
+                      <td className="px-5 py-4">
+                        {coupon.visibility === 'private' ? (
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg px-2.5 py-0.5 text-xs font-semibold">
+                              <Lock className="w-3 h-3" /> Private
+                            </span>
+                            <p className="text-[11px] text-[var(--color-slate)] truncate max-w-[170px]" title={coupon.assigned_username || undefined}>
+                              Assigned to: <span className="font-medium text-[var(--color-ink)]">{coupon.assigned_username || 'Unassigned'}</span>
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg px-2.5 py-0.5 text-xs font-semibold">
+                              <Globe className="w-3 h-3" /> Public
+                            </span>
+                            <p className="text-[11px] text-[var(--color-mist)]">Everyone</p>
+                          </div>
+                        )}
+                      </td>
 
                       {/* Discount */}
                       <td className="px-5 py-4">
@@ -649,6 +739,127 @@ export default function CouponsClient({ initialCoupons }: Props) {
                         <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${form.first_order_only ? 'translate-x-6' : 'translate-x-1'}`} />
                       </button>
                     </div>
+                  </div>
+
+                  {/* Coupon Visibility (Public vs Private Assigned User) */}
+                  <div className="pt-3 border-t border-[var(--color-whisper)] space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wide text-[var(--color-ink)] mb-1">
+                        Coupon Visibility
+                      </label>
+                      <p className="text-xs text-[var(--color-slate)] mb-2.5">
+                        Public coupons appear for everyone on the storefront; Private coupons are visible and usable only by the assigned username.
+                      </p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              visibility: 'public',
+                              assigned_user_id: '',
+                              assigned_username: '',
+                            }))
+                          }
+                          className={`p-3 rounded-xl border text-left transition-all ${
+                            form.visibility === 'public'
+                              ? 'border-[var(--color-gold)] bg-[#FAF7F0] ring-1 ring-[var(--color-gold)]'
+                              : 'border-[var(--color-whisper)] hover:border-gray-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
+                            <Globe className="w-4 h-4 text-emerald-600" />
+                            <span>Public</span>
+                          </div>
+                          <p className="text-[11px] text-[var(--color-slate)] mt-1">
+                            Displayed to all users &amp; accessible to everyone
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              visibility: 'private',
+                            }))
+                          }
+                          className={`p-3 rounded-xl border text-left transition-all ${
+                            form.visibility === 'private'
+                              ? 'border-[var(--color-gold)] bg-[#FAF7F0] ring-1 ring-[var(--color-gold)]'
+                              : 'border-[var(--color-whisper)] hover:border-gray-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
+                            <Lock className="w-4 h-4 text-amber-700" />
+                            <span>Private</span>
+                          </div>
+                          <p className="text-[11px] text-[var(--color-slate)] mt-1">
+                            Visible &amp; usable only by one assigned username
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+
+                    {form.visibility === 'private' && (
+                      <div className="relative p-3.5 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] space-y-2">
+                        <label
+                          htmlFor="coupon-assigned-username"
+                          className="block text-xs font-medium text-[var(--color-ink)]"
+                        >
+                          Assign to Username <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <UserCheck className="w-4 h-4 text-[var(--color-mist)] absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="coupon-assigned-username"
+                            type="text"
+                            value={form.assigned_username}
+                            onFocus={() => setShowCustomerSuggestions(true)}
+                            onChange={(e) => {
+                              setForm((f) => ({
+                                ...f,
+                                assigned_username: e.target.value,
+                                assigned_user_id: '',
+                              }));
+                              setShowCustomerSuggestions(true);
+                            }}
+                            placeholder="Enter customer name or email (e.g. priya@example.com)"
+                            className="w-full pl-9 pr-3 py-2 border border-[var(--color-whisper)] bg-white rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30 focus:border-[var(--color-gold)]"
+                          />
+                        </div>
+                        <p className="text-[11px] text-[var(--color-slate)]">
+                          Only this signed-in customer will see and be able to apply this coupon.
+                        </p>
+
+                        {showCustomerSuggestions && matchingCustomers.length > 0 && (
+                          <div className="mt-1 max-h-44 overflow-y-auto rounded-lg border border-[var(--color-whisper)] bg-white shadow-md divide-y divide-[var(--color-whisper)]">
+                            {matchingCustomers.map((cust) => (
+                              <button
+                                key={cust.id}
+                                type="button"
+                                onClick={() => {
+                                  setForm((f) => ({
+                                    ...f,
+                                    assigned_user_id: cust.id,
+                                    assigned_username: cust.full_name?.trim() || cust.email,
+                                  }));
+                                  setShowCustomerSuggestions(false);
+                                }}
+                                className="w-full px-3 py-2 text-left hover:bg-[#FAF7F0] flex items-center justify-between gap-2 text-xs transition-colors"
+                              >
+                                <span className="font-medium text-[var(--color-ink)] truncate">
+                                  {cust.full_name?.trim() || cust.email}
+                                </span>
+                                <span className="text-[11px] text-[var(--color-slate)] truncate">
+                                  {cust.email}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

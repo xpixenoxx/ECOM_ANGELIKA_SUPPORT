@@ -971,6 +971,48 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
   };
 
+  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const currentUserId = user?.id ?? null;
+    if (prevUserIdRef.current === undefined) {
+      prevUserIdRef.current = currentUserId;
+      return;
+    }
+    if (prevUserIdRef.current === currentUserId) return;
+    prevUserIdRef.current = currentUserId;
+
+    const currentCoupon = appliedCouponRef.current;
+    if (isTestEnv || !currentCoupon || !hasValidSupabaseConfig()) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify({
+            code: currentCoupon.code,
+            subtotal: state.subtotal,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!cancelled && (!res.ok || !json?.valid)) {
+          writeSavedCoupon(null);
+          setState((prev) => {
+            const totals = calculateTotals(prev.items, null);
+            return { ...prev, appliedCoupon: null, ...totals };
+          });
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, isTestEnv, state.subtotal, calculateTotals, writeSavedCoupon]);
+
   const applyCoupon = async (code: string): Promise<{ valid: boolean; error?: string }> => {
     const cleanCode = (code || '').trim().toUpperCase();
     if (!cleanCode) {
@@ -983,59 +1025,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     if (hasValidSupabaseConfig()) {
       try {
-        const fetchCoupon = async () => {
-          const { data: coupon, error } = await supabase
-            .from('coupons')
-            .select('*')
-            .eq('code', cleanCode)
-            .maybeSingle();
-
-          if (error || !coupon) return null;
-          return coupon;
-        };
-
-        const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000));
-        const coupon: any = await Promise.race([fetchCoupon(), timeoutPromise]);
-
-        if (coupon) {
-          if (!coupon.is_active) {
-            return { valid: false, error: `Coupon ${coupon.code} is currently inactive` };
-          }
-          if (coupon.valid_from && new Date(coupon.valid_from) > new Date()) {
-            return { valid: false, error: `Coupon ${coupon.code} is not active yet` };
-          }
-          if (coupon.valid_until && new Date(coupon.valid_until) < new Date()) {
-            return { valid: false, error: `Coupon ${coupon.code} has expired` };
-          }
-          if (coupon.usage_limit && coupon.usage_count >= coupon.usage_limit) {
-            return { valid: false, error: `Coupon ${coupon.code} usage limit reached` };
-          }
-
-          const minOrderAmount = Number(coupon.min_order_amount || 0);
-          if (minOrderAmount > 0 && currentSubtotal < minOrderAmount) {
-            return {
-              valid: false,
-              error: `Minimum order of ₹${minOrderAmount.toLocaleString('en-IN')} required for ${coupon.code}`,
-            };
-          }
-
-          const discountAmount = calculateCouponDiscount({
+        const res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+          },
+          body: JSON.stringify({
+            code: cleanCode,
             subtotal: currentSubtotal,
-            coupon: {
-              code: coupon.code,
-              type: coupon.type,
-              value: Number(coupon.value),
-              maxDiscountAmount: coupon.max_discount_amount
-                ? Number(coupon.max_discount_amount)
-                : null,
-            },
-          });
+          }),
+        });
+        const json = await res.json().catch(() => null);
 
+        if (res.ok && json?.valid && json?.coupon) {
+          const coupon = json.coupon;
           const appliedCoupon: AppliedCoupon = {
             code: coupon.code,
             type: coupon.type,
             value: Number(coupon.value),
-            discountAmount,
+            discountAmount: Number(coupon.discountAmount || 0),
           };
 
           writeSavedCoupon(appliedCoupon);
@@ -1046,9 +1055,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
           } catch {}
           return { valid: true };
         }
-        return { valid: false, error: 'Invalid or expired coupon code' };
+
+        return {
+          valid: false,
+          error: json?.error || 'Invalid or expired coupon code',
+        };
       } catch (e) {
-        console.warn('Supabase coupon check failed:', e);
+        console.warn('Coupon validation failed:', e);
         return { valid: false, error: 'Could not verify coupon code right now' };
       }
     }
@@ -1113,15 +1126,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    if (state.appliedCoupon) {
-      const { data: coupon } = await supabase
-        .from('coupons')
-        .select('*')
-        .eq('code', state.appliedCoupon.code)
-        .maybeSingle();
-
-      if (!coupon || !coupon.is_active) {
-        errors.push('Applied coupon is no longer valid');
+    if (state.appliedCoupon && hasValidSupabaseConfig() && !isTestEnv) {
+      try {
+        const res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify({
+            code: state.appliedCoupon.code,
+            subtotal: state.subtotal,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.valid) {
+          errors.push(json?.error || 'Applied coupon is no longer valid');
+        }
+      } catch {
+        // Defer to server checkout RPC on transient network failure
       }
     }
 

@@ -11,6 +11,7 @@ import type {
 } from '@/lib/actions/admin-orders';
 import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import { evaluateShipmentEligibility } from '@/lib/orders/state-machine';
+import { extractCancellationRequest } from '@/lib/orders/cancellation-request';
 import {
   ArrowLeft,
   Package,
@@ -31,6 +32,7 @@ import {
   Calendar,
   XCircle,
   RotateCcw,
+  Clock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -120,6 +122,8 @@ export default function OrderDetailClient({
     Array<{ courierCompanyId: number; courierName: string; rate: number; etd: string }>
   >([]);
   const [selectedCourierId, setSelectedCourierId] = useState<string>('');
+  const [cancelDecisionBusy, setCancelDecisionBusy] = useState<'approve' | 'reject' | null>(null);
+  const [cancelAdminNote, setCancelAdminNote] = useState('');
 
   async function refreshOrderState() {
     const res = await adminApiFetch<{
@@ -158,6 +162,37 @@ export default function OrderDetailClient({
   const codFee = meta.cod_fee ? Number(meta.cod_fee) : 0;
   const couponCode = meta.coupon_code;
   const razorpayPaymentId = meta.razorpay_payment_id as string | undefined;
+  const cancellationRequest = extractCancellationRequest(meta);
+
+  async function handleCancellationDecision(decision: 'approve' | 'reject') {
+    setCancelDecisionBusy(decision);
+    try {
+      const action = decision === 'approve' ? 'approve_cancellation' : 'reject_cancellation';
+      const res = await adminApiFetch('/api/admin/orders', {
+        method: 'PATCH',
+        body: {
+          action,
+          orderId: order.id,
+          adminNote: cancelAdminNote.trim() || undefined,
+        },
+      });
+      if (res.success) {
+        await refreshOrderState();
+        setCancelAdminNote('');
+        toast.success(
+          decision === 'approve'
+            ? 'Cancellation request approved. Order cancelled & stock released.'
+            : 'Cancellation request rejected. Order remains active.'
+        );
+      } else {
+        toast.error(res.error || 'Could not update cancellation request');
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Error processing cancellation decision');
+    } finally {
+      setCancelDecisionBusy(null);
+    }
+  }
   const razorpayMode = meta.razorpay_mode as string | undefined;
   const duplicatePayments = Array.isArray(meta.duplicate_payment_ids)
     ? (meta.duplicate_payment_ids as string[])
@@ -441,6 +476,95 @@ export default function OrderDetailClient({
       {Boolean(meta.shiprocket_cancel_warning) && (
         <div role="alert" className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
           <strong>Shiprocket Cancellation Check Needed:</strong> Order was cancelled, but Shiprocket returned a warning ({String(meta.shiprocket_cancel_warning)}). Verify the parcel is cancelled in Shiprocket Dashboard before handover.
+        </div>
+      )}
+
+      {cancellationRequest && (
+        <div
+          className={`p-5 rounded-2xl border shadow-sm space-y-3 ${
+            cancellationRequest.status === 'pending' && status !== 'cancelled'
+              ? 'bg-amber-50/90 border-amber-300'
+              : cancellationRequest.status === 'approved'
+                ? 'bg-emerald-50/80 border-emerald-200'
+                : 'bg-rose-50/80 border-rose-200'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {cancellationRequest.status === 'pending' && status !== 'cancelled' ? (
+                <Clock className="w-4 h-4 text-amber-700" />
+              ) : cancellationRequest.status === 'approved' ? (
+                <CheckCircle className="w-4 h-4 text-emerald-700" />
+              ) : (
+                <XCircle className="w-4 h-4 text-rose-700" />
+              )}
+              <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+                Customer Cancellation Request
+              </h2>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                  cancellationRequest.status === 'pending' && status !== 'cancelled'
+                    ? 'bg-amber-200/80 text-amber-950 border-amber-300'
+                    : cancellationRequest.status === 'approved'
+                      ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                      : 'bg-rose-100 text-rose-900 border-rose-300'
+                }`}
+              >
+                {cancellationRequest.status === 'pending' && status !== 'cancelled'
+                  ? 'Pending Admin Approval'
+                  : cancellationRequest.status === 'approved'
+                    ? 'Approved'
+                    : 'Rejected'}
+              </span>
+            </div>
+            {cancellationRequest.requested_at && (
+              <span className="text-xs text-[var(--color-slate)]">
+                Requested {new Date(cancellationRequest.requested_at).toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
+
+          <p className="text-xs text-[var(--color-ink)]">
+            <strong>Customer Reason:</strong> {cancellationRequest.reason || 'No reason provided'}
+          </p>
+
+          {cancellationRequest.admin_note && cancellationRequest.status !== 'pending' && (
+            <p className="text-xs text-[var(--color-slate)]">
+              <strong>Admin Note:</strong> {cancellationRequest.admin_note}
+            </p>
+          )}
+
+          {cancellationRequest.status === 'pending' && status !== 'cancelled' && (
+            <div className="pt-2 border-t border-amber-200/80 flex flex-col sm:flex-row sm:items-center gap-3">
+              <input
+                type="text"
+                value={cancelAdminNote}
+                onChange={(e) => setCancelAdminNote(e.target.value)}
+                placeholder="Optional admin note for customer / audit log..."
+                className="flex-1 px-3 py-2 text-xs bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]/30"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={cancelDecisionBusy !== null}
+                  onClick={() => handleCancellationDecision('approve')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {cancelDecisionBusy === 'approve' ? 'Approving...' : 'Approve & Cancel Order'}
+                </button>
+                <button
+                  type="button"
+                  disabled={cancelDecisionBusy !== null}
+                  onClick={() => handleCancellationDecision('reject')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-[var(--color-ink)] border border-[var(--color-whisper)] hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                  {cancelDecisionBusy === 'reject' ? 'Rejecting...' : 'Reject Request'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

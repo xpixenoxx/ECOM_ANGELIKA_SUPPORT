@@ -14,6 +14,11 @@ import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-li
 import { getRazorpayConfig, type RazorpayMode } from '@/lib/env';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { calculateOrderTotals, PRICING_CONSTANTS, toPaise, type CouponSpec } from '@/lib/pricing';
+import {
+  isCouponAccessibleToUser,
+  normalizeCouponVisibility,
+} from '@/lib/utils/coupon-access';
+import { resolveCouponUserById } from '@/lib/utils/resolve-coupon-user';
 import { normalizeAddress } from '@/lib/utils/address';
 import {
   INDIAN_PINCODE_REGEX,
@@ -89,6 +94,8 @@ function formatCouponRpcError(message: string): string {
     return 'You have already used this coupon the maximum number of times';
   if (message.includes('COUPON_FIRST_ORDER_ONLY'))
     return 'This coupon is valid only on your first order';
+  if (message.includes('COUPON_PRIVATE_FORBIDDEN'))
+    return 'This coupon is private and not available for your account';
   return 'Coupon could not be applied';
 }
 
@@ -829,8 +836,40 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     // 10. Atomic Coupon Validation & Reservation RPC (NEVER trust client discountAmount)
     let appliedCouponSpec: CouponSpec | null = null;
     if (orderData.coupon?.code?.trim()) {
+      const cleanCouponCode = orderData.coupon.code.trim().toUpperCase();
+
+      // Defensive server-side visibility guard before RPC reservation
+      const couponQueryBuilder =
+        typeof (supabase as any)?.from === 'function'
+          ? (supabase as any).from('coupons')
+          : null;
+      if (couponQueryBuilder && typeof couponQueryBuilder.select === 'function') {
+        const { data: couponRow } = await couponQueryBuilder
+          .select('*')
+          .eq('code', cleanCouponCode)
+          .maybeSingle();
+
+        if (couponRow && normalizeCouponVisibility(couponRow['visibility']) === 'private') {
+          const userIdentity = userId
+            ? await resolveCouponUserById(
+                userId,
+                user?.email || cleanEmail,
+                (user?.user_metadata?.['full_name'] as string | undefined) || null
+              )
+            : null;
+
+          if (!isCouponAccessibleToUser(couponRow, userIdentity)) {
+            await cleanupOrder(true);
+            return {
+              success: false,
+              error: 'This coupon is private and not available for your account',
+            };
+          }
+        }
+      }
+
       const couponRes = await supabase.rpc('reserve_coupon_for_order', {
-        p_code: orderData.coupon.code.trim().toUpperCase(),
+        p_code: cleanCouponCode,
         p_order_id: order.id,
         p_subtotal: initialTotals.subtotal,
         p_user_id: userId ?? undefined,

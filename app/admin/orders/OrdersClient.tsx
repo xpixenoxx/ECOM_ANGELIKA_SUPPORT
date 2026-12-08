@@ -3,13 +3,24 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { Search, Eye, Copy, Check, Gift, RefreshCw, AlertCircle, Package } from 'lucide-react';
+import { Search, Eye, Copy, Check, Gift, RefreshCw, AlertCircle, Package, Clock } from 'lucide-react';
 import { AdminSectionInfo } from '@/components/admin/AdminSectionInfo';
 import type { AdminOrder } from '@/lib/actions/admin-orders';
+import { hasPendingCancellationRequest } from '@/lib/orders/cancellation-request';
 import { adminApiFetch } from '@/lib/utils/admin-fetch';
 import toast from 'react-hot-toast';
 
-const STATUS_TABS = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
+const STATUS_TABS = ['all', 'cancel_requests', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const;
+
+const TAB_LABELS: Record<string, string> = {
+  all: 'All',
+  cancel_requests: 'Cancel Requests',
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
 
 function statusBadge(s: string) {
   const map: Record<string, string> = {
@@ -59,7 +70,12 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const filtered = orders.filter(o => {
-    const matchTab = activeTab === 'all' || o.status === activeTab;
+    const matchTab =
+      activeTab === 'all'
+        ? true
+        : activeTab === 'cancel_requests'
+          ? o.status !== 'cancelled' && hasPendingCancellationRequest(o.metadata)
+          : o.status === activeTab;
     const s = search.toLowerCase().trim();
     if (!s) return matchTab;
 
@@ -73,7 +89,13 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
   });
 
   const counts = STATUS_TABS.reduce((acc, s) => {
-    acc[s] = s === 'all' ? orders.length : orders.filter(o => o.status === s).length;
+    if (s === 'all') {
+      acc[s] = orders.length;
+    } else if (s === 'cancel_requests') {
+      acc[s] = orders.filter(o => o.status !== 'cancelled' && hasPendingCancellationRequest(o.metadata)).length;
+    } else {
+      acc[s] = orders.filter(o => o.status === s).length;
+    }
     return acc;
   }, {} as Record<string, number>);
 
@@ -189,17 +211,19 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium capitalize whitespace-nowrap transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
               activeTab === tab
                 ? 'bg-white text-[var(--color-gold)] shadow-sm border border-[var(--color-whisper)]'
                 : 'text-[var(--color-slate)] hover:text-[var(--color-ink)]'
             }`}
           >
-            {tab}
+            {TAB_LABELS[tab] ?? tab}
             <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-              activeTab === tab
-                ? 'bg-[var(--color-gold)]/10 text-[var(--color-gold)]'
-                : 'bg-gray-200/80 text-gray-600'
+              tab === 'cancel_requests' && (counts[tab] ?? 0) > 0
+                ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                : activeTab === tab
+                  ? 'bg-[var(--color-gold)]/10 text-[var(--color-gold)]'
+                  : 'bg-gray-200/80 text-gray-600'
             }`}>
               {counts[tab] ?? 0}
             </span>
@@ -279,7 +303,12 @@ export default function OrdersClient({ initialOrders }: { initialOrders: AdminOr
                           )}
                         </button>
                       </div>
-                      <div className="flex items-center gap-1.5 mt-1">
+                      <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                        {order.status !== 'cancelled' && hasPendingCancellationRequest(order.metadata) && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-900 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded-full">
+                            <Clock className="w-2.5 h-2.5" /> Cancel Requested
+                          </span>
+                        )}
                         {order.gift_wrap && (
                           <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-pink-700 bg-pink-50 border border-pink-200 px-1.5 py-0.2 rounded-full">
                             <Gift className="w-2.5 h-2.5" /> Gift Wrap

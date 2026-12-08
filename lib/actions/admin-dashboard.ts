@@ -3,6 +3,10 @@
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
+import {
+  normalizeCouponVisibility,
+  type CouponVisibility,
+} from '@/lib/utils/coupon-access';
 
 export type DashboardTimeRange = '7d' | '30d' | '90d' | 'all';
 
@@ -213,7 +217,138 @@ export interface Coupon {
   valid_until: string | null;
   first_order_only: boolean;
   is_active: boolean;
+  visibility: CouponVisibility;
+  assigned_user_id: string | null;
+  assigned_username: string | null;
   created_at: string;
+}
+
+export interface CouponAssignableCustomer {
+  id: string;
+  full_name: string | null;
+  email: string;
+}
+
+function normalizeCouponRow(row: any): Coupon {
+  const visibility = normalizeCouponVisibility(row?.visibility);
+  return {
+    ...row,
+    visibility,
+    assigned_user_id: visibility === 'private' ? (row?.assigned_user_id ?? null) : null,
+    assigned_username: visibility === 'private' ? (row?.assigned_username ?? null) : null,
+  } as Coupon;
+}
+
+function revalidateCouponPaths() {
+  safeRevalidatePath('/admin/products/coupons');
+  safeRevalidatePath('/');
+  safeRevalidatePath('/cart');
+  safeRevalidatePath('/checkout');
+}
+
+function formatCouponMutationError(message?: string): string {
+  const msg = message || 'Coupon operation failed';
+  if (
+    msg.includes('visibility') ||
+    msg.includes('assigned_user_id') ||
+    msg.includes('assigned_username')
+  ) {
+    return `${msg} — please run supabase/migrations/20261208_coupon_visibility_and_assignment.sql on Supabase first.`;
+  }
+  return msg;
+}
+
+async function resolveAssignedCustomerForCoupon(
+  assignedUserId?: string | null,
+  assignedUsername?: string | null
+): Promise<
+  | { ok: true; userId: string; username: string }
+  | { ok: false; error: string }
+> {
+  const cleanId = typeof assignedUserId === 'string' ? assignedUserId.trim() : '';
+  const cleanInput = typeof assignedUsername === 'string' ? assignedUsername.trim() : '';
+
+  if (cleanId) {
+    const { data: profile, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, full_name, email')
+      .eq('id', cleanId)
+      .maybeSingle();
+
+    if (error || !profile) {
+      return { ok: false, error: 'Selected customer account was not found.' };
+    }
+    return {
+      ok: true,
+      userId: profile.id,
+      username: cleanInput || profile.full_name?.trim() || profile.email,
+    };
+  }
+
+  if (!cleanInput) {
+    return { ok: false, error: 'Please assign a username for a private coupon.' };
+  }
+
+  const { data: profiles, error } = await supabaseAdmin
+    .from('profiles')
+    .select('id, full_name, email')
+    .limit(500);
+
+  if (error) {
+    return { ok: false, error: `Could not verify customer username: ${error.message}` };
+  }
+
+  const needle = cleanInput.toLowerCase();
+  const matches = (profiles || []).filter((p: any) => {
+    const email = typeof p.email === 'string' ? p.email.trim().toLowerCase() : '';
+    const fullName = typeof p.full_name === 'string' ? p.full_name.trim().toLowerCase() : '';
+    const handle = email ? email.split('@')[0]?.trim().toLowerCase() || '' : '';
+    return email === needle || fullName === needle || handle === needle;
+  });
+
+  if (matches.length === 1 && matches[0]) {
+    const match = matches[0];
+    return {
+      ok: true,
+      userId: match.id,
+      username: match.full_name?.trim() || match.email,
+    };
+  }
+
+  if (matches.length > 1) {
+    return {
+      ok: false,
+      error: `Multiple customers match "${cleanInput}". Please pick the exact customer from the list or enter their email.`,
+    };
+  }
+
+  return {
+    ok: false,
+    error: `No registered customer found for username "${cleanInput}".`,
+  };
+}
+
+export async function getCouponAssignableCustomers(): Promise<CouponAssignableCustomer[]> {
+  try {
+    const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!auth.authorized) return [];
+
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, full_name, email')
+      .order('full_name', { ascending: true })
+      .limit(500);
+
+    if (error) {
+      console.error('getCouponAssignableCustomers error:', error);
+      return [];
+    }
+
+    return (data as CouponAssignableCustomer[]) || [];
+  } catch (err) {
+    console.error('getCouponAssignableCustomers unexpected error:', err);
+    return [];
+  }
 }
 
 export async function getCoupons(): Promise<Coupon[]> {
@@ -229,14 +364,20 @@ export async function getCoupons(): Promise<Coupon[]> {
       console.error('getCoupons error:', error);
       return [];
     }
-    return (data as Coupon[]) || [];
+    return ((data as any[]) || []).map(normalizeCouponRow);
   } catch (err) {
     console.error('getCoupons error:', err);
     return [];
   }
 }
 
-export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'created_at'>): Promise<{ success: boolean; error?: string; data?: Coupon }> {
+export async function createCoupon(
+  data: Omit<Coupon, 'id' | 'usage_count' | 'created_at' | 'visibility' | 'assigned_user_id' | 'assigned_username'> & {
+    visibility?: CouponVisibility | string;
+    assigned_user_id?: string | null;
+    assigned_username?: string | null;
+  }
+): Promise<{ success: boolean; error?: string; data?: Coupon }> {
   try {
     const auth = await requireAdminRole(OPS_ADMIN_ROLES);
     if (!auth.authorized) {
@@ -253,6 +394,21 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
     const numericVal = Number(data.value);
     if (!Number.isFinite(numericVal) || numericVal < 0 || (data.type === 'percentage' && numericVal > 100)) {
       return { success: false, error: 'Coupon value must be non-negative (and <= 100 for percentage discounts)' };
+    }
+
+    const visibility = normalizeCouponVisibility(data.visibility);
+    let assignedUserId: string | null = null;
+    let assignedUsername: string | null = null;
+    if (visibility === 'private') {
+      const resolved = await resolveAssignedCustomerForCoupon(
+        data.assigned_user_id,
+        data.assigned_username
+      );
+      if (!resolved.ok) {
+        return { success: false, error: resolved.error };
+      }
+      assignedUserId = resolved.userId;
+      assignedUsername = resolved.username;
     }
 
     // Check if code already exists
@@ -283,6 +439,9 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
         user_limit: data.user_limit != null ? Math.max(1, Math.floor(Number(data.user_limit))) : 1,
         first_order_only: Boolean(data.first_order_only),
         is_active: data.is_active !== false,
+        visibility,
+        assigned_user_id: assignedUserId,
+        assigned_username: assignedUsername,
         usage_count: 0,
         valid_from: data.valid_from ?? new Date().toISOString(),
         valid_until: data.valid_until ?? null,
@@ -292,7 +451,7 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
 
     if (error) {
       console.error('createCoupon error:', error);
-      return { success: false, error: error.message };
+      return { success: false, error: formatCouponMutationError(error.message) };
     }
 
     await logAdminAction({
@@ -300,11 +459,17 @@ export async function createCoupon(data: Omit<Coupon, 'id' | 'usage_count' | 'cr
       action: 'create_coupon',
       entityType: 'coupon',
       entityId: created.id,
-      afterState: { code: created.code, type: created.type, value: created.value },
+      afterState: {
+        code: created.code,
+        type: created.type,
+        value: created.value,
+        visibility,
+        assigned_username: assignedUsername,
+      },
     });
 
-    safeRevalidatePath('/admin/products/coupons');
-    return { success: true, data: created as Coupon };
+    revalidateCouponPaths();
+    return { success: true, data: normalizeCouponRow(created) };
   } catch (err: any) {
     console.error('createCoupon unexpected error:', err);
     return { success: false, error: err?.message || 'Failed to create coupon' };
@@ -334,7 +499,19 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       }
     }
 
-    const { min_order_amount, user_limit, valid_from, id: _ignoredId, usage_count: _ignoredUsage, created_at: _ignoredCreated, ...restUpdates } = updates as any;
+    const {
+      min_order_amount,
+      user_limit,
+      valid_from,
+      visibility: rawVisibility,
+      assigned_user_id: rawAssignedUserId,
+      assigned_username: rawAssignedUsername,
+      id: _ignoredId,
+      usage_count: _ignoredUsage,
+      created_at: _ignoredCreated,
+      ...restUpdates
+    } = updates as any;
+
     if (restUpdates.type && !['percentage', 'fixed', 'free_shipping'].includes(restUpdates.type)) {
       return { success: false, error: 'Invalid coupon type' };
     }
@@ -345,8 +522,56 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       }
       restUpdates.value = nv;
     }
+
+    let visibilityPatch: Record<string, any> = {};
+    const touchesVisibility =
+      rawVisibility !== undefined ||
+      rawAssignedUserId !== undefined ||
+      rawAssignedUsername !== undefined;
+
+    if (touchesVisibility) {
+      let effectiveVisibility: CouponVisibility;
+      let existingAssignedId: string | null = null;
+      let existingAssignedUsername: string | null = null;
+
+      if (rawVisibility !== undefined) {
+        effectiveVisibility = normalizeCouponVisibility(rawVisibility);
+      } else {
+        const { data: currentRow } = await supabaseAdmin
+          .from('coupons')
+          .select('visibility, assigned_user_id, assigned_username')
+          .eq('id', id)
+          .maybeSingle();
+        effectiveVisibility = normalizeCouponVisibility(currentRow?.visibility);
+        existingAssignedId = currentRow?.assigned_user_id ?? null;
+        existingAssignedUsername = currentRow?.assigned_username ?? null;
+      }
+
+      if (effectiveVisibility === 'private') {
+        const resolved = await resolveAssignedCustomerForCoupon(
+          rawAssignedUserId !== undefined ? rawAssignedUserId : existingAssignedId,
+          rawAssignedUsername !== undefined ? rawAssignedUsername : existingAssignedUsername
+        );
+        if (!resolved.ok) {
+          return { success: false, error: resolved.error };
+        }
+        visibilityPatch = {
+          visibility: 'private',
+          assigned_user_id: resolved.userId,
+          assigned_username: resolved.username,
+        };
+      } else {
+        visibilityPatch = {
+          visibility: 'public',
+          assigned_user_id: null,
+          assigned_username: null,
+        };
+      }
+    }
+
     const sanitizedUpdates = {
       ...restUpdates,
+      ...visibilityPatch,
       ...(min_order_amount !== undefined ? { min_order_amount: Math.max(0, Number(min_order_amount ?? 0)) } : {}),
       ...(user_limit !== undefined ? { user_limit: Math.max(1, Math.floor(Number(user_limit ?? 1))) } : {}),
       ...(valid_from !== undefined ? { valid_from: valid_from ?? new Date().toISOString() } : {}),
@@ -361,7 +586,7 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
 
     if (error) {
       console.error('updateCoupon error:', error);
-      return { success: false, error: error.message };
+      return { success: false, error: formatCouponMutationError(error.message) };
     }
 
     await logAdminAction({
@@ -369,11 +594,16 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       action: 'update_coupon',
       entityType: 'coupon',
       entityId: id,
-      afterState: { code: updated.code, is_active: updated.is_active },
+      afterState: {
+        code: updated.code,
+        is_active: updated.is_active,
+        visibility: updated.visibility,
+        assigned_username: updated.assigned_username,
+      },
     });
 
-    safeRevalidatePath('/admin/products/coupons');
-    return { success: true, data: updated as Coupon };
+    revalidateCouponPaths();
+    return { success: true, data: normalizeCouponRow(updated) };
   } catch (err: any) {
     console.error('updateCoupon unexpected error:', err);
     return { success: false, error: err?.message || 'Failed to update coupon' };
@@ -404,7 +634,7 @@ export async function deleteCoupon(id: string): Promise<{ success: boolean; erro
       entityId: id,
     });
 
-    safeRevalidatePath('/admin/products/coupons');
+    revalidateCouponPaths();
     return { success: true };
   } catch (err: any) {
     console.error('deleteCoupon unexpected error:', err);
@@ -437,7 +667,7 @@ export async function toggleCouponActive(id: string, is_active: boolean): Promis
       afterState: { is_active },
     });
 
-    safeRevalidatePath('/admin/products/coupons');
+    revalidateCouponPaths();
     return { success: true };
   } catch (err: any) {
     console.error('toggleCouponActive unexpected error:', err);

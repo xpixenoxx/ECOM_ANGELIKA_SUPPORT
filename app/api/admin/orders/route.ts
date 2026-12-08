@@ -18,6 +18,8 @@ import {
   syncOrderShipmentTracking,
   cancelOrderShipment,
   checkOrderCourierServiceability,
+  approveCancellationRequest,
+  rejectCancellationRequest,
 } from '@/lib/actions/admin-orders';
 import { processRefund, reconcileRazorpayOrder } from '@/lib/actions/payments';
 
@@ -205,6 +207,28 @@ async function handleOrderMutation(request: NextRequest) {
         const res = await processRefund(orderId, amount, payload['reason'], {
           restoreInventory: Boolean(payload['restoreInventory']),
         });
+        return NextResponse.json(
+          { success: res.success, data: res, error: res.error },
+          { status: res.success ? 200 : 400 }
+        );
+      }
+
+      case 'approve_cancellation': {
+        const res = await approveCancellationRequest(
+          orderId,
+          payload['adminNote'] !== undefined ? String(payload['adminNote']) : undefined
+        );
+        return NextResponse.json(
+          { success: res.success, data: res, error: res.error },
+          { status: res.success ? 200 : 400 }
+        );
+      }
+
+      case 'reject_cancellation': {
+        const res = await rejectCancellationRequest(
+          orderId,
+          payload['adminNote'] !== undefined ? String(payload['adminNote']) : undefined
+        );
         return NextResponse.json(
           { success: res.success, data: res, error: res.error },
           { status: res.success ? 200 : 400 }

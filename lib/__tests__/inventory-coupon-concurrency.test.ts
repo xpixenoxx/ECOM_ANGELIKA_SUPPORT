@@ -157,6 +157,39 @@ vi.mock('@/lib/supabase/admin', () => ({
           }),
         };
       }
+      if (table === 'coupons') {
+        let eqCol = '';
+        let eqVal = '';
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn((col: string, val: string) => {
+            eqCol = col;
+            eqVal = val;
+            return {
+              maybeSingle: vi.fn(async () => {
+                if (eqCol === 'code') {
+                  return {
+                    data: couponsMap.get(String(eqVal).toUpperCase()) ?? null,
+                    error: null,
+                  };
+                }
+                return { data: null, error: null };
+              }),
+            };
+          }),
+        };
+      }
+      if (table === 'profiles') {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn((_col: string, id: string) => ({
+            maybeSingle: vi.fn(async () => ({
+              data: { id, email: `${id}@example.com`, full_name: id },
+              error: null,
+            })),
+          })),
+        };
+      }
       if (table === 'order_items' || table === 'carts') {
         return {
           insert: vi.fn(async () => ({ error: null })),
@@ -388,5 +421,66 @@ describe('Checkout Price Tamper Defense, Atomic Inventory & Coupon Limits', () =
     expect(r2.success).toBe(true);
     expect(r2.orderId).toBe(r1.orderId);
     expect(variantsMap.get(VARIANT_ID).inventory_quantity).toBe(1);
+  });
+
+  it('rejects private coupons in checkout for guests or other users, and allows them for the assigned user', async () => {
+    couponsMap.set('PRIYAONLY', {
+      id: 'coupon-priv-1',
+      code: 'PRIYAONLY',
+      type: 'fixed',
+      value: 500,
+      min_order_amount: 1000,
+      usage_limit: 5,
+      usage_count: 0,
+      is_active: true,
+      visibility: 'private',
+      assigned_user_id: 'user-priya',
+      assigned_username: 'Priya Sharma',
+    });
+
+    const itemPayload = [
+      {
+        id: 'i-priv',
+        product_id: PRODUCT_ID,
+        variant_id: VARIANT_ID,
+        product_name: 'Banarasi Silk Lehenga',
+        size: 'M',
+        color: 'Crimson',
+        color_hex: '#880011',
+        price: 4999,
+        quantity: 1,
+        image: '/images/test.jpg',
+        is_vidyas_pick: false,
+        inventory_quantity: 2,
+        max_quantity: 10,
+      },
+    ];
+
+    // Another user tries private coupon -> blocked & stock untouched
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-other', email: 'other@example.com' } } });
+    const denied = await createOrder({
+      items: itemPayload,
+      shippingAddress: baseAddress,
+      paymentMethod: 'cod',
+      email: 'other@example.com',
+      phone: '9876543210',
+      coupon: { code: 'PRIYAONLY', type: 'fixed', value: 500, discountAmount: 500 },
+    });
+    expect(denied.success).toBe(false);
+    expect(denied.error).toMatch(/private/i);
+    expect(variantsMap.get(VARIANT_ID).inventory_quantity).toBe(2);
+
+    // Assigned user succeeds
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'user-priya', email: 'priya@example.com' } } });
+    const allowed = await createOrder({
+      items: itemPayload,
+      shippingAddress: baseAddress,
+      paymentMethod: 'cod',
+      email: 'priya@example.com',
+      phone: '9876543210',
+      coupon: { code: 'PRIYAONLY', type: 'fixed', value: 500, discountAmount: 500 },
+    });
+    expect(allowed.success).toBe(true);
+    expect(ordersMap.get(allowed.orderId!)?.total_amount).toBe(4548);
   });
 });

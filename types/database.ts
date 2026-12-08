@@ -249,6 +249,8 @@ export type Database = {
         Row: {
           applicable_categories: string[] | null
           applicable_products: string[] | null
+          assigned_user_id: string | null
+          assigned_username: string | null
           code: string
           created_at: string
           first_order_only: boolean
@@ -264,10 +266,13 @@ export type Database = {
           valid_from: string
           valid_until: string | null
           value: number
+          visibility: string
         }
         Insert: {
           applicable_categories?: string[] | null
           applicable_products?: string[] | null
+          assigned_user_id?: string | null
+          assigned_username?: string | null
           code: string
           created_at?: string
           first_order_only?: boolean
@@ -283,10 +288,13 @@ export type Database = {
           valid_from?: string
           valid_until?: string | null
           value?: number
+          visibility?: string
         }
         Update: {
           applicable_categories?: string[] | null
           applicable_products?: string[] | null
+          assigned_user_id?: string | null
+          assigned_username?: string | null
           code?: string
           created_at?: string
           first_order_only?: boolean
@@ -302,6 +310,7 @@ export type Database = {
           valid_from?: string
           valid_until?: string | null
           value?: number
+          visibility?: string
         }
         Relationships: []
       }

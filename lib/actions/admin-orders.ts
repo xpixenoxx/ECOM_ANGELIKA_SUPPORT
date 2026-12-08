@@ -8,6 +8,10 @@ import {
   canTransitionShipmentStatus,
   evaluateShipmentEligibility,
 } from '@/lib/orders/state-machine';
+import {
+  extractCancellationRequest,
+  type OrderCancellationRequest,
+} from '@/lib/orders/cancellation-request';
 import { normalizeAddress } from '@/lib/utils/address';
 import { sanitizePostgrestSearchTerm, stripHtmlTags } from '@/lib/validators/commerce';
 import {
@@ -90,6 +94,7 @@ function revalidateOrderPaths(orderId: string) {
     safeRevalidatePath('/admin/orders/shipments');
     safeRevalidatePath(`/admin/orders/${orderId}`);
     safeRevalidatePath('/account/orders');
+    safeRevalidatePath(`/account/orders/${orderId}`);
   } catch {
     // Non-fatal outside Next.js request lifecycle (e.g. unit tests)
   }
@@ -224,7 +229,7 @@ export async function updateOrderStatus(
 
     const { data: currentOrder } = await supabaseAdmin
       .from('orders')
-      .select('status, payment_method, payment_status, tracking_url')
+      .select('status, payment_method, payment_status, tracking_url, metadata')
       .eq('id', id)
       .maybeSingle();
 
@@ -287,6 +292,26 @@ export async function updateOrderStatus(
       if (activeShipmentToCancel) {
         updates['tracking_number'] = null;
         updates['tracking_url'] = null;
+      }
+      const pendingReq = extractCancellationRequest(currentOrder.metadata);
+      if (pendingReq?.status === 'pending') {
+        const existingMeta =
+          typeof currentOrder.metadata === 'object' &&
+          currentOrder.metadata !== null &&
+          !Array.isArray(currentOrder.metadata)
+            ? (currentOrder.metadata as Record<string, unknown>)
+            : {};
+        updates['cancel_reason'] = pendingReq.reason || 'Cancelled by store administrator';
+        updates['metadata'] = {
+          ...existingMeta,
+          cancellation_request: {
+            ...pendingReq,
+            status: 'approved',
+            reviewed_at: new Date().toISOString(),
+            reviewed_by: auth.userId,
+            admin_note: pendingReq.admin_note || 'Order cancelled by store administrator',
+          },
+        } as unknown as Json;
       }
     }
 
@@ -1325,4 +1350,341 @@ export async function checkOrderCourierServiceability(orderId: string): Promise<
     weightKg,
     isCod: (order.payment_method || '').toLowerCase() === 'cod',
   });
+}
+
+/**
+ * Approve a customer's pending cancellation request: cancels pre-pickup Shiprocket shipment,
+ * sets order status to 'cancelled', releases reserved inventory, triggers online refund,
+ * notifies customer, and records an audit log entry.
+ */
+export async function approveCancellationRequest(
+  orderId: string,
+  adminNote?: string
+): Promise<{
+  success: boolean;
+  refundInitiated?: boolean;
+  cancellationRequest?: OrderCancellationRequest;
+  error?: string;
+}> {
+  try {
+    const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!auth.authorized) {
+      return { success: false, error: auth.error || 'Unauthorized' };
+    }
+
+    const { data: order, error } = await supabaseAdmin
+      .from('orders')
+      .select('id, order_number, status, payment_status, payment_method, total_amount, tracking_number, tracking_url, metadata')
+      .eq('id', orderId)
+      .maybeSingle();
+
+    if (error || !order) {
+      return { success: false, error: 'Order not found' };
+    }
+
+    if (order.status === 'cancelled') {
+      return { success: false, error: 'Order is already cancelled' };
+    }
+
+    if (!canTransitionOrderStatus(order.status, 'cancelled')) {
+      return {
+        success: false,
+        error: `Cannot approve cancellation when order is in "${order.status}" stage`,
+      };
+    }
+
+    const pendingReq = extractCancellationRequest(order.metadata);
+    if (!pendingReq || pendingReq.status !== 'pending') {
+      return {
+        success: false,
+        error: 'No pending cancellation request found for this order',
+      };
+    }
+
+    let activePrePickupShipment: {
+      id: string;
+      shiprocket_order_id: string | null;
+      awb_code: string | null;
+      shipment_status: string;
+    } | null = null;
+    try {
+      const shipTable: any = supabaseAdmin.from('shipments');
+      if (shipTable && typeof shipTable.select === 'function') {
+        const { data: activeShip } = await shipTable
+          .select('id, shiprocket_order_id, awb_code, shipment_status')
+          .eq('order_id', order.id)
+          .neq('shipment_status', 'cancelled')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (activeShip) {
+          if (
+            ['picked_up', 'in_transit', 'out_for_delivery', 'delivered'].includes(
+              activeShip.shipment_status
+            )
+          ) {
+            return {
+              success: false,
+              error: `Cannot cancel order because shipment is already "${activeShip.shipment_status.replace(/_/g, ' ')}". Reject this request or handle via RTO/return instead.`,
+            };
+          }
+          activePrePickupShipment = activeShip;
+        }
+      }
+    } catch {
+      // Non-fatal in minimal unit-test mocks without shipments table
+    }
+
+    const nowIso = new Date().toISOString();
+    const cleanAdminNote = adminNote ? stripHtmlTags(adminNote).trim().slice(0, 500) : '';
+    const approvedRequest: OrderCancellationRequest = {
+      ...pendingReq,
+      status: 'approved',
+      reviewed_at: nowIso,
+      reviewed_by: auth.userId,
+      admin_note: cleanAdminNote || null,
+    };
+
+    const existingMeta =
+      typeof order.metadata === 'object' &&
+      order.metadata !== null &&
+      !Array.isArray(order.metadata)
+        ? (order.metadata as Record<string, unknown>)
+        : {};
+
+    let shiprocketCancelWarning: string | null = null;
+    if (activePrePickupShipment) {
+      try {
+        const srCancel = await cancelShiprocketShipment({
+          shiprocketOrderId: activePrePickupShipment.shiprocket_order_id,
+          awbCode: activePrePickupShipment.awb_code,
+        });
+        if (!srCancel.success) {
+          shiprocketCancelWarning = srCancel.error || 'Shiprocket pre-pickup cancel returned error';
+        }
+      } catch (srErr: any) {
+        shiprocketCancelWarning = srErr?.message || 'Shiprocket cancel call failed';
+      }
+
+      try {
+        await supabaseAdmin
+          .from('shipments')
+          .update({
+            shipment_status: 'cancelled',
+            pickup_status: 'cancelled',
+            cancelled_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq('id', activePrePickupShipment.id);
+      } catch {
+        // Non-fatal in minimal unit-test mocks
+      }
+    }
+
+    const resolvedCancelReason = pendingReq.reason || 'Cancellation request approved by admin';
+    const nextMetadata: Record<string, unknown> = {
+      ...existingMeta,
+      cancellation_request: approvedRequest,
+      ...(shiprocketCancelWarning ? { shiprocket_cancel_warning: shiprocketCancelWarning } : {}),
+    };
+
+    const orderPatch: Record<string, unknown> = {
+      status: 'cancelled',
+      cancelled_at: nowIso,
+      cancel_reason: resolvedCancelReason,
+      metadata: nextMetadata as unknown as Json,
+      updated_at: nowIso,
+    };
+    if (activePrePickupShipment) {
+      orderPatch['tracking_number'] = null;
+      orderPatch['tracking_url'] = null;
+    }
+
+    const { error: updateErr } = await supabaseAdmin
+      .from('orders')
+      .update(orderPatch)
+      .eq('id', order.id);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message };
+    }
+
+    await supabaseAdmin.rpc('release_order_inventory', { p_order_id: order.id });
+
+    let refundInitiated = false;
+    if (order.payment_status === 'paid' && order.payment_method !== 'cod') {
+      try {
+        const { executeGatewayRefundInternal } = await import('@/lib/services/payment-lifecycle');
+        const refundRes = await executeGatewayRefundInternal(
+          order.id,
+          undefined,
+          resolvedCancelReason,
+          {
+            restoreInventory: false,
+            speed: 'normal',
+            actorId: auth.userId,
+            idempotencyKey: `cancel_${order.id.replace(/-/g, '')}`,
+          }
+        );
+        if (refundRes.success) {
+          refundInitiated = true;
+        } else {
+          await supabaseAdmin
+            .from('orders')
+            .update({
+              metadata: {
+                ...nextMetadata,
+                manual_refund_required: true,
+                refund_pending_reason: resolvedCancelReason,
+                gateway_refund_error: refundRes.error || 'Gateway refund invocation failed',
+              } as unknown as Json,
+            })
+            .eq('id', order.id);
+        }
+      } catch (refundErr: any) {
+        await supabaseAdmin
+          .from('orders')
+          .update({
+            metadata: {
+              ...nextMetadata,
+              manual_refund_required: true,
+              refund_pending_reason: resolvedCancelReason,
+              gateway_refund_error: refundErr?.message || 'Unexpected refund error',
+            } as unknown as Json,
+          })
+          .eq('id', order.id);
+      }
+    }
+
+    await sendOrderCancelledNotification(order.id, resolvedCancelReason);
+
+    await logAdminAction({
+      actorId: auth.userId,
+      action: 'approve_cancellation_request',
+      entityType: 'order',
+      entityId: order.id,
+      afterState: {
+        status: 'cancelled',
+        adminNote: cleanAdminNote || null,
+        refundInitiated,
+      },
+    });
+
+    revalidateOrderPaths(order.id);
+    if (order.order_number) {
+      try {
+        safeRevalidatePath(`/account/orders/${order.order_number}`);
+      } catch {
+        // Non-fatal outside Next.js request context
+      }
+    }
+
+    return {
+      success: true,
+      refundInitiated,
+      cancellationRequest: approvedRequest,
+    };
+  } catch (err: any) {
+    console.error('approveCancellationRequest error:', err);
+    return { success: false, error: err?.message || 'Failed to approve cancellation request' };
+  }
+}
+
+/**
+ * Reject a customer's pending cancellation request while keeping the order active
+ * in its current fulfillment stage.
+ */
+export async function rejectCancellationRequest(
+  orderId: string,
+  adminNote?: string
+): Promise<{
+  success: boolean;
+  cancellationRequest?: OrderCancellationRequest;
+  error?: string;
+}> {
+  try {
+    const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!auth.authorized) {
+      return { success: false, error: auth.error || 'Unauthorized' };
+    }
+
+    const { data: order, error } = await supabaseAdmin
+      .from('orders')
+      .select('id, order_number, status, metadata')
+      .eq('id', orderId)
+      .maybeSingle();
+
+    if (error || !order) {
+      return { success: false, error: 'Order not found' };
+    }
+
+    const pendingReq = extractCancellationRequest(order.metadata);
+    if (!pendingReq || pendingReq.status !== 'pending') {
+      return {
+        success: false,
+        error: 'No pending cancellation request found for this order',
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const cleanAdminNote = adminNote ? stripHtmlTags(adminNote).trim().slice(0, 500) : '';
+    const rejectedRequest: OrderCancellationRequest = {
+      ...pendingReq,
+      status: 'rejected',
+      reviewed_at: nowIso,
+      reviewed_by: auth.userId,
+      admin_note: cleanAdminNote || null,
+    };
+
+    const existingMeta =
+      typeof order.metadata === 'object' &&
+      order.metadata !== null &&
+      !Array.isArray(order.metadata)
+        ? (order.metadata as Record<string, unknown>)
+        : {};
+
+    const { error: updateErr } = await supabaseAdmin
+      .from('orders')
+      .update({
+        metadata: {
+          ...existingMeta,
+          cancellation_request: rejectedRequest,
+        } as unknown as Json,
+        updated_at: nowIso,
+      })
+      .eq('id', order.id);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message };
+    }
+
+    await logAdminAction({
+      actorId: auth.userId,
+      action: 'reject_cancellation_request',
+      entityType: 'order',
+      entityId: order.id,
+      afterState: {
+        cancellation_request_status: 'rejected',
+        adminNote: cleanAdminNote || null,
+      },
+    });
+
+    revalidateOrderPaths(order.id);
+    if (order.order_number) {
+      try {
+        safeRevalidatePath(`/account/orders/${order.order_number}`);
+      } catch {
+        // Non-fatal outside Next.js request context
+      }
+    }
+
+    return {
+      success: true,
+      cancellationRequest: rejectedRequest,
+    };
+  } catch (err: any) {
+    console.error('rejectCancellationRequest error:', err);
+    return { success: false, error: err?.message || 'Failed to reject cancellation request' };
+  }
 }

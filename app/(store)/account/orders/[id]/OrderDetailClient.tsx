@@ -34,6 +34,7 @@ import {
   ExternalLink,
   Loader2,
   XCircle,
+  Clock,
 } from 'lucide-react';
 
 interface OrderDetailClientProps {
@@ -71,6 +72,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
   const cancelDialogPressedOutsideRef = useRef(false);
   const [cancelReason, setCancelReason] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
+  const [cancellationRequest, setCancellationRequest] = useState(order.cancellation_request ?? null);
   const [copiedAwb, setCopiedAwb] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
 
@@ -508,14 +510,14 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                 {isReordering ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A4832E]" /> : <RotateCcw className="w-3.5 h-3.5 text-[#74590E]" />}
                 <span>Buy Again</span>
               </button>
-              {canCustomerCancelOrder(statusKey) && (
+              {canCustomerCancelOrder(statusKey) && !cancellationRequest && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setShowCancelModal(true)}
                   className="cursor-pointer border-rose-200 bg-rose-50/70 text-rose-800 hover:bg-rose-100"
                 >
-                  Cancel Order
+                  Request Cancellation
                 </Button>
               )}
               {statusKey === 'delivered' && order.items.some((i) => (i.is_return_eligible ?? true) && !itemReturns[i.id] && !i.existing_return) && (
@@ -529,7 +531,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                   className="cursor-pointer border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-100 flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Return / Exchange</span>
+                  <span>Request Return / Exchange</span>
                 </Button>
               )}
               <Button
@@ -546,7 +548,41 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
       </section>
 
       <section className="py-8 sm:py-10 print:py-4">
-        <div className="container-custom px-6 max-w-5xl mx-auto">
+        <div className="container-custom px-6 max-w-5xl mx-auto space-y-6">
+          {/* Cancellation Request Status Banners */}
+          {cancellationRequest?.status === 'pending' && statusKey !== 'cancelled' && (
+            <div className="p-4 bg-amber-50 border border-amber-300 rounded-2xl flex items-start gap-3 shadow-xs">
+              <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-semibold text-amber-950">
+                  Cancellation Request Pending Admin Approval
+                </h4>
+                <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                  We received your cancellation request
+                  {cancellationRequest.requested_at
+                    ? ` on ${new Date(cancellationRequest.requested_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+                    : ''}
+                  {cancellationRequest.reason ? ` — Reason: "${cancellationRequest.reason}"` : ''}. Your order remains active until our admin team reviews and approves the request.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {cancellationRequest?.status === 'rejected' && statusKey !== 'cancelled' && (
+            <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3 shadow-xs">
+              <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-semibold text-rose-950">
+                  Cancellation Request Declined
+                </h4>
+                <p className="text-xs text-rose-900 mt-1 leading-relaxed">
+                  Your cancellation request was declined by our team and your order remains active for fulfillment.
+                  {cancellationRequest.admin_note ? ` Admin Note: "${cancellationRequest.admin_note}"` : ''}
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="grid lg:grid-cols-3 gap-6">
             {/* Left Column: Items & Timeline */}
             <div className="lg:col-span-2 space-y-6">
@@ -555,9 +591,14 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                 <div className="p-4 bg-[#FEF2F2] border border-[#FECACA] rounded-2xl flex items-start gap-3">
                   <XCircle className="w-5 h-5 text-[#B42318] shrink-0 mt-0.5" />
                   <div>
-                    <h4 className="text-sm font-semibold text-[#991B1B]">This Order Was Cancelled</h4>
+                    <h4 className="text-sm font-semibold text-[#991B1B]">
+                      {cancellationRequest?.status === 'approved'
+                        ? 'Cancellation Request Approved — Order Cancelled'
+                        : 'This Order Was Cancelled'}
+                    </h4>
                     <p className="text-xs text-[#991B1B]/90 mt-0.5 leading-relaxed">
                       {order.cancel_reason ? `Reason: ${order.cancel_reason}. ` : ''}
+                      {cancellationRequest?.admin_note ? `Admin Note: ${cancellationRequest.admin_note}. ` : ''}
                       If you paid online, your refund is automatically initiated back to your original payment source within 5–7 business days.
                     </p>
                   </div>
@@ -668,38 +709,72 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                           </div>
 
                           {/* Existing Return / Exchange Banner if already requested */}
-                          {existingRet && (
-                            <div className="mt-4 p-3.5 bg-amber-50/70 border border-amber-200/90 rounded-2xl flex items-center justify-between flex-wrap gap-3">
-                              <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center flex-shrink-0">
-                                  {existingRet.type === 'exchange' ? (
-                                    <ArrowLeftRight className="w-4 h-4 text-amber-700" />
-                                  ) : (
-                                    <RotateCcw className="w-4 h-4 text-amber-700" />
-                                  )}
-                                </div>
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-amber-950">
-                                      {existingRet.type === 'exchange' ? 'Exchange Requested' : 'Return Requested'}
-                                    </span>
-                                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 border border-amber-300/50">
-                                      {existingRet.status}
-                                    </span>
+                          {existingRet && (() => {
+                            const retStatus = (existingRet.status || 'requested').toLowerCase();
+                            const isPendingApproval = retStatus === 'requested';
+                            const isRejected = retStatus === 'rejected';
+                            return (
+                              <div
+                                className={cn(
+                                  'mt-4 p-3.5 border rounded-2xl flex items-center justify-between flex-wrap gap-3',
+                                  isRejected
+                                    ? 'bg-rose-50/80 border-rose-200'
+                                    : 'bg-amber-50/70 border-amber-200/90'
+                                )}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div
+                                    className={cn(
+                                      'w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0',
+                                      isRejected ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                                    )}
+                                  >
+                                    {existingRet.type === 'exchange' ? (
+                                      <ArrowLeftRight className={cn('w-4 h-4', isRejected ? 'text-rose-700' : 'text-amber-700')} />
+                                    ) : (
+                                      <RotateCcw className={cn('w-4 h-4', isRejected ? 'text-rose-700' : 'text-amber-700')} />
+                                    )}
                                   </div>
-                                  <p className="text-xs text-amber-800 mt-0.5">
-                                    {existingRet.type === 'exchange' && existingRet.exchange_size
-                                      ? `Replacement Size: ${existingRet.exchange_size} • Reverse pickup scheduled`
-                                      : `Expected Refund: ₹${formatPrice(existingRet.refund_amount || (item.total_price || item.unit_price * item.quantity))} • Reverse pickup scheduled`}
-                                  </p>
+                                  <div>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className={cn('text-xs font-bold uppercase tracking-wider', isRejected ? 'text-rose-950' : 'text-amber-950')}>
+                                        {existingRet.type === 'exchange' ? 'Exchange Requested' : 'Return Requested'}
+                                      </span>
+                                      <span
+                                        className={cn(
+                                          'text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full border',
+                                          isRejected
+                                            ? 'bg-rose-200/70 text-rose-900 border-rose-300'
+                                            : 'bg-amber-200 text-amber-900 border-amber-300/50'
+                                        )}
+                                      >
+                                        {isPendingApproval
+                                          ? 'Pending Admin Approval'
+                                          : isRejected
+                                            ? 'Declined'
+                                            : existingRet.status}
+                                      </span>
+                                    </div>
+                                    <p className={cn('text-xs mt-0.5', isRejected ? 'text-rose-800' : 'text-amber-800')}>
+                                      {isPendingApproval
+                                        ? 'Your request has been sent to our admin team for review. Reverse pickup & refund/exchange will proceed only after approval.'
+                                        : isRejected
+                                          ? `Your ${existingRet.type === 'exchange' ? 'exchange' : 'return'} request was declined.${existingRet.admin_notes ? ` Note: ${existingRet.admin_notes}` : ''}`
+                                          : existingRet.type === 'exchange' && existingRet.exchange_size
+                                            ? `Replacement Size: ${existingRet.exchange_size} • Approved for pickup`
+                                            : `Expected Refund: ₹${formatPrice(existingRet.refund_amount || (item.total_price || item.unit_price * item.quantity))} • Approved for pickup`}
+                                    </p>
+                                  </div>
                                 </div>
+                                {!isPendingApproval && !isRejected && (
+                                  <div className="flex items-center gap-1.5 text-[11px] text-amber-900 font-medium bg-white/90 px-3 py-1.5 rounded-xl border border-amber-200/60 shadow-xs">
+                                    <Truck className="w-3.5 h-3.5 text-amber-700" />
+                                    <span>Free Doorstep Pickup</span>
+                                  </div>
+                                )}
                               </div>
-                              <div className="flex items-center gap-1.5 text-[11px] text-amber-900 font-medium bg-white/90 px-3 py-1.5 rounded-xl border border-amber-200/60 shadow-xs">
-                                <Truck className="w-3.5 h-3.5 text-amber-700" />
-                                <span>Free Doorstep Pickup</span>
-                              </div>
-                            </div>
-                          )}
+                            );
+                          })()}
 
                           {/* Review & Post-Delivery Actions Section */}
                           {(canReviewItems || canReturnItems) && (
@@ -744,7 +819,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                                       title={item.days_left !== undefined ? `${item.days_left} days left to return` : undefined}
                                     >
                                       <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
-                                      <span>Return Item</span>
+                                      <span>Request Return</span>
                                       {item.days_left !== undefined && item.days_left > 0 && (
                                         <span className="text-[10px] font-normal text-amber-700">({item.days_left}d left)</span>
                                       )}
@@ -1510,7 +1585,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                 <div className="flex items-start gap-3 p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-2xl text-xs text-amber-900">
                   <ShieldCheck className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
-                    <strong>Angelika Couture Assurance:</strong> Reverse pickup agent will collect the ensemble in original packaging with tags intact. Refund or exchange replacement will be processed swiftly upon arrival.
+                    <strong>Admin Approval Required:</strong> Your return or exchange request will be sent to our admin team for verification. Doorstep pickup and refund/exchange replacement proceed only after admin approval.
                   </p>
                 </div>
 
@@ -1538,7 +1613,7 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                       <>
                         <RotateCcw className="w-4 h-4" />
                         <span>
-                          {returnType === 'exchange' ? 'Confirm Size Exchange' : 'Confirm Return & Refund'}
+                          {returnType === 'exchange' ? 'Submit Exchange Request' : 'Submit Return Request'}
                         </span>
                       </>
                     )}
@@ -1594,24 +1669,24 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h1 id="cancel-order-dialog-title" className="font-display text-2xl font-medium text-[#1A1A1A]">
-                Cancel Order {order.order_number}?
+                Request Cancellation for {order.order_number}?
               </h1>
               <p className="text-xs text-[#5A544B] mt-1 leading-relaxed">
-                This will immediately release reserved inventory. Any captured online payment will be marked for refund reversal.
+                Orders cannot be cancelled directly once placed. Submitting this request notifies our admin team — your order will only be cancelled and refunded (if prepaid) after admin approval.
               </p>
             </div>
             <button
               type="button"
               onClick={() => !isCancelling && setShowCancelModal(false)}
               className="p-1.5 rounded-lg text-[#7A7065] hover:text-[#1A1A1A] hover:bg-[#FAF8F4] cursor-pointer"
-              aria-label="Close cancellation dialog"
+              aria-label="Close cancellation request dialog"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           <div>
             <label htmlFor="cancelReason" className="block text-xs font-semibold uppercase tracking-wider text-[#1A1A1A] mb-1.5">
-              Reason for Cancellation (Optional)
+              Reason for Cancellation Request (Optional)
             </label>
             <textarea
               id="cancelReason"
@@ -1646,27 +1721,37 @@ export default function OrderDetailClient({ order }: OrderDetailClientProps) {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                      action: 'cancel_order',
+                      action: 'request_cancel',
                       orderId: order.id,
                       reason: cancelReason.trim() || undefined,
                     }),
                   });
                   const res = await response.json();
                   if (res.success) {
-                    setCurrentStatus('cancelled');
+                    setCancellationRequest(
+                      res.cancellationRequest ?? {
+                        status: 'pending',
+                        reason: cancelReason.trim() || 'Customer requested cancellation',
+                        requested_at: new Date().toISOString(),
+                        requested_by: order.user_id || '',
+                        reviewed_at: null,
+                        reviewed_by: null,
+                        admin_note: null,
+                      }
+                    );
                     setShowCancelModal(false);
-                    toast.success('Order cancelled and inventory released.');
+                    toast.success('Cancellation request submitted for admin approval.');
                   } else {
-                    toast.error(res.error || 'Could not cancel order.');
+                    toast.error(res.error || 'Could not submit cancellation request.');
                   }
                 } catch (err: any) {
-                  toast.error(err?.message || 'Error cancelling order.');
+                  toast.error(err?.message || 'Error submitting cancellation request.');
                 } finally {
                   setIsCancelling(false);
                 }
               }}
             >
-              {isCancelling ? 'Cancelling...' : 'Confirm Cancellation'}
+              {isCancelling ? 'Submitting Request...' : 'Submit Cancel Request'}
             </Button>
           </div>
         </div>

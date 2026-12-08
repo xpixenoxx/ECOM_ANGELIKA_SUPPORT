@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { AuthModal } from '@/components/ui/AuthModal';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import { getCartRecommendations, type ProductCardData } from '@/lib/actions/recommendations';
+import { useVisibleCoupons, formatCouponOfferLabel } from '@/lib/hooks/useVisibleCoupons';
 import toast from 'react-hot-toast';
 
 const formatPrice = (val: number): string => {
@@ -50,6 +51,7 @@ export default function CartPage() {
   } = useCart();
 
   const { toggleItem: toggleWishlistItem, isInWishlist } = useWishlist();
+  const { coupons: visibleCoupons } = useVisibleCoupons();
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState('');
   const [recommendations, setRecommendations] = useState<ProductCardData[]>([]);
@@ -82,9 +84,11 @@ export default function CartPage() {
   const freeShippingProgress = subtotal >= freeShippingThreshold ? 100 : Math.round((subtotal / freeShippingThreshold) * 100);
   const amountForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
 
-  const handleApplyCoupon = async () => {
+  const handleApplyCoupon = async (codeOverride?: string) => {
     setCouponError('');
-    const result = await applyCoupon(couponCode.toUpperCase().trim());
+    const targetCode = (codeOverride ?? couponCode).toUpperCase().trim();
+    if (!targetCode) return;
+    const result = await applyCoupon(targetCode);
     if (!result.valid) {
       setCouponError(result.error || 'Invalid coupon code');
     } else {
@@ -346,20 +350,47 @@ export default function CartPage() {
                   </Button>
                 </div>
               ) : (
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <Input
-                    type="text"
-                    placeholder="Enter coupon code"
-                    value={couponCode}
-                    onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCouponError(''); }}
-                    className="flex-1"
-                    aria-label="Coupon code"
-                  />
-                  <Button variant="primary" onClick={handleApplyCoupon} disabled={!couponCode.trim()}>
-                    Apply
-                  </Button>
+                <div className="space-y-3">
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <Input
+                      type="text"
+                      placeholder="Enter coupon code"
+                      value={couponCode}
+                      onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setCouponError(''); }}
+                      className="flex-1"
+                      aria-label="Coupon code"
+                    />
+                    <Button variant="primary" onClick={() => handleApplyCoupon()} disabled={!couponCode.trim()}>
+                      Apply
+                    </Button>
+                  </div>
                   {couponError && (
-                    <p className="text-sm text-[var(--color-error)] mt-1 sm:mt-0 sm:ml-auto">{couponError}</p>
+                    <p className="text-sm text-[var(--color-error)]">{couponError}</p>
+                  )}
+                  {visibleCoupons.length > 0 && (
+                    <div className="pt-1 space-y-1.5">
+                      <p className="text-[11px] uppercase tracking-wider text-[var(--color-slate)] font-semibold">
+                        Available Offers (tap to apply):
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {visibleCoupons.map((offer) => (
+                          <button
+                            key={offer.code}
+                            type="button"
+                            onClick={() => handleApplyCoupon(offer.code)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#D5C295] bg-white hover:bg-[#FAF7F0] hover:border-[#9A7718] text-xs transition-colors cursor-pointer"
+                          >
+                            <span className="font-mono font-bold text-[#7A5E12]">{offer.code}</span>
+                            <span className="text-[var(--color-slate)]">— {formatCouponOfferLabel(offer)}</span>
+                            {offer.is_private && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-800">
+                                Private · For You
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
               )}

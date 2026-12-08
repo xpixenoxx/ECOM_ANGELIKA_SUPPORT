@@ -15,6 +15,7 @@ import { ScrollReveal as ScrollRevealAnim } from '@/components/animations/Scroll
 import { ShopTheLookClient } from '@/app/(store)/components/ShopTheLookClient';
 import { ExploreCollections } from '@/components/composite/ExploreCollections';
 import { CoutureAssurancesStrip } from '@/components/composite/CoutureAssurancesStrip';
+import { StorefrontCouponBanner } from '@/components/composite/StorefrontCouponBanner';
 import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { HomepageProductCard, LookData } from '@/lib/actions/homepage-types';
@@ -751,6 +752,9 @@ export default function HomePageClient({
         showGrid={siteContent?.features?.showGrid !== false}
         showWaves={siteContent?.features?.showWaves !== false}
       />
+
+      {/* Available Public & User-Specific Private Boutique Coupons */}
+      <StorefrontCouponBanner />
 
       {/* Explore Collections: Editorial Magazine Grid */}
       <ExploreCollections

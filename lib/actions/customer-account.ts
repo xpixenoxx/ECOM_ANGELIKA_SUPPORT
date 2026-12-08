@@ -528,6 +528,9 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
       user_limit: 1,
       first_order_only: false,
       is_active: true,
+      visibility: 'private',
+      assigned_user_id: user.id,
+      assigned_username: user.email || null,
       valid_from: now.toISOString(),
       valid_until: validUntil,
     });

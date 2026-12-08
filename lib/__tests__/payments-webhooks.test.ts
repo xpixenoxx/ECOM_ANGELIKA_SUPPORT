@@ -274,6 +274,7 @@ import {
 } from '@/lib/actions/payments';
 import { verifyRazorpayPayment } from '@/lib/actions/checkout';
 import { cancelCustomerOrder, trackOrderPublic } from '@/lib/actions/customer-orders';
+import { approveCancellationRequest } from '@/lib/actions/admin-orders';
 import { checkRateLimitAsync } from '@/lib/utils/rate-limit';
 import { createOrderReceiptToken, verifyOrderReceiptToken } from '@/lib/utils/order-access-token';
 
@@ -644,7 +645,7 @@ describe('Razorpay Verification, Webhooks, Refunds, Reconciliation, Cancel & Tra
     expect(ordersMap.get('order-1').metadata.duplicate_payment_detected).toBe(true);
   });
 
-  it('allows owner to cancel pre-dispatch order and blocks non-owner IDOR cancellation', async () => {
+  it('allows owner to submit pre-dispatch cancel request without cancelling order and blocks non-owner IDOR request', async () => {
     mockAuthUser.mockResolvedValueOnce({ data: { user: { id: 'attacker-user', email: 'evil@example.com' } }, error: null });
     const idorCancel = await cancelCustomerOrder('ORD-TEST-001');
     expect(idorCancel.success).toBe(false);
@@ -653,8 +654,10 @@ describe('Razorpay Verification, Webhooks, Refunds, Reconciliation, Cancel & Tra
     mockAuthUser.mockResolvedValueOnce({ data: { user: { id: 'user-1', email: 'priya@example.com' } }, error: null });
     const ownerCancel = await cancelCustomerOrder('ORD-TEST-001', 'Changed my mind');
     expect(ownerCancel.success).toBe(true);
-    expect(ordersMap.get('order-1').status).toBe('cancelled');
-    expect(mockRpc).toHaveBeenCalledWith('release_order_inventory', { p_order_id: 'order-1' });
+    expect(ownerCancel.requestStatus).toBe('pending');
+    expect(ordersMap.get('order-1').status).toBe('pending');
+    expect(ordersMap.get('order-1').metadata?.cancellation_request?.status).toBe('pending');
+    expect(mockRpc).not.toHaveBeenCalledWith('release_order_inventory', { p_order_id: 'order-1' });
   });
 
   it('tracks order publicly with matching email/phone OR signed receiptToken and omits street address PII', async () => {
@@ -872,12 +875,12 @@ describe('Razorpay Verification, Webhooks, Refunds, Reconciliation, Cancel & Tra
     expect(ordersMap.get('order-1').metadata.stock_conflict).toBe(true);
   });
 
-  it('blocks customer cancellation when parcel is already picked up and auto-cancels pre-pickup Shiprocket shipment', async () => {
+  it('blocks customer cancellation request when parcel is already picked up and cancels pre-pickup Shiprocket shipment only upon admin approval', async () => {
     const ord = ordersMap.get('order-1');
     ord.status = 'processing';
     ord.tracking_number = 'AWB778899';
 
-    // 1. Parcel already picked up -> block online cancellation
+    // 1. Parcel already picked up -> block cancellation request
     shipmentsMap.set('ship-picked', {
       id: 'ship-picked',
       order_id: 'order-1',
@@ -888,10 +891,10 @@ describe('Razorpay Verification, Webhooks, Refunds, Reconciliation, Cancel & Tra
     mockAuthUser.mockResolvedValueOnce({ data: { user: { id: 'user-1', email: 'priya@example.com' } }, error: null });
     const blocked = await cancelCustomerOrder('ORD-TEST-001', 'No longer needed');
     expect(blocked.success).toBe(false);
-    expect(blocked.error).toMatch(/handed over to the courier/i);
+    expect(blocked.error).toMatch(/picked up by the courier/i);
     expect(ordersMap.get('order-1').status).toBe('processing');
 
-    // 2. Pre-pickup AWB assigned -> cancel on Shiprocket, clear tracking, and cancel order
+    // 2. Pre-pickup AWB assigned -> customer submits pending request (order stays active)
     shipmentsMap.set('ship-picked', {
       id: 'ship-picked',
       order_id: 'order-1',
@@ -911,10 +914,21 @@ describe('Razorpay Verification, Webhooks, Refunds, Reconciliation, Cancel & Tra
     vi.stubGlobal('fetch', srFetch);
 
     mockAuthUser.mockResolvedValueOnce({ data: { user: { id: 'user-1', email: 'priya@example.com' } }, error: null });
-    const ok = await cancelCustomerOrder('ORD-TEST-001', 'Changed my mind before pickup');
-    expect(ok.success).toBe(true);
+    const reqRes = await cancelCustomerOrder('ORD-TEST-001', 'Changed my mind before pickup');
+    expect(reqRes.success).toBe(true);
+    expect(reqRes.requestStatus).toBe('pending');
+    expect(ordersMap.get('order-1').status).toBe('processing');
+    expect(ordersMap.get('order-1').tracking_number).toBe('AWB778899');
+    expect(shipmentsMap.get('ship-picked').shipment_status).toBe('awb_assigned');
+
+    // 3. Admin approves cancellation -> cancels Shiprocket, clears tracking, releases inventory & marks order cancelled
+    mockRequireAdminRole.mockResolvedValueOnce({ authorized: true, userId: 'admin-1', role: 'admin' });
+    const approved = await approveCancellationRequest('order-1', 'Approved before pickup');
+    expect(approved.success).toBe(true);
     expect(ordersMap.get('order-1').status).toBe('cancelled');
     expect(ordersMap.get('order-1').tracking_number).toBeNull();
+    expect(ordersMap.get('order-1').metadata?.cancellation_request?.status).toBe('approved');
     expect(shipmentsMap.get('ship-picked').shipment_status).toBe('cancelled');
+    expect(mockRpc).toHaveBeenCalledWith('release_order_inventory', { p_order_id: 'order-1' });
   });
 });
