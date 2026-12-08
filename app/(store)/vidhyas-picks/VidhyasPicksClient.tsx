@@ -454,69 +454,12 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
 
   return (
     <div className="min-h-screen bg-[var(--color-snow)] font-sans antialiased text-[var(--color-ink)] selection:bg-[var(--color-gold-light)] selection:text-[var(--color-ink)]">
-      {/* Compact Editorial Masthead — Content-first on mobile & desktop */}
-      <section className="bg-gradient-to-b from-[#FAF8F5] to-white border-b border-[var(--color-whisper)] py-6 sm:py-10 md:py-12">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 lg:gap-10">
-            <div className="max-w-2xl space-y-2.5 sm:space-y-3">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-[#F3EFEA] text-[#74590E] tracking-[0.14em] uppercase border border-[#E6DEC8]">
-                  {header.eyebrowBadge}
-                </span>
-                {header.badgeSubtitle && (
-                  <span className="text-[11px] font-medium text-[var(--color-slate)] uppercase tracking-[0.12em]">
-                    {header.badgeSubtitle}
-                  </span>
-                )}
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-medium tracking-tight font-serif text-[var(--color-ink)] leading-[1.12]">
-                {renderTitle()}
-              </h1>
-
-              {header.description && (
-                <p className="text-sm sm:text-base text-[var(--color-slate)] leading-relaxed line-clamp-3 sm:line-clamp-none">
-                  {header.description}
-                </p>
-              )}
-            </div>
-
-            {/* Compact Founder Attribution Strip */}
-            <div className="flex items-center justify-between sm:justify-start gap-3.5 px-3.5 py-2.5 rounded-2xl bg-[#FAF8F5] border border-[var(--color-whisper)] lg:shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden border border-[#C9A84C]/50 flex-shrink-0 bg-[#F3EFEA]">
-                  <Image
-                    src={header.founder?.avatar || '/images/about/vidhya-profile.jpg'}
-                    alt={header.founder?.name || 'Vidhya Sharma'}
-                    fill
-                    className="object-cover"
-                    sizes="44px"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold text-[var(--color-ink)] truncate">
-                    {header.founder?.name || 'Vidhya Sharma'}
-                  </p>
-                  <p className="text-[11px] text-[var(--color-slate)] truncate">
-                    {header.founder?.role || 'Founder & Creative Director'}
-                  </p>
-                </div>
-              </div>
-              {header.founder?.storyLinkText && (
-                <Link
-                  href={
-                    header.founder.storyLinkHref &&
-                    header.founder.storyLinkHref !== '/about/vidhya'
-                      ? header.founder.storyLinkHref
-                      : '/about'
-                  }
-                  className="text-[11px] sm:text-xs font-semibold text-[#74590E] hover:text-[var(--color-ink)] transition-colors whitespace-nowrap shrink-0 pl-2"
-                >
-                  {header.founder.storyLinkText}
-                </Link>
-              )}
-            </div>
-          </div>
+      {/* Compact Editorial Masthead — Title Only */}
+      <section className="bg-gradient-to-b from-[#FAF8F5] to-white border-b border-[var(--color-whisper)] py-6 sm:py-8">
+        <div className="max-w-[1560px] mx-auto px-4 sm:px-6">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-medium tracking-tight font-serif text-[var(--color-ink)] leading-[1.12]">
+            {renderTitle()}
+          </h1>
         </div>
       </section>
 
@@ -1002,49 +945,6 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
               )}
             </div>
           )}
-        </div>
-      </section>
-
-      {/* Streamlined Boutique Styling Concierge Strip */}
-      <section className="py-10 sm:py-14 bg-[#FAF8F5] border-t border-[var(--color-whisper)]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl bg-[#1A1A1A] text-white p-6 sm:p-10 md:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-xl space-y-2">
-              <span className="inline-block text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C9A84C]">
-                {concierge.badge}
-              </span>
-              <h2 className="font-serif text-2xl sm:text-3xl font-medium leading-snug text-white">
-                {concierge.title}
-              </h2>
-              <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
-                {concierge.description}
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3 shrink-0">
-              <Link
-                href={resolvedWhatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#C9A84C] text-[#1A1A1A] text-xs font-bold uppercase tracking-[0.12em] hover:bg-[#D8BA66] transition-colors"
-              >
-                <SocialIcon platform="whatsapp" size="sm" className="w-4 h-4 text-current" />
-                <span>Concierge ({resolvedWhatsappNumber})</span>
-              </Link>
-              <Link
-                href={
-                  concierge.sizeGuideHref?.trim().toLowerCase() === '/size-finder'
-                    ? '/size-guide'
-                    : (concierge.sizeGuideHref || '/size-guide')
-                }
-                className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-white/25 text-white text-xs font-semibold uppercase tracking-[0.12em] hover:border-[#C9A84C] hover:text-[#E8CF86] transition-colors"
-              >
-                {/size[\s_-]*finder/i.test(concierge.sizeGuideText || '')
-                  ? 'View Size Guide'
-                  : (concierge.sizeGuideText || 'View Size Guide')}
-              </Link>
-            </div>
-          </div>
         </div>
       </section>
     </div>
