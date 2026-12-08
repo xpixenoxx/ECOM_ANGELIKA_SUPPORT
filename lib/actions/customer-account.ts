@@ -27,7 +27,11 @@ import {
   applyLoyaltyPointsMatch,
   getLoyaltyProgramConfig,
   getPendingOrderLoyaltyForUserInternal,
+  insertLoyaltyTransactionReturningSafe,
+  isLoyaltyTierConstraintError,
+  normalizeDbTxType,
   settleMaturedPendingOrderLoyaltyPointsInternal,
+  toDbCompatibleTier,
 } from '@/lib/services/loyalty-engine';
 import {
   isMissingCouponVisibilityColumnError,
@@ -233,7 +237,12 @@ export async function getCustomerAccountOverview(): Promise<CustomerAccountOverv
     const addresses = extractSavedAddresses(rawProfile?.preferences);
     const currentPoints = Math.max(0, Number(rawProfile?.loyalty_points ?? 0));
 
-    const transactions: LoyaltyTransaction[] = (txRes.data || []) as LoyaltyTransaction[];
+    const transactions: LoyaltyTransaction[] = ((txRes.data || []) as LoyaltyTransaction[]).map(
+      (tx) => ({
+        ...tx,
+        type: normalizeDbTxType(tx.type, tx.description),
+      })
+    );
     let lifetimePointsEarned = 0;
     let lifetimePointsRedeemed = 0;
     for (const tx of transactions) {
@@ -567,12 +576,28 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
       })
       .eq('id', user.id);
 
-    const { data: updatedProfile, error: deductErr } = await applyLoyaltyPointsMatch(
+    let { data: updatedProfile, error: deductErr } = await applyLoyaltyPointsMatch(
       deductQuery,
       rawPoints
     )
       .select('id, loyalty_points')
       .maybeSingle();
+
+    if (deductErr && isLoyaltyTierConstraintError(deductErr.message)) {
+      const retryDeductQuery = supabaseAdmin
+        .from('profiles')
+        .update({
+          loyalty_points: newPoints,
+          loyalty_tier: toDbCompatibleTier(preservedTier),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user.id);
+      const retryRes = await applyLoyaltyPointsMatch(retryDeductQuery, rawPoints)
+        .select('id, loyalty_points')
+        .maybeSingle();
+      updatedProfile = retryRes.data;
+      deductErr = retryRes.error;
+    }
 
     if (deductErr || !updatedProfile) {
       return {
@@ -642,16 +667,12 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
     }
 
     const txType = rule.rewardType === 'free_shipping' ? 'redeem_shipping' : 'redeem_discount';
-    const { data: txRow } = await supabaseAdmin
-      .from('loyalty_transactions')
-      .insert({
-        user_id: user.id,
-        points: -rule.pointsRequired,
-        type: txType,
-        description: `Redeemed ${rule.name} · Voucher ${couponCode}`,
-      })
-      .select('*')
-      .single();
+    const { data: txRow } = await insertLoyaltyTransactionReturningSafe({
+      user_id: user.id,
+      points: -rule.pointsRequired,
+      type: txType,
+      description: `Redeemed ${rule.name} · Voucher ${couponCode}`,
+    });
 
     safeRevalidatePath('/account');
     safeRevalidatePath('/account/loyalty');

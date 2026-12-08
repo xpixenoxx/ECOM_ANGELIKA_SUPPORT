@@ -4,7 +4,12 @@ import { OPS_ADMIN_ROLES, OWNER_ADMIN_ROLES, logAdminAction, requireAdminRole } 
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { UUID_REGEX, sanitizePostgrestSearchTerm, stripHtmlTags } from '@/lib/validators/commerce';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
-import { resolveLifetimeTierInternal } from '@/lib/services/loyalty-engine';
+import {
+  insertLoyaltyTransactionSafe,
+  isLoyaltyTierConstraintError,
+  resolveLifetimeTierInternal,
+  toDbCompatibleTier,
+} from '@/lib/services/loyalty-engine';
 
 function getAdminDb() {
   return supabaseAdmin;
@@ -259,7 +264,7 @@ export async function updateLoyaltyPoints(id: string, points: number): Promise<{
   const delta = targetPoints - currentPoints;
   const nextTier = await resolveLifetimeTierInternal(id, targetPoints);
 
-  const { error } = await supabase
+  let { error } = await supabase
     .from('profiles')
     .update({
       loyalty_points: targetPoints,
@@ -268,13 +273,25 @@ export async function updateLoyaltyPoints(id: string, points: number): Promise<{
     })
     .eq('id', id);
 
+  if (error && isLoyaltyTierConstraintError(error.message)) {
+    const retryRes = await supabase
+      .from('profiles')
+      .update({
+        loyalty_points: targetPoints,
+        loyalty_tier: toDbCompatibleTier(nextTier),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+    error = retryRes.error;
+  }
+
   if (error) {
     console.error('updateLoyaltyPoints error:', error);
     return { success: false, error: error.message };
   }
 
   if (delta !== 0) {
-    await supabase.from('loyalty_transactions').insert({
+    await insertLoyaltyTransactionSafe({
       user_id: id,
       points: delta,
       type: delta > 0 ? 'earn_manual' : 'adjust',
@@ -313,13 +330,24 @@ export async function updateCustomerTier(id: string, tier: string): Promise<{
     return { success: false, error: 'Invalid tier specified' };
   }
 
-  const { error } = await supabase
+  let { error } = await supabase
     .from('profiles')
     .update({
       loyalty_tier: normalized,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id);
+
+  if (error && isLoyaltyTierConstraintError(error.message)) {
+    const retryRes = await supabase
+      .from('profiles')
+      .update({
+        loyalty_tier: toDbCompatibleTier(normalized),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+    error = retryRes.error;
+  }
 
   if (error) {
     console.error('updateCustomerTier error:', error);

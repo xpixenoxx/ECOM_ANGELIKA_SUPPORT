@@ -91,6 +91,28 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
   const otpInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    const paramRef = (searchParams.get('ref') || '').trim().toUpperCase();
+    if (paramRef) {
+      setReferralCode(paramRef);
+      try {
+        sessionStorage.setItem('angelika_ref_code', paramRef);
+      } catch {
+        // Non-fatal
+      }
+      return;
+    }
+    try {
+      const storedRef = (sessionStorage.getItem('angelika_ref_code') || '').trim().toUpperCase();
+      if (storedRef && !referralCode) {
+        setReferralCode(storedRef);
+      }
+    } catch {
+      // Non-fatal
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  useEffect(() => {
     if (cooldown <= 0) return;
     const interval = setInterval(() => {
       setCooldown((prev) => prev - 1);
@@ -250,7 +272,11 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
       }
 
       // Create Account: Send 6-Digit Email Verification Code
-      const otpRes = await sendSignupOtp(cleanEmail, fullName.trim());
+      const otpRes = await sendSignupOtp(
+        cleanEmail,
+        fullName.trim(),
+        referralCode.trim() || undefined
+      );
       if (!otpRes.success) {
         setFormBannerError(otpRes.message);
         toast.error('Registration Notice', otpRes.message);
@@ -312,7 +338,17 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
         return;
       }
 
-      toast.success('Account Verified!', `Welcome ${fullName.trim() || 'to Angelika Fashions'}!`);
+      try {
+        sessionStorage.removeItem('angelika_ref_code');
+      } catch {
+        // Non-fatal
+      }
+
+      const welcomeMsg =
+        res.signupPointsAwarded && res.signupPointsAwarded > 0
+          ? `Welcome ${fullName.trim() || 'to Angelika Fashions'}! +${res.signupPointsAwarded} welcome points credited.`
+          : `Welcome ${fullName.trim() || 'to Angelika Fashions'}!`;
+      toast.success('Account Verified!', welcomeMsg);
 
       const { error: signInErr } = await signIn(cleanEmail, password);
       if (signInErr) {
@@ -344,7 +380,7 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
       const res =
         otpStage === 'login'
           ? await sendLoginOtp(cleanEmail)
-          : await sendSignupOtp(cleanEmail, fullName.trim());
+          : await sendSignupOtp(cleanEmail, fullName.trim(), referralCode.trim() || undefined);
 
       if (res.success) {
         setDevCode(res.devCode || null);

@@ -52,7 +52,7 @@ interface LoyaltyClientProps {
   initialMembers?: LoyaltyMemberOption[];
 }
 
-const TRANSACTION_TYPE_LABELS: Record<LoyaltyTransactionType, string> = {
+const TRANSACTION_TYPE_LABELS: Record<string, string> = {
   earn_purchase: 'Purchase',
   earn_signup: 'Signup Bonus',
   earn_review: 'Review',
@@ -65,9 +65,15 @@ const TRANSACTION_TYPE_LABELS: Record<LoyaltyTransactionType, string> = {
   redeem_gift: 'Gift Redeemed',
   expire: 'Expired',
   adjust: 'Adjustment',
+  // Legacy DB check-constraint fallback labels
+  earn: 'Earned',
+  redeem: 'Redeemed',
+  signup: 'Signup Bonus',
+  referral: 'Referral',
+  review: 'Review',
 };
 
-const TRANSACTION_TYPE_COLORS: Record<LoyaltyTransactionType, string> = {
+const TRANSACTION_TYPE_COLORS: Record<string, string> = {
   earn_purchase: 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
   earn_signup: 'bg-[var(--color-info-bg)] text-[var(--color-info)]',
   earn_review: 'bg-[var(--color-info-bg)] text-[var(--color-info)]',
@@ -80,6 +86,12 @@ const TRANSACTION_TYPE_COLORS: Record<LoyaltyTransactionType, string> = {
   redeem_gift: 'bg-[var(--color-error-bg)] text-[var(--color-error)]',
   expire: 'bg-[var(--color-slate-bg)] text-[var(--color-slate)]',
   adjust: 'bg-[var(--color-warning-bg)] text-[var(--color-warning)]',
+  // Legacy DB check-constraint fallback colors
+  earn: 'bg-[var(--color-success-bg)] text-[var(--color-success)]',
+  redeem: 'bg-[var(--color-error-bg)] text-[var(--color-error)]',
+  signup: 'bg-[var(--color-info-bg)] text-[var(--color-info)]',
+  referral: 'bg-[var(--color-info-bg)] text-[var(--color-info)]',
+  review: 'bg-[var(--color-info-bg)] text-[var(--color-info)]',
 };
 
 const TRANSACTION_TYPES: { value: LoyaltyTransactionType; label: string }[] = [

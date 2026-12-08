@@ -9,6 +9,7 @@ const {
   returnsList,
   transactionsList,
   mockRequireAdminRole,
+  legacyConstraintState,
 } = vi.hoisted(() => ({
   profilesMap: new Map<string, any>(),
   contentBlocksMap: new Map<string, any>(),
@@ -18,6 +19,7 @@ const {
   returnsList: [] as any[],
   transactionsList: [] as any[],
   mockRequireAdminRole: vi.fn(),
+  legacyConstraintState: { enabled: false },
 }));
 
 vi.mock('next/cache', () => ({
@@ -313,6 +315,21 @@ vi.mock('@/lib/supabase/admin', () => ({
             const apply = () => {
               if (applied) return { error: null };
               applied = true;
+              if (
+                legacyConstraintState.enabled &&
+                patch &&
+                'loyalty_tier' in patch &&
+                !['silver', 'gold', 'platinum'].includes(String(patch.loyalty_tier || ''))
+              ) {
+                returnedRows = [];
+                return {
+                  error: {
+                    code: '23514',
+                    message:
+                      'new row for relation "profiles" violates check constraint "profiles_loyalty_tier_check"',
+                  },
+                };
+              }
               const found = Array.from(profilesMap.values()).find((p) => {
                 if (!Object.entries(eqFilters).every(([k, v]) => p[k] === v)) return false;
                 for (const col of isNullCols) {
@@ -340,12 +357,11 @@ vi.mock('@/lib/supabase/admin', () => ({
                 return chain;
               }),
               select: vi.fn(() => {
-                apply();
                 return chain;
               }),
               maybeSingle: vi.fn(async () => {
-                apply();
-                return { data: returnedRows[0] ?? null, error: null };
+                const res = apply();
+                return { data: returnedRows[0] ?? null, error: res.error };
               }),
               then: (resolve: any) => resolve(apply()),
             };
@@ -358,6 +374,7 @@ vi.mock('@/lib/supabase/admin', () => ({
         return {
           select: vi.fn((selectCols?: string) => {
             const filters: Record<string, any> = {};
+            const inFilters: Record<string, any[]> = {};
             const ilikeFilters: Array<{ col: string; needle: string }> = [];
             let orClause: string | null = null;
             let gtZeroCol = '';
@@ -370,6 +387,7 @@ vi.mock('@/lib/supabase/admin', () => ({
             const filterRows = () => {
               let rows = transactionsList.filter((tx) => {
                 if (!Object.entries(filters).every(([k, v]) => tx[k] === v)) return false;
+                if (!Object.entries(inFilters).every(([k, vals]) => vals.includes(tx[k]))) return false;
                 if (gtZeroCol && !(Number(tx[gtZeroCol] || 0) > 0)) return false;
                 if (gteCreatedAt && String(tx.created_at || '') < gteCreatedAt) return false;
                 if (lteCreatedAt && String(tx.created_at || '') > lteCreatedAt) return false;
@@ -401,6 +419,10 @@ vi.mock('@/lib/supabase/admin', () => ({
             const chain: any = {
               eq: vi.fn((col: string, val: any) => {
                 filters[col] = val;
+                return chain;
+              }),
+              in: vi.fn((col: string, vals: any[]) => {
+                inFilters[col] = vals;
                 return chain;
               }),
               gt: vi.fn((col: string) => {
@@ -447,6 +469,16 @@ vi.mock('@/lib/supabase/admin', () => ({
             return chain;
           }),
           insert: vi.fn(async (row: any) => {
+            const allowedLegacyTypes = ['earn', 'redeem', 'expire', 'adjust', 'referral', 'review', 'signup'];
+            if (legacyConstraintState.enabled && !allowedLegacyTypes.includes(String(row?.type || ''))) {
+              return {
+                error: {
+                  code: '23514',
+                  message:
+                    'new row for relation "loyalty_transactions" violates check constraint "loyalty_transactions_type_check"',
+                },
+              };
+            }
             transactionsList.push({
               id: `ltx_${transactionsList.length + 1}`,
               created_at: new Date().toISOString(),
@@ -472,14 +504,17 @@ import {
   getLoyaltyTiers,
 } from '@/lib/actions/loyalty';
 import {
+  awardSignupAndReferralPointsInternal,
   calculateTierFromPoints,
   creditLoyaltyPointsInternal,
   getLoyaltyProgramConfig,
+  reserveLoyaltyPointsForOrderInternal,
 } from '@/lib/services/loyalty-engine';
-import { LOYALTY_TIERS } from '@/lib/actions/loyalty-types';
+import { getUserReferralCode, LOYALTY_TIERS } from '@/lib/actions/loyalty-types';
 
 describe('Admin Loyalty Program 100% Accuracy & Operations', () => {
   beforeEach(() => {
+    legacyConstraintState.enabled = false;
     profilesMap.clear();
     contentBlocksMap.clear();
     ordersMap.clear();
@@ -770,5 +805,87 @@ describe('Admin Loyalty Program 100% Accuracy & Operations', () => {
     expect(tiers.find((t) => t.name === 'bronze')?.maxPoints).toBe(199);
     expect(tiers.find((t) => t.name === 'silver')?.label).toBe('Silver Atelier');
     expect(calculateTierFromPoints(250, tiers)).toBe('silver');
+  });
+
+  it('awards referral & signup points and logs ledger rows under strict legacy Postgres CHECK constraints (23514)', async () => {
+    legacyConstraintState.enabled = true;
+
+    const referrerId = '4938fe99-c0df-410e-8aef-fc7162cffa12';
+    const newUserId = 'ec0c4900-0207-4fc8-9949-b1a8ce75c108';
+
+    profilesMap.set(referrerId, {
+      id: referrerId,
+      email: 'hemanth@pixenox.com',
+      full_name: 'Hemanth',
+      role: 'admin',
+      loyalty_points: 0,
+      loyalty_tier: 'silver',
+    });
+    profilesMap.set(newUserId, {
+      id: newUserId,
+      email: 'twihasri@gmail.com',
+      full_name: 'Twiha',
+      role: 'customer',
+      loyalty_points: 0,
+      loyalty_tier: 'silver',
+    });
+
+    const refCode = getUserReferralCode(referrerId);
+    expect(refCode).toBe('REF-4938FE99');
+
+    const award = await awardSignupAndReferralPointsInternal({
+      newUserId,
+      newUserEmail: 'twihasri@gmail.com',
+      referralCode: refCode,
+    });
+
+    expect(award.signupPointsAwarded).toBe(100);
+    expect(award.referralPointsAwarded).toBe(200);
+    expect(award.referrerUserId).toBe(referrerId);
+    expect(profilesMap.get(newUserId).loyalty_points).toBe(100);
+    expect(profilesMap.get(referrerId).loyalty_points).toBe(200);
+    expect(profilesMap.get(newUserId).loyalty_tier).toBe('silver');
+    expect(profilesMap.get(referrerId).loyalty_tier).toBe('silver');
+
+    // Legacy constraint types stored cleanly & deduplicated on repeat call
+    const signupTx = transactionsList.find((t) => t.user_id === newUserId && t.type === 'signup');
+    const referralTx = transactionsList.find((t) => t.user_id === referrerId && t.type === 'referral');
+    expect(signupTx?.points).toBe(100);
+    expect(referralTx?.points).toBe(200);
+
+    const dupAward = await awardSignupAndReferralPointsInternal({
+      newUserId,
+      newUserEmail: 'twihasri@gmail.com',
+      referralCode: refCode,
+    });
+    expect(dupAward.signupPointsAwarded).toBe(0);
+    expect(dupAward.referralPointsAwarded).toBe(0);
+    expect(profilesMap.get(referrerId).loyalty_points).toBe(200);
+
+    // Verify stats, filter normalization, admin manual adjustment, and checkout redemption under strict constraints
+    const refFilter = await getLoyaltyTransactions(1, 20, { type: 'earn_referral' });
+    expect(refFilter.success).toBe(true);
+    expect(refFilter.total).toBe(1);
+    expect(refFilter.transactions?.[0]?.type).toBe('earn_referral');
+
+    const stats = await getLoyaltyStats();
+    expect(stats.totalPointsIssued).toBe(300);
+
+    const manualAdd = await addLoyaltyPoints(newUserId, 50, 'earn_manual', 'Studio courtesy bonus');
+    expect(manualAdd.success).toBe(true);
+    expect(profilesMap.get(newUserId).loyalty_points).toBe(150);
+
+    const reserveRes = await reserveLoyaltyPointsForOrderInternal({
+      userId: referrerId,
+      orderId: 'ord-ref-use-1',
+      orderNumber: 'AF-REF-1',
+      requestedPoints: 200,
+      maxRedeemableInr: 1500,
+      paymentMethod: 'cod',
+    });
+    expect(reserveRes.success).toBe(true);
+    expect(reserveRes.pointsRedeemed).toBe(200);
+    expect(reserveRes.discountInr).toBe(200);
+    expect(profilesMap.get(referrerId).loyalty_points).toBe(0);
   });
 });

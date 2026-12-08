@@ -11,10 +11,15 @@ import {
   calculateTierFromPoints,
   extractOrderLoyaltyReward,
   getLoyaltyProgramConfig,
+  getMatchingDbTypesForFilter,
+  insertLoyaltyTransactionSafe,
+  isLoyaltyTierConstraintError,
+  normalizeDbTxType,
   reconcileLoyaltyProgramInternal,
   resolveLifetimeTierInternal,
   saveLoyaltyProgramConfig,
   settleMaturedPendingOrderLoyaltyPointsInternal,
+  toDbCompatibleTier,
 } from '@/lib/services/loyalty-engine';
 import {
   LoyaltyTransaction,
@@ -144,7 +149,13 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
 
       if (pts > 0) {
         const isRestoredSpend = typeStr === 'adjust' && descStr.includes('Restored loyalty points');
-        if (typeStr.startsWith('earn_') || (typeStr === 'adjust' && !isRestoredSpend)) {
+        if (
+          typeStr.startsWith('earn') ||
+          typeStr === 'signup' ||
+          typeStr === 'referral' ||
+          typeStr === 'review' ||
+          (typeStr === 'adjust' && !isRestoredSpend)
+        ) {
           rawIssued += pts;
           if (uid) {
             lifetimeEarnedByUser.set(uid, (lifetimeEarnedByUser.get(uid) || 0) + pts);
@@ -162,7 +173,7 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       } else if (pts < 0) {
         const absPts = Math.abs(pts);
         const isReversedEarn = typeStr === 'adjust' && descStr.includes('Reversed earned points');
-        if (typeStr.startsWith('redeem_')) {
+        if (typeStr.startsWith('redeem')) {
           rawRedeemed += absPts;
         } else if (isReversedEarn) {
           rawReversedEarned += absPts;
@@ -207,6 +218,7 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       const prof = tx?.user_id ? profileById.get(String(tx.user_id)) : undefined;
       return {
         ...tx,
+        type: normalizeDbTxType(tx.type, tx.description),
         profiles: prof
           ? { full_name: prof.full_name, email: prof.email }
           : null,
@@ -304,7 +316,12 @@ export async function getLoyaltyTransactions(
       query = query.eq('user_id', filters.userId);
     }
     if (filters?.type) {
-      query = query.eq('type', filters.type);
+      const dbTypes = getMatchingDbTypesForFilter(filters.type);
+      if (dbTypes.length > 1 && typeof (query as any).in === 'function') {
+        query = (query as any).in('type', dbTypes);
+      } else {
+        query = query.eq('type', filters.type);
+      }
     }
     if (filters?.dateFrom) {
       query = query.gte('created_at', filters.dateFrom);
@@ -357,6 +374,10 @@ export async function getLoyaltyTransactions(
           tx.profiles = fallbackMap.get(tx.user_id) || null;
         }
       }
+    }
+
+    for (const tx of rows) {
+      tx.type = normalizeDbTxType(tx.type, tx.description);
     }
 
     return {
@@ -521,12 +542,28 @@ export async function addLoyaltyPoints(
         })
         .eq('id', userId);
 
-      const { data: updatedProfile, error: updateError } = await applyLoyaltyPointsMatch(
+      let { data: updatedProfile, error: updateError } = await applyLoyaltyPointsMatch(
         updateQuery,
         rawPoints
       )
         .select('id')
         .maybeSingle();
+
+      if (updateError && isLoyaltyTierConstraintError(updateError.message)) {
+        const retryQuery = supabase
+          .from('profiles')
+          .update({
+            loyalty_points: newPoints,
+            loyalty_tier: toDbCompatibleTier(lifetimeTier),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', userId);
+        const retryRes = await applyLoyaltyPointsMatch(retryQuery, rawPoints)
+          .select('id')
+          .maybeSingle();
+        updatedProfile = retryRes.data;
+        updateError = retryRes.error;
+      }
 
       if (updateError) {
         return { success: false, error: updateError.message };
@@ -544,27 +581,36 @@ export async function addLoyaltyPoints(
       return { success: false, error: 'Concurrent points update detected. Please retry.' };
     }
 
-    const { error: txError } = await supabase
-      .from('loyalty_transactions')
-      .insert({
-        user_id: userId,
-        points: delta,
-        type,
-        description: cleanDescription,
-        order_id: orderId || null,
-        expires_at: expiresAt || null,
-      });
+    const { error: txError } = await insertLoyaltyTransactionSafe({
+      user_id: userId,
+      points: delta,
+      type,
+      description: cleanDescription,
+      order_id: orderId || null,
+      expires_at: expiresAt || null,
+    });
 
     if (txError) {
       // Compensating rollback so profile balance and transaction ledger stay 100% consistent
-      await supabase
+      const rollbackTier = appliedOldTier || 'bronze';
+      const { error: rbErr } = await supabase
         .from('profiles')
         .update({
           loyalty_points: appliedOldPoints,
-          loyalty_tier: appliedOldTier || 'bronze',
+          loyalty_tier: rollbackTier,
           updated_at: new Date().toISOString(),
         })
         .eq('id', userId);
+      if (rbErr && isLoyaltyTierConstraintError(rbErr.message)) {
+        await supabase
+          .from('profiles')
+          .update({
+            loyalty_points: appliedOldPoints,
+            loyalty_tier: toDbCompatibleTier(rollbackTier),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', userId);
+      }
       return { success: false, error: txError.message };
     }
 
@@ -867,35 +913,56 @@ export async function redeemLoyaltyPoints(
       })
       .eq('id', targetUserId);
 
-    const { data: updatedProfile, error: updateError } = await applyLoyaltyPointsMatch(
+    let { data: updatedProfile, error: updateError } = await applyLoyaltyPointsMatch(
       updateQuery,
       rawPoints
     )
       .select('id')
       .maybeSingle();
 
+    if (updateError && isLoyaltyTierConstraintError(updateError.message)) {
+      const retryQuery = supabaseAdmin
+        .from('profiles')
+        .update({
+          loyalty_points: newPoints,
+          loyalty_tier: toDbCompatibleTier(lifetimeTier),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', targetUserId);
+      const retryRes = await applyLoyaltyPointsMatch(retryQuery, rawPoints)
+        .select('id')
+        .maybeSingle();
+      updatedProfile = retryRes.data;
+      updateError = retryRes.error;
+    }
+
     if (updateError || !updatedProfile) {
       return { success: false, error: updateError?.message || 'Points balance changed. Please try again.' };
     }
 
     // Create redemption transaction
-    const { error: txError } = await supabaseAdmin
-      .from('loyalty_transactions')
-      .insert({
-        user_id: targetUserId,
-        points: -rule.pointsRequired,
-        type: rule.rewardType === 'free_shipping' ? 'redeem_shipping' :
-              rule.rewardType === 'gift' ? 'redeem_gift' : 'redeem_discount',
-        description: `Redeemed: ${rule.name}`,
-        order_id: orderId || null,
-      });
+    const { error: txError } = await insertLoyaltyTransactionSafe({
+      user_id: targetUserId,
+      points: -rule.pointsRequired,
+      type: rule.rewardType === 'free_shipping' ? 'redeem_shipping' :
+            rule.rewardType === 'gift' ? 'redeem_gift' : 'redeem_discount',
+      description: `Redeemed: ${rule.name}`,
+      order_id: orderId || null,
+    });
 
     if (txError) {
       // Compensating rollback if transaction insert failed
-      await supabaseAdmin
+      const rollbackTier = targetProfile?.loyalty_tier || 'bronze';
+      const { error: rbErr } = await supabaseAdmin
         .from('profiles')
-        .update({ loyalty_points: currentPoints, loyalty_tier: targetProfile?.loyalty_tier || 'bronze' })
+        .update({ loyalty_points: currentPoints, loyalty_tier: rollbackTier })
         .eq('id', targetUserId);
+      if (rbErr && isLoyaltyTierConstraintError(rbErr.message)) {
+        await supabaseAdmin
+          .from('profiles')
+          .update({ loyalty_points: currentPoints, loyalty_tier: toDbCompatibleTier(rollbackTier) })
+          .eq('id', targetUserId);
+      }
       return { success: false, error: txError.message };
     }
 

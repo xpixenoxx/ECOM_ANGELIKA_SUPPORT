@@ -148,11 +148,13 @@ function generateOtpEmailHtml(params: {
  */
 export async function sendSignupOtp(
   email: string,
-  fullName: string
+  fullName: string,
+  referralCode?: string
 ): Promise<{ success: boolean; message: string; devCode?: string; emailConfigured: boolean }> {
   try {
     const cleanEmail = (email || '').trim().toLowerCase();
     const cleanName = (fullName || '').trim();
+    const cleanReferralCode = (referralCode || '').trim().toUpperCase() || null;
 
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { success: false, message: 'Please provide a valid email address.', emailConfigured: false };
@@ -196,6 +198,7 @@ export async function sendSignupOtp(
       otpHash,
       email: cleanEmail,
       fullName: cleanName,
+      referralCode: cleanReferralCode,
       type: 'signup',
       expiresAt,
       attempts: 0,
@@ -278,7 +281,13 @@ export async function verifySignupOtp(data: {
   password: string;
   fullName: string;
   referralCode?: string;
-}): Promise<{ success: boolean; message: string; user?: any }> {
+}): Promise<{
+  success: boolean;
+  message: string;
+  user?: any;
+  signupPointsAwarded?: number;
+  referralPointsAwarded?: number;
+}> {
   try {
     const cleanEmail = (data.email || '').trim().toLowerCase();
     const cleanOtp = (data.otp || '').trim();
@@ -351,13 +360,41 @@ export async function verifySignupOtp(data: {
       full_name: cleanName,
     });
 
+    const effectiveReferralCode =
+      (data.referralCode || String(content['referralCode'] || '')).trim().toUpperCase() || undefined;
+
+    let signupPointsAwarded = 0;
+    let referralPointsAwarded = 0;
+
     if (newUser?.id) {
       try {
-        await awardSignupAndReferralPointsInternal({
+        const { data: existingNewProf } = await supabaseAdmin
+          .from('profiles')
+          .select('id')
+          .eq('id', newUser.id)
+          .maybeSingle();
+
+        if (!existingNewProf) {
+          await supabaseAdmin.from('profiles').upsert(
+            {
+              id: newUser.id,
+              email: cleanEmail,
+              full_name: cleanName || null,
+              role: 'customer',
+              loyalty_points: 0,
+              loyalty_tier: 'silver',
+            },
+            { onConflict: 'id' }
+          );
+        }
+
+        const awardRes = await awardSignupAndReferralPointsInternal({
           newUserId: newUser.id,
           newUserEmail: cleanEmail,
-          referralCode: data.referralCode,
+          referralCode: effectiveReferralCode,
         });
+        signupPointsAwarded = awardRes.signupPointsAwarded;
+        referralPointsAwarded = awardRes.referralPointsAwarded;
       } catch {
         // Non-fatal during account creation
       }
@@ -369,6 +406,8 @@ export async function verifySignupOtp(data: {
       success: true,
       message: 'Account verified and created successfully! You can now sign in.',
       user: newUser,
+      signupPointsAwarded,
+      referralPointsAwarded,
     };
   } catch (err: any) {
     console.error('verifySignupOtp error:', err);

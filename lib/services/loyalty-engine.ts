@@ -28,6 +28,146 @@ import type { Json } from '@/types/database';
 export const LOYALTY_SETTINGS_BLOCK_KEY = 'loyalty_program_settings';
 export const DEFAULT_RETURN_WINDOW_DAYS = 7;
 
+export function isLoyaltyTierConstraintError(msg?: string | null): boolean {
+  return /profiles_loyalty_tier_check|loyalty_tier.*check/i.test(String(msg || ''));
+}
+
+export function isLoyaltyTxTypeConstraintError(msg?: string | null): boolean {
+  return /loyalty_transactions_type_check|loyalty_transactions.*type.*check/i.test(String(msg || ''));
+}
+
+export function toDbCompatibleTier(tier: string): string {
+  const normalized = String(tier || '').trim().toLowerCase();
+  if (normalized === 'silver' || normalized === 'gold' || normalized === 'platinum') {
+    return normalized;
+  }
+  return 'silver';
+}
+
+export function toDbCompatibleTxType(type: string): string {
+  const normalized = String(type || '').trim().toLowerCase();
+  if (normalized === 'earn_signup' || normalized === 'signup') return 'signup';
+  if (normalized === 'earn_referral' || normalized === 'referral') return 'referral';
+  if (normalized === 'earn_review' || normalized === 'review') return 'review';
+  if (
+    normalized === 'earn_purchase' ||
+    normalized === 'earn_birthday' ||
+    normalized === 'earn_social' ||
+    normalized === 'earn_manual' ||
+    normalized === 'earn'
+  ) {
+    return 'earn';
+  }
+  if (
+    normalized === 'redeem_discount' ||
+    normalized === 'redeem_shipping' ||
+    normalized === 'redeem_gift' ||
+    normalized === 'redeem'
+  ) {
+    return 'redeem';
+  }
+  if (normalized === 'expire') return 'expire';
+  if (normalized === 'adjust') return 'adjust';
+  if (normalized.startsWith('earn')) return 'earn';
+  if (normalized.startsWith('redeem')) return 'redeem';
+  return 'adjust';
+}
+
+export function normalizeDbTxType(type: string, description?: string | null): LoyaltyTransactionType {
+  const raw = String(type || '').trim().toLowerCase();
+  const desc = String(description || '');
+  if (raw === 'signup') return 'earn_signup';
+  if (raw === 'referral') return 'earn_referral';
+  if (raw === 'review') return 'earn_review';
+  if (raw === 'earn') {
+    if (/manual|admin|goodwill|adjustment/i.test(desc)) return 'earn_manual';
+    if (/birthday/i.test(desc)) return 'earn_birthday';
+    return 'earn_purchase';
+  }
+  if (raw === 'redeem') {
+    if (/shipping/i.test(desc)) return 'redeem_shipping';
+    if (/gift/i.test(desc)) return 'redeem_gift';
+    return 'redeem_discount';
+  }
+  return type as LoyaltyTransactionType;
+}
+
+export function getMatchingDbTypesForFilter(type: LoyaltyTransactionType): string[] {
+  if (type === 'earn_signup') return ['earn_signup', 'signup'];
+  if (type === 'earn_referral') return ['earn_referral', 'referral'];
+  if (type === 'earn_review') return ['earn_review', 'review'];
+  if (
+    type === 'earn_purchase' ||
+    type === 'earn_manual' ||
+    type === 'earn_birthday' ||
+    type === 'earn_social'
+  ) {
+    return [type, 'earn'];
+  }
+  if (type === 'redeem_discount' || type === 'redeem_shipping' || type === 'redeem_gift') {
+    return [type, 'redeem'];
+  }
+  return [type];
+}
+
+export async function insertLoyaltyTransactionSafe(row: {
+  user_id: string;
+  points: number;
+  type: string;
+  description: string;
+  order_id?: string | null;
+  expires_at?: string | null;
+}): Promise<{ error: { message: string } | null }> {
+  const { error } = await supabaseAdmin.from('loyalty_transactions').insert(row);
+  if (error && isLoyaltyTxTypeConstraintError(error.message)) {
+    const legacyType = toDbCompatibleTxType(row.type);
+    if (legacyType !== row.type) {
+      const retry = await supabaseAdmin.from('loyalty_transactions').insert({
+        ...row,
+        type: legacyType,
+      });
+      return { error: retry.error ? { message: retry.error.message } : null };
+    }
+  }
+  return { error: error ? { message: error.message } : null };
+}
+
+export async function insertLoyaltyTransactionReturningSafe(row: {
+  user_id: string;
+  points: number;
+  type: string;
+  description: string;
+  order_id?: string | null;
+  expires_at?: string | null;
+}): Promise<{ data: any; error: { message: string } | null }> {
+  const { data, error } = await supabaseAdmin
+    .from('loyalty_transactions')
+    .insert(row)
+    .select('*')
+    .single();
+  if (error && isLoyaltyTxTypeConstraintError(error.message)) {
+    const legacyType = toDbCompatibleTxType(row.type);
+    if (legacyType !== row.type) {
+      const retry = await supabaseAdmin
+        .from('loyalty_transactions')
+        .insert({
+          ...row,
+          type: legacyType,
+        })
+        .select('*')
+        .single();
+      return {
+        data: retry.data ?? null,
+        error: retry.error ? { message: retry.error.message } : null,
+      };
+    }
+  }
+  return {
+    data: data ?? null,
+    error: error ? { message: error.message } : null,
+  };
+}
+
 export function extractOrderLoyaltyReward(metadata: unknown): OrderPendingLoyaltyReward | null {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
     return null;
@@ -501,38 +641,42 @@ export async function creditLoyaltyPointsInternal(params: {
   try {
     const txTable: any = supabaseAdmin.from('loyalty_transactions');
 
-    // Idempotency checks before crediting
+    // Idempotency checks before crediting (matches both canonical & legacy DB types)
     if (txTable && typeof txTable.select === 'function') {
       if (params.orderId && params.type === 'earn_purchase') {
-        const { data: existingOrderTx } = await txTable
-          .select('id')
-          .eq('order_id', params.orderId)
-          .eq('type', 'earn_purchase')
-          .maybeSingle();
-        if (existingOrderTx?.id) {
+        const { data: orderRows } = await txTable
+          .select('id, type')
+          .eq('order_id', params.orderId);
+        const rows = Array.isArray(orderRows) ? orderRows : orderRows ? [orderRows] : [];
+        if (rows.some((r: any) => r?.id && (r.type === 'earn_purchase' || r.type === 'earn'))) {
           return { success: true, pointsAwarded: 0 };
         }
       }
 
       if (params.type === 'earn_signup') {
-        const { data: existingSignupTx } = await txTable
-          .select('id')
-          .eq('user_id', params.userId)
-          .eq('type', 'earn_signup')
-          .maybeSingle();
-        if (existingSignupTx?.id) {
+        const { data: signupRows } = await txTable
+          .select('id, type')
+          .eq('user_id', params.userId);
+        const rows = Array.isArray(signupRows) ? signupRows : signupRows ? [signupRows] : [];
+        if (rows.some((r: any) => r?.id && (r.type === 'earn_signup' || r.type === 'signup'))) {
           return { success: true, pointsAwarded: 0 };
         }
       }
 
       if (params.dedupMatch) {
-        const { data: existingMatch } = await txTable
-          .select('id, description')
+        const { data: matchRows } = await txTable
+          .select('id, type, description')
           .eq('user_id', params.userId)
-          .eq('type', params.type)
-          .ilike('description', `%${params.dedupMatch}%`)
-          .maybeSingle();
-        if (existingMatch?.id) {
+          .ilike('description', `%${params.dedupMatch}%`);
+        const rows = Array.isArray(matchRows) ? matchRows : matchRows ? [matchRows] : [];
+        const legacyType = toDbCompatibleTxType(params.type);
+        if (
+          rows.some(
+            (r: any) =>
+              r?.id &&
+              (r.type === params.type || r.type === legacyType || !r.type)
+          )
+        ) {
           return { success: true, pointsAwarded: 0 };
         }
       }
@@ -544,6 +688,8 @@ export async function creditLoyaltyPointsInternal(params: {
       return { success: true, pointsAwarded: 0 };
     }
     let updatedBalance: number | null = null;
+    let appliedPreviousPoints = 0;
+    let appliedPreviousTier: string | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const { data: prof } = await profTable
         .select('id, loyalty_points, loyalty_tier')
@@ -568,12 +714,36 @@ export async function creditLoyaltyPointsInternal(params: {
         })
         .eq('id', params.userId);
 
-      const { data: updated, error: updErr } = await applyLoyaltyPointsMatch(updateQuery, rawPoints)
+      let { data: updated, error: updErr } = await applyLoyaltyPointsMatch(updateQuery, rawPoints)
         .select('id, loyalty_points')
         .maybeSingle();
 
-      if (!updErr && updated) {
+      if (updErr && isLoyaltyTierConstraintError(updErr.message)) {
+        const legacyTier = toDbCompatibleTier(lifetimeTier);
+        const retryQuery = supabaseAdmin
+          .from('profiles')
+          .update({
+            loyalty_points: nextPoints,
+            loyalty_tier: legacyTier,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', params.userId);
+        const retryRes = await applyLoyaltyPointsMatch(retryQuery, rawPoints)
+          .select('id, loyalty_points')
+          .maybeSingle();
+        updated = retryRes.data;
+        updErr = retryRes.error;
+      }
+
+      if (updErr) {
+        console.error('[creditLoyaltyPointsInternal] profile update error:', updErr.message);
+        return { success: false, pointsAwarded: 0, error: updErr.message };
+      }
+
+      if (updated) {
         updatedBalance = nextPoints;
+        appliedPreviousPoints = currentPoints;
+        appliedPreviousTier = prof.loyalty_tier ?? null;
         break;
       }
     }
@@ -582,7 +752,7 @@ export async function creditLoyaltyPointsInternal(params: {
       return { success: false, pointsAwarded: 0, error: 'Could not update loyalty balance concurrently' };
     }
 
-    const { error: txErr } = await supabaseAdmin.from('loyalty_transactions').insert({
+    const { error: txErr } = await insertLoyaltyTransactionSafe({
       user_id: params.userId,
       points: pointsToCredit,
       type: params.type,
@@ -592,6 +762,14 @@ export async function creditLoyaltyPointsInternal(params: {
 
     if (txErr) {
       console.error('[creditLoyaltyPointsInternal] ledger insert error:', txErr.message);
+      await supabaseAdmin
+        .from('profiles')
+        .update({
+          loyalty_points: appliedPreviousPoints,
+          ...(appliedPreviousTier ? { loyalty_tier: appliedPreviousTier } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', params.userId);
       return { success: false, pointsAwarded: 0, error: txErr.message };
     }
 
@@ -834,7 +1012,7 @@ export async function reserveLoyaltyPointsForOrderInternal(params: {
 
       if (!updErr && updated) {
         const discountInr = pointsToRedeem * LOYALTY_POINT_VALUE_INR;
-        const { error: txErr } = await supabaseAdmin.from('loyalty_transactions').insert({
+        const { error: txErr } = await insertLoyaltyTransactionSafe({
           user_id: params.userId,
           points: -pointsToRedeem,
           type: 'redeem_discount',
@@ -911,7 +1089,10 @@ export async function refundLoyaltyPointsForOrderInternal(params: {
     }
 
     // 1. Restore spent points if redeemed on this order and not yet restored
-    const spentTx = rows.find((r: any) => r.type === 'redeem_discount' && Number(r.points) < 0);
+    const spentTx = rows.find(
+      (r: any) =>
+        (r.type === 'redeem_discount' || r.type === 'redeem') && Number(r.points) < 0
+    );
     const alreadyRestored = rows.some(
       (r: any) =>
         r.type === 'adjust' &&
@@ -932,7 +1113,10 @@ export async function refundLoyaltyPointsForOrderInternal(params: {
     }
 
     // 2. Reverse earned purchase points if credited and not yet reversed
-    const earnTx = rows.find((r: any) => r.type === 'earn_purchase' && Number(r.points) > 0);
+    const earnTx = rows.find(
+      (r: any) =>
+        (r.type === 'earn_purchase' || r.type === 'earn') && Number(r.points) > 0
+    );
     const alreadyReversed = rows.some(
       (r: any) =>
         r.type === 'adjust' &&
@@ -962,7 +1146,7 @@ export async function refundLoyaltyPointsForOrderInternal(params: {
           .eq('id', earnTx.user_id);
 
         if (!updErr && deducted > 0) {
-          await supabaseAdmin.from('loyalty_transactions').insert({
+          await insertLoyaltyTransactionSafe({
             user_id: earnTx.user_id,
             points: -deducted,
             type: 'adjust',
@@ -1384,10 +1568,9 @@ export async function reconcileLoyaltyProgramInternal(): Promise<ReconcileLoyalt
 
         if (txTable && typeof txTable.select === 'function') {
           const { data: purchaseTxs } = await txTable
-            .select('order_id')
-            .eq('type', 'earn_purchase');
+            .select('order_id, type');
           for (const tx of Array.isArray(purchaseTxs) ? purchaseTxs : []) {
-            if (tx?.order_id) {
+            if (tx?.order_id && (tx.type === 'earn_purchase' || tx.type === 'earn')) {
               creditedOrderIds.add(String(tx.order_id));
             }
           }
@@ -1467,12 +1650,26 @@ export async function reconcileLoyaltyProgramInternal(): Promise<ReconcileLoyalt
         const lifetimeEarned = earnedByUser.get(String(p.id)) || 0;
         const expectedTier = calculateTierFromPoints(Math.max(lifetimeEarned, currentPoints), liveTiers);
         if (p.loyalty_tier !== expectedTier) {
-          const { error: updErr } = await profTable
+          let { error: updErr } = await profTable
             .update({
               loyalty_tier: expectedTier,
               updated_at: nowIso,
             })
             .eq('id', p.id);
+          if (updErr && isLoyaltyTierConstraintError(updErr.message)) {
+            const legacyTier = toDbCompatibleTier(expectedTier);
+            if (p.loyalty_tier !== legacyTier) {
+              const retryRes = await profTable
+                .update({
+                  loyalty_tier: legacyTier,
+                  updated_at: nowIso,
+                })
+                .eq('id', p.id);
+              updErr = retryRes.error;
+            } else {
+              updErr = { message: 'Already at DB-compatible tier' };
+            }
+          }
           if (!updErr) {
             syncedTiers += 1;
           }
