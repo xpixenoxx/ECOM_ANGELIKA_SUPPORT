@@ -7,6 +7,7 @@ export interface NavItemEdit {
 
 export interface HeroImageSlide {
   url: string;
+  mobileUrl?: string;
   alt?: string;
   headline?: string;
   headlineHighlight?: string;
@@ -17,6 +18,23 @@ export interface HeroImageSlide {
   primaryCtaLink?: string;
   secondaryCtaText?: string;
   secondaryCtaLink?: string;
+}
+
+export const DEFAULT_MOBILE_HERO_MAP: Record<string, string> = {
+  '/images/hero-mauve-saree.jpg': '/images/hero-mobile-mauve-saree.webp',
+  '/images/hero-banner-luxury.jpg': '/images/hero-mobile-gold-saree.webp',
+  '/images/hero-new-couture.jpg': '/images/hero-mobile-royal-couture.webp',
+  '/images/hero-bg.jpg': '/images/hero-mobile-royal-couture.webp',
+};
+
+export function resolveMobileHeroUrl(slide?: { url?: string; mobileUrl?: string } | null): string | undefined {
+  if (!slide) return undefined;
+  if (typeof slide.mobileUrl === 'string') {
+    const trimmed = slide.mobileUrl.trim();
+    return trimmed ? trimmed : undefined;
+  }
+  const desktopUrl = typeof slide.url === 'string' ? slide.url.trim() : '';
+  return desktopUrl ? DEFAULT_MOBILE_HERO_MAP[desktopUrl] : undefined;
 }
 
 export interface HomepageHeroData {
@@ -85,14 +103,17 @@ export const defaultHeroData: HomepageHeroData = {
   backgroundImages: [
     {
       url: '/images/hero-mauve-saree.jpg',
+      mobileUrl: '/images/hero-mobile-mauve-saree.webp',
       alt: 'Artisanal Mauve Saree Drape',
     },
     {
       url: '/images/hero-new-couture.jpg',
+      mobileUrl: '/images/hero-mobile-royal-couture.webp',
       alt: 'Royal Festive Silks Collection',
     },
     {
       url: '/images/hero-banner-luxury.jpg',
+      mobileUrl: '/images/hero-mobile-gold-saree.webp',
       alt: 'Handcrafted Heritage Couture',
     },
     {

@@ -15,6 +15,7 @@ import {
   HeroImageSlide,
   defaultHeroData,
   NavItemEdit,
+  resolveMobileHeroUrl,
 } from '@/lib/actions/homepage-hero-types';
 
 interface HomepageHeroEditorProps {
@@ -29,6 +30,12 @@ const PRESET_BACKGROUND_IMAGES = [
   { label: 'Artisanal Drape', url: '/images/hero-bg.jpg' },
   { label: 'Regal Sarees', url: '/images/cat-sarees.jpg' },
   { label: 'Bridal Lehengas', url: '/images/cat-lehengas.jpg' },
+];
+
+const PRESET_MOBILE_IMAGES = [
+  { label: 'Mobile Mauve Saree (3:4)', url: '/images/hero-mobile-mauve-saree.webp' },
+  { label: 'Mobile Gold Saree (3:4)', url: '/images/hero-mobile-gold-saree.webp' },
+  { label: 'Mobile Royal Couture (3:4)', url: '/images/hero-mobile-royal-couture.webp' },
 ];
 
 const PRESET_LOGOS = [
@@ -102,6 +109,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
   // File upload state
   const [uploadingTarget, setUploadingTarget] = useState<'hero' | 'logo' | null>(null);
+  const [uploadingMobileSlide, setUploadingMobileSlide] = useState<number | null>(null);
   const [uploadMessage, setUploadMessage] = useState<{ target: 'hero' | 'logo'; text: string; error?: boolean } | null>(null);
 
   // Load existing data via Edge API route (avoids Next-Action skew/Edge Server Action issues)
@@ -240,11 +248,18 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
     try {
       const cleanedSlides = (formData.backgroundImages || [])
         .filter((slide) => slide?.url)
-        .map((slide) => ({
-          url: slide.url,
-          ...(slide.alt ? { alt: slide.alt } : {}),
-          ...(slide.textAlignment ? { textAlignment: slide.textAlignment } : {}),
-        }));
+        .map((slide) => {
+          const effectiveMobileUrl =
+            typeof slide.mobileUrl === 'string'
+              ? slide.mobileUrl.trim()
+              : resolveMobileHeroUrl(slide);
+          return {
+            url: slide.url,
+            ...(typeof effectiveMobileUrl === 'string' ? { mobileUrl: effectiveMobileUrl } : {}),
+            ...(slide.alt ? { alt: slide.alt } : {}),
+            ...(slide.textAlignment ? { textAlignment: slide.textAlignment } : {}),
+          };
+        });
       const payload: HomepageHeroData = {
         ...formData,
         backgroundImages: cleanedSlides.length > 0 ? cleanedSlides : formData.backgroundImages,
@@ -538,6 +553,42 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
           updateHeroImages(updated);
         };
 
+        const handleSlideMobileUpload = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          setUploadingMobileSlide(idx);
+          setUploadMessage(null);
+          try {
+            const body = new FormData();
+            body.append('file', file);
+            body.append('target', 'hero-mobile');
+            const res = await fetch('/api/admin/content/upload', { method: 'POST', body });
+            const data = await res.json().catch(() => null);
+            if (res.ok && data?.success && data?.url) {
+              handleUpdateSlide(idx, 'mobileUrl', data.url);
+              setUploadMessage({
+                target: 'hero',
+                text: `✓ Uploaded mobile hero image "${file.name}" for Slide ${idx + 1}!`,
+              });
+            } else {
+              setUploadMessage({
+                target: 'hero',
+                text: data?.error || 'Mobile image upload failed',
+                error: true,
+              });
+            }
+          } catch (err: any) {
+            setUploadMessage({
+              target: 'hero',
+              text: err?.message || 'Error uploading mobile image',
+              error: true,
+            });
+          } finally {
+            setUploadingMobileSlide(null);
+            e.target.value = '';
+          }
+        };
+
         const handleRemoveSlide = (idx: number) => {
           if (heroImagesList.length <= 1) return;
           const updated = heroImagesList.filter((_, i) => i !== idx);
@@ -753,6 +804,96 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                             </button>
                           ))}
                         </div>
+                      </div>
+
+                      {/* Optional Mobile-Optimized Vertical Image (3:4 Portrait) */}
+                      <div className="pt-2 border-t border-dashed border-[var(--color-whisper)] space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[var(--color-ink)]">
+                            Mobile View Image (3:4 Portrait WebP, optional)
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="file"
+                              id={`hero-mobile-upload-${idx}`}
+                              accept="image/webp,image/png,image/jpeg,image/avif"
+                              className="hidden"
+                              onChange={(e) => handleSlideMobileUpload(e, idx)}
+                            />
+                            <label
+                              htmlFor={`hero-mobile-upload-${idx}`}
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer transition-colors',
+                                uploadingMobileSlide === idx
+                                  ? 'bg-zinc-100 text-zinc-500 border-zinc-200 cursor-not-allowed'
+                                  : 'bg-[var(--color-snow)] hover:bg-[var(--color-gold-light)] text-[var(--color-ink)] border-[var(--color-whisper)]'
+                              )}
+                            >
+                              <Upload className="w-3 h-3" />
+                              <span>{uploadingMobileSlide === idx ? 'Uploading...' : 'Upload Mobile Image'}</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {(() => {
+                          const displayMobileUrl =
+                            typeof img.mobileUrl === 'string'
+                              ? img.mobileUrl
+                              : resolveMobileHeroUrl(img) || '';
+                          return (
+                            <div className="flex items-start gap-3">
+                              <div className="relative w-14 h-[74px] shrink-0 rounded-md overflow-hidden border border-[var(--color-whisper)] bg-zinc-900">
+                                {displayMobileUrl ? (
+                                  <Image
+                                    src={displayMobileUrl}
+                                    alt={`${img.alt || `Slide ${idx + 1}`} mobile preview`}
+                                    fill
+                                    className="object-cover object-top"
+                                    unoptimized
+                                  />
+                                ) : (
+                                  <div className="h-full flex items-center justify-center text-[9px] text-center px-1 text-zinc-400">
+                                    Uses desktop
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex-1 space-y-1.5">
+                                <Input
+                                  label={`Slide ${idx + 1} Mobile Image URL`}
+                                  value={displayMobileUrl}
+                                  onChange={(e) => handleUpdateSlide(idx, 'mobileUrl', e.target.value)}
+                                  placeholder="/images/hero-mobile-mauve-saree.webp (leave empty to use desktop image)"
+                                />
+                                <div className="flex flex-wrap gap-1.5">
+                                  {PRESET_MOBILE_IMAGES.map((preset) => (
+                                    <button
+                                      key={preset.url}
+                                      type="button"
+                                      onClick={() => handleUpdateSlide(idx, 'mobileUrl', preset.url)}
+                                      className={cn(
+                                        'px-2 py-0.5 text-[11px] rounded border transition-all',
+                                        displayMobileUrl === preset.url
+                                          ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] font-semibold text-[var(--color-ink)]'
+                                          : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:border-gray-400'
+                                      )}
+                                    >
+                                      {preset.label}
+                                    </button>
+                                  ))}
+                                  {displayMobileUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateSlide(idx, 'mobileUrl', '')}
+                                      className="px-2 py-0.5 text-[11px] rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                    >
+                                      Clear Mobile Override
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

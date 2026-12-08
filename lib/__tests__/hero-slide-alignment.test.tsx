@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import HomePageClient from '@/app/(store)/HomePageClient';
-import type { HomepageHeroData } from '@/lib/actions/homepage-hero-types';
+import { resolveMobileHeroUrl, type HomepageHeroData } from '@/lib/actions/homepage-hero-types';
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => (
@@ -87,6 +87,9 @@ describe('HomePageClient Hero Slide Alignment & Text Visibility', () => {
     );
 
     const getHeroTextBlock = () => container.querySelector('[data-hero-alignment]') as HTMLElement | null;
+    const heroSection = container.querySelector('section');
+    expect(heroSection?.className).toContain('items-end');
+    expect(heroSection?.className).toContain('md:items-center');
 
     // Slide 1 (initial): left-aligned, immediately visible without entrance delay
     expect(screen.getByText('Grace in')).toBeInTheDocument();
@@ -123,5 +126,41 @@ describe('HomePageClient Hero Slide Alignment & Text Visibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go to slide 2' }));
     expect(screen.getByText('Grace in')).toBeInTheDocument();
     expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('right');
+  });
+
+  it('renders responsive <picture> mobile sources when mobileUrl or default mobile mapping exists', () => {
+    const { container } = render(
+      <HomePageClient
+        vidhyasPicks={[]}
+        newArrivals={[]}
+        looks={[]}
+        heroData={{
+          ...multiAlignmentHeroData,
+          backgroundImages: [
+            { url: '/images/hero-mauve-saree.jpg', alt: 'Slide 1', textAlignment: 'left' },
+            {
+              url: '/images/hero-banner-luxury.jpg',
+              mobileUrl: '/images/custom-mobile.webp',
+              alt: 'Slide 2',
+              textAlignment: 'right',
+            },
+            { url: '/images/cat-sarees.jpg', mobileUrl: '', alt: 'Slide 3', textAlignment: 'center' },
+          ],
+        }}
+      />
+    );
+
+    const sources = Array.from(container.querySelectorAll('section picture source'));
+    expect(sources.map((s) => s.getAttribute('srcset'))).toEqual([
+      '/images/hero-mobile-mauve-saree.webp',
+      '/images/custom-mobile.webp',
+    ]);
+    expect(sources.every((s) => s.getAttribute('media') === '(max-width: 767px)')).toBe(true);
+
+    // Explicitly cleared mobileUrl falls back to desktop URL on all viewports
+    expect(resolveMobileHeroUrl({ url: '/images/hero-mauve-saree.jpg' })).toBe(
+      '/images/hero-mobile-mauve-saree.webp'
+    );
+    expect(resolveMobileHeroUrl({ url: '/images/hero-mauve-saree.jpg', mobileUrl: '' })).toBeUndefined();
   });
 });

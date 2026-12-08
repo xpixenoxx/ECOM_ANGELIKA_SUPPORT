@@ -19,7 +19,8 @@ import { CoutureAssurancesStrip } from '@/components/composite/CoutureAssurances
 import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { HomepageProductCard, LookData } from '@/lib/actions/homepage-types';
-import type { HomepageHeroData } from '@/lib/actions/homepage-hero-types';
+import type { HomepageHeroData, HeroImageSlide } from '@/lib/actions/homepage-hero-types';
+import { resolveMobileHeroUrl } from '@/lib/actions/homepage-hero-types';
 import type { SiteContent } from '@/lib/actions/site-content-types';
 import { mergeSyncedBrandStoryContent } from '@/lib/utils/about-sync';
 import type { Database } from '@/types/database';
@@ -463,31 +464,49 @@ export default function HomePageClient({
   return (
     <div className="bg-[var(--color-sand)] text-[var(--color-ink)]">
       {/* Hero Section */}
-      <section className="relative min-h-[580px] md:min-h-[660px] lg:min-h-[720px] max-h-[820px] flex items-center overflow-hidden mb-[10px]" style={{ marginBottom: '10px' }}>
-        {heroImages.map((img: { url: string; alt?: string }, idx: number) => (
-          <div
-            key={img.url + idx}
-            className={cn(
-              "absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
-              idx === safeActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
-            )}
-          >
-            <Image
-              src={img.url}
-              alt={img.alt || heroBgAlt}
-              fill
-              priority={idx === 0}
-              quality={100}
-              unoptimized
-              className="object-cover object-left"
-              sizes="100vw"
-            />
-          </div>
-        ))}
+      <section className="relative min-h-[600px] sm:min-h-[640px] md:min-h-[660px] lg:min-h-[720px] max-h-[820px] flex items-end md:items-center overflow-hidden mb-[10px]" style={{ marginBottom: '10px' }}>
+        {heroImages.map((img: HeroImageSlide, idx: number) => {
+          const mobileUrl = resolveMobileHeroUrl(img);
+          return (
+            <div
+              key={img.url + idx}
+              className={cn(
+                "absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
+                idx === safeActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+              )}
+            >
+              {mobileUrl && mobileUrl !== img.url ? (
+                <picture className="block w-full h-full">
+                  <source media="(max-width: 767px)" srcSet={mobileUrl} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={img.url}
+                    alt={img.alt || heroBgAlt}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    decoding={idx === 0 ? 'sync' : 'async'}
+                    fetchPriority={idx === 0 ? 'high' : undefined}
+                    className="w-full h-full object-cover object-top md:object-left"
+                  />
+                </picture>
+              ) : (
+                <Image
+                  src={img.url}
+                  alt={img.alt || heroBgAlt}
+                  fill
+                  priority={idx === 0}
+                  quality={100}
+                  unoptimized
+                  className="object-cover object-left"
+                  sizes="100vw"
+                />
+              )}
+            </div>
+          );
+        })}
 
         {/* Minimalist Carousel Slide Indicators */}
         {heroImages.length > 1 && (
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20">
+          <div className="absolute bottom-4 md:bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20">
             {heroImages.map((_: { url: string; alt?: string }, dotIdx: number) => (
               <button
                 key={dotIdx}
@@ -536,44 +555,44 @@ export default function HomePageClient({
                 currentAlignment === 'right' ? "opacity-100" : "opacity-0"
               )}
             />
-            <div className="md:hidden absolute inset-0 bg-black/50 z-[1] pointer-events-none" />
+            <div className="md:hidden absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 via-45% to-transparent z-[1] pointer-events-none" />
           </>
         )}
 
         {hasAnyText && (
           <div
             className={cn(
-              "relative z-10 container-custom px-6 sm:px-10 py-16 md:py-24 flex w-full",
+              "relative z-10 container-custom px-5 sm:px-10 pt-44 pb-16 md:py-24 flex w-full justify-start text-left",
               currentAlignment === 'left'
-                ? "justify-start text-left"
+                ? "md:justify-start md:text-left"
                 : currentAlignment === 'center'
-                  ? "justify-center text-center"
-                  : "justify-end text-left md:text-right"
+                  ? "md:justify-center md:text-center"
+                  : "md:justify-end md:text-right"
             )}
           >
             <div
               key={currentAlignment}
               data-hero-alignment={currentAlignment}
               className={cn(
-                "max-w-lg lg:max-w-xl flex flex-col",
+                "max-w-[92%] sm:max-w-lg lg:max-w-xl flex flex-col text-left mr-auto items-start",
                 hasSlideChanged && "hero-text-enter",
                 currentAlignment === 'left'
-                  ? "text-left mr-auto items-start"
+                  ? "md:text-left md:mr-auto md:items-start"
                   : currentAlignment === 'center'
-                    ? "text-center mx-auto items-center"
-                    : "text-left md:text-right ml-auto items-start md:items-end"
+                    ? "md:text-center md:mx-auto md:items-center"
+                    : "md:text-right md:ml-auto md:mr-0 md:items-end"
               )}
             >
                 {/* Optional Top Brand Signature Badge */}
                 {showBadge && (badgeText || badgeTagline) && (
                   <div
                     className={cn(
-                      "mb-4 flex flex-col gap-0.5",
+                      "mb-2.5 md:mb-4 flex flex-col gap-0.5 items-start text-left",
                       currentAlignment === 'left'
-                        ? "items-start text-left"
+                        ? "md:items-start md:text-left"
                         : currentAlignment === 'center'
-                          ? "items-center text-center"
-                          : "items-start md:items-end text-left md:text-right"
+                          ? "md:items-center md:text-center"
+                          : "md:items-end md:text-right"
                     )}
                   >
                     {badgeText && (
@@ -600,15 +619,15 @@ export default function HomePageClient({
                 {(currentHeadlinePrimary || currentHeadlineHighlight) && (
                   <div
                     className={cn(
-                      "flex flex-col gap-1 mb-6",
+                      "flex flex-col gap-1 mb-2.5 md:mb-6 items-start text-left",
                       currentAlignment === 'left'
-                        ? "items-start text-left"
+                        ? "md:items-start md:text-left"
                         : currentAlignment === 'center'
-                          ? "items-center text-center"
-                          : "items-start md:items-end text-left md:text-right"
+                          ? "md:items-center md:text-center"
+                          : "md:items-end md:text-right"
                     )}
                   >
-                    <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
+                    <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl text-white font-medium tracking-tight leading-[1.12] drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]">
                       {currentHeadlinePrimary && (
                         <span className="text-white font-semibold">{currentHeadlinePrimary}</span>
                       )}{' '}
@@ -626,8 +645,8 @@ export default function HomePageClient({
                   <p
                     style={{ color: '#FAF6F0' }}
                     className={cn(
-                      "text-[#FAF6F0] text-sm sm:text-base md:text-[17px] leading-relaxed mb-8 max-w-lg font-sans font-normal tracking-wide whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
-                      currentAlignment === 'center' && "mx-auto"
+                      "text-[#FAF6F0] text-xs sm:text-base md:text-[17px] leading-snug sm:leading-relaxed mb-4 md:mb-8 max-w-md sm:max-w-lg font-sans font-normal tracking-wide whitespace-pre-line drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]",
+                      currentAlignment === 'center' && "md:mx-auto"
                     )}
                   >
                     {currentSubtitle}
@@ -638,18 +657,18 @@ export default function HomePageClient({
                 {(currentPrimaryCtaText || currentSecondaryCtaText) && (
                   <div
                     className={cn(
-                      "flex flex-wrap items-center gap-3.5 pt-2",
+                      "flex flex-wrap items-center gap-2.5 sm:gap-3.5 pt-1 md:pt-2 justify-start",
                       currentAlignment === 'left'
-                        ? "justify-start"
+                        ? "md:justify-start"
                         : currentAlignment === 'center'
-                          ? "justify-center"
-                          : "justify-start md:justify-end"
+                          ? "md:justify-center"
+                          : "md:justify-end"
                     )}
                   >
                     {currentPrimaryCtaText && (
                       <Link
                         href={currentPrimaryCtaLink}
-                        className="group relative inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-white bg-[#1A1A1A] hover:bg-black active:scale-[0.98] border border-white/30 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer"
+                        className="group relative inline-flex items-center justify-center px-5 py-2.5 sm:px-7 sm:py-3.5 text-[11px] sm:text-xs uppercase tracking-[0.18em] sm:tracking-[0.2em] font-semibold text-white bg-[#1A1A1A] hover:bg-black active:scale-[0.98] border border-white/30 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer"
                       >
                         <span className="text-white font-medium">{currentPrimaryCtaText}</span>
                         <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-300 text-white">&rarr;</span>
@@ -658,7 +677,7 @@ export default function HomePageClient({
                     {currentSecondaryCtaText && (
                       <Link
                         href={currentSecondaryCtaLink}
-                        className="group inline-flex items-center justify-center px-7 py-3.5 text-xs uppercase tracking-[0.2em] font-semibold text-white border-2 border-white bg-transparent hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
+                        className="group inline-flex items-center justify-center px-5 py-2.5 sm:px-7 sm:py-3.5 text-[11px] sm:text-xs uppercase tracking-[0.18em] sm:tracking-[0.2em] font-semibold text-white border-2 border-white bg-transparent hover:bg-white hover:text-[#111111] active:scale-[0.98] transition-all duration-300 backdrop-blur-xs drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)] cursor-pointer"
                       >
                         <span className="transition-colors duration-300 group-hover:text-[#111111]">
                           {currentSecondaryCtaText}
@@ -672,7 +691,7 @@ export default function HomePageClient({
         )}
 
         <motion.div
-          className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce-subtle z-10"
+          className="hidden md:block absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce-subtle z-10"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 1, duration: 1 }}

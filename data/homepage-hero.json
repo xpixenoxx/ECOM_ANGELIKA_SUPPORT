@@ -65,14 +65,17 @@
   "backgroundImages": [
     {
       "url": "/images/hero-mauve-saree.jpg",
+      "mobileUrl": "/images/hero-mobile-mauve-saree.webp",
       "alt": "Artisanal Mauve Saree Drape"
     },
     {
       "url": "/images/hero-new-couture.jpg",
+      "mobileUrl": "/images/hero-mobile-royal-couture.webp",
       "alt": "Royal Festive Silks Collection"
     },
     {
       "url": "/images/hero-banner-luxury.jpg",
+      "mobileUrl": "/images/hero-mobile-gold-saree.webp",
       "alt": "Handcrafted Heritage Couture"
     },
     {

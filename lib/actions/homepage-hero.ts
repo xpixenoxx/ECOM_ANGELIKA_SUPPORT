@@ -155,9 +155,21 @@ export async function getHomepageHeroData(): Promise<HomepageHeroData> {
   // Ensure default multiple slides if backgroundImages is empty
   if (!Array.isArray(heroData.backgroundImages) || heroData.backgroundImages.length === 0) {
     heroData.backgroundImages = [
-      { url: heroData.backgroundImage || '/images/hero-mauve-saree.jpg', alt: heroData.backgroundImageAlt || 'Hero Slide 1' },
-      { url: '/images/hero-new-couture.jpg', alt: 'Royal Festive Silks Collection' },
-      { url: '/images/hero-banner-luxury.jpg', alt: 'Handcrafted Heritage Couture' },
+      {
+        url: heroData.backgroundImage || '/images/hero-mauve-saree.jpg',
+        mobileUrl: '/images/hero-mobile-mauve-saree.webp',
+        alt: heroData.backgroundImageAlt || 'Hero Slide 1',
+      },
+      {
+        url: '/images/hero-new-couture.jpg',
+        mobileUrl: '/images/hero-mobile-royal-couture.webp',
+        alt: 'Royal Festive Silks Collection',
+      },
+      {
+        url: '/images/hero-banner-luxury.jpg',
+        mobileUrl: '/images/hero-mobile-gold-saree.webp',
+        alt: 'Handcrafted Heritage Couture',
+      },
       { url: '/images/cat-sarees.jpg', alt: 'Regal Saree Ensembles' },
     ];
   }
@@ -201,6 +213,9 @@ export async function saveHomepageHeroData(
         if (img?.url && !SafeUrlOrPathSchema.safeParse(img.url).success) {
           return { success: false, error: `Invalid or unsafe image URL: ${img.url}` };
         }
+        if (img?.mobileUrl && !SafeUrlOrPathSchema.safeParse(img.mobileUrl).success) {
+          return { success: false, error: `Invalid or unsafe mobile image URL: ${img.mobileUrl}` };
+        }
         if (img?.primaryCtaLink && !SafeUrlOrPathSchema.safeParse(img.primaryCtaLink).success) {
           return { success: false, error: `Invalid or unsafe primary CTA link in slide: ${img.primaryCtaLink}` };
         }
@@ -210,6 +225,7 @@ export async function saveHomepageHeroData(
         if (img?.url) {
           normalizedSlides.push({
             url: img.url,
+            ...(typeof img.mobileUrl === 'string' ? { mobileUrl: img.mobileUrl.trim() } : {}),
             ...(img.alt ? { alt: img.alt } : {}),
             ...(img.textAlignment ? { textAlignment: img.textAlignment } : {}),
           });
