@@ -79,7 +79,8 @@ export function Header({
   const measureContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, profile } = useAuth();
+  const loyaltyPoints = profile?.loyalty_points ?? 0;
   const cart = useCart();
   const { count: rawWishlistCount } = useWishlist();
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -459,6 +460,23 @@ export function Header({
                   />
                 )}
 
+                {user && (
+                  <Link
+                    href="/account/loyalty"
+                    className="p-2 rounded-[var(--radius-md)] text-[var(--color-ink)] hover:bg-[var(--color-whisper)] hover:text-[var(--color-gold)] transition-all duration-200 relative cursor-pointer"
+                    aria-label={`Loyalty wallet, ${loyaltyPoints} points`}
+                  >
+                    <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M20 7H5a2 2 0 0 1 0-4h13v4" />
+                      <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1" />
+                      <path d="M17 14h.01" strokeWidth="2.5" />
+                    </svg>
+                    <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[var(--color-gold)] text-[var(--color-ink)] text-[10px] font-bold flex items-center justify-center leading-none">
+                      {loyaltyPoints > 9999 ? '9999+' : loyaltyPoints}
+                    </span>
+                  </Link>
+                )}
+
                 {showAccount && (
                   <AccountDropdown
                     user={user}
@@ -751,10 +769,10 @@ function CartButton({
         aria-label={`Shopping bag${activeCount > 0 ? `, ${activeCount} items` : ', empty'}`}
         aria-expanded={isCartOpen}
       >
-        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-          <path d="M3 6h18" />
-          <path d="M16 10a4 4 0 0 1 0 8" />
+        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 3.5h2.6l2.2 11h11.2M5.6 7h15.4l-1.9 6.500H7" />
+          <circle cx="9" cy="20" r="1.300" />
+          <circle cx="17" cy="20" r="1.300" />
         </svg>
         {activeCount > 0 && (
           <motion.span

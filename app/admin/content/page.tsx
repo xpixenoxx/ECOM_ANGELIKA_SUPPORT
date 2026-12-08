@@ -39,12 +39,10 @@ import {
 
 // Admin Editors
 import { HomepageHeroEditor } from '@/components/admin/HomepageHeroEditor';
-import { FeaturesStripEditor } from '@/components/admin/FeaturesStripEditor';
 import { CategoryShowcaseEditor } from '@/components/admin/CategoryShowcaseEditor';
 import { NewArrivalsEditor } from '@/components/admin/NewArrivalsEditor';
 import { BrandStoryEditor } from '@/components/admin/BrandStoryEditor';
 import { ShopTheLookEditor } from '@/components/admin/ShopTheLookEditor';
-import { KurtisPageEditor } from '@/components/admin/KurtisPageEditor';
 import { FooterEditor } from '@/components/admin/FooterEditor';
 import { SalePageEditor } from '@/components/admin/SalePageEditor';
 import { PrivacyPolicyPageEditor } from '@/components/admin/PrivacyPolicyPageEditor';
@@ -61,10 +59,6 @@ import { ContactPageEditor } from '@/components/admin/ContactPageEditor';
 import { WholesalePageEditor } from '@/components/admin/WholesalePageEditor';
 import { DesignerVidhyaPageEditor } from '@/components/admin/DesignerVidhyaPageEditor';
 import { VidhyasPicksPageEditor } from '@/components/admin/VidhyasPicksPageEditor';
-import { SalwarsPageEditor } from '@/components/admin/SalwarsPageEditor';
-import { LehengasPageEditor } from '@/components/admin/LehengasPageEditor';
-import { SareesPageEditor } from '@/components/admin/SareesPageEditor';
-import { DupattasPageEditor } from '@/components/admin/DupattasPageEditor';
 import { NewArrivalsPageEditor } from '@/components/admin/NewArrivalsPageEditor';
 import { getAdminBlogPosts, saveAdminBlogPosts, type AdminBlogPost } from '@/lib/actions/site-content';
 
@@ -82,12 +76,6 @@ const homepageSections: ContentSectionMeta[] = [
     label: 'Homepage Hero & Navigation',
     type: 'hero',
     description: 'Header announcement, slide carousels, headlines, and primary CTA buttons',
-  },
-  {
-    id: 'features',
-    label: 'Couture Assurances Strip',
-    type: 'editorial',
-    description: 'Woven silk grid & saree drape wave service bar below hero (bespoke SVG emblems)',
   },
   {
     id: 'categories',
@@ -143,41 +131,6 @@ const staticPagesList: StaticPageMeta[] = [
     path: '/shop',
     category: 'Catalog',
     description: 'Primary public storefront catalog with filterable product grid',
-  },
-  {
-    id: 'kurtis-page',
-    name: 'Kurtis Collection Page',
-    path: '/shop/kurtis',
-    category: 'Catalog',
-    description: 'Dedicated handcrafted Kurtis, tunics, and anarkali showcase',
-  },
-  {
-    id: 'salwars-page',
-    name: 'Salwars Collection Page',
-    path: '/shop/salwars',
-    category: 'Catalog',
-    description: 'Handcrafted Salwar suits, anarkalis, and palazzo ensembles',
-  },
-  {
-    id: 'lehengas-page',
-    name: 'Lehengas Collection Page',
-    path: '/shop/lehengas',
-    category: 'Catalog',
-    description: 'Bridal and festive embroidered lehenga couture showcase',
-  },
-  {
-    id: 'sarees-page',
-    name: 'Sarees Collection Page',
-    path: '/shop/sarees',
-    category: 'Catalog',
-    description: 'Banarasi, Kanjivaram, Chanderi and heirloom silk sarees',
-  },
-  {
-    id: 'dupattas-page',
-    name: 'Dupattas Collection Page',
-    path: '/shop/dupattas',
-    category: 'Catalog',
-    description: 'Artisanal embroidered and woven dupattas and stoles',
   },
   {
     id: 'new-arrivals-page',
@@ -717,17 +670,6 @@ export default function AdminContentPage() {
       );
     }
 
-    if (editingSection === 'features') {
-      return (
-        <Card variant="elevated" padding="lg">
-          <FeaturesStripEditor
-            onCancel={() => setEditingSection(null)}
-            onSaved={() => toast.success('Couture Assurances Strip saved successfully!')}
-          />
-        </Card>
-      );
-    }
-
     if (editingSection === 'categories') {
       return (
         <Card variant="elevated" padding="lg">
@@ -1127,41 +1069,6 @@ export default function AdminContentPage() {
           <ShopPageEditor
             onCancel={() => setEditingStaticPage(null)}
             onSaved={() => toast.success('Shop Page updated successfully!')}
-          />
-        );
-      case 'kurtis-page':
-        return (
-          <KurtisPageEditor
-            onCancel={() => setEditingStaticPage(null)}
-            onSaved={() => toast.success('Kurtis Page updated successfully!')}
-          />
-        );
-      case 'salwars-page':
-        return (
-          <SalwarsPageEditor
-            onCancel={() => setEditingStaticPage(null)}
-            onSaved={() => toast.success('Salwars Page updated successfully!')}
-          />
-        );
-      case 'lehengas-page':
-        return (
-          <LehengasPageEditor
-            onCancel={() => setEditingStaticPage(null)}
-            onSaved={() => toast.success('Lehengas Page updated successfully!')}
-          />
-        );
-      case 'sarees-page':
-        return (
-          <SareesPageEditor
-            onCancel={() => setEditingStaticPage(null)}
-            onSaved={() => toast.success('Sarees Page updated successfully!')}
-          />
-        );
-      case 'dupattas-page':
-        return (
-          <DupattasPageEditor
-            onCancel={() => setEditingStaticPage(null)}
-            onSaved={() => toast.success('Dupattas Page updated successfully!')}
           />
         );
       case 'new-arrivals-page':

@@ -14,8 +14,6 @@ import { StaggerContainer, StaggerItem } from '@/components/animations/Stagger';
 import { ScrollReveal as ScrollRevealAnim } from '@/components/animations/ScrollReveal';
 import { ShopTheLookClient } from '@/app/(store)/components/ShopTheLookClient';
 import { ExploreCollections } from '@/components/composite/ExploreCollections';
-import { CoutureAssurancesStrip } from '@/components/composite/CoutureAssurancesStrip';
-import { StorefrontCouponBanner } from '@/components/composite/StorefrontCouponBanner';
 import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { HomepageProductCard, LookData } from '@/lib/actions/homepage-types';
@@ -713,17 +711,6 @@ export default function HomePageClient({
           </svg>
         </motion.div>
       </section>
-
-      {/* Couture Service Assurances (Woven Silk Grid & Drape Wave Strip) */}
-      <CoutureAssurancesStrip
-        items={activeFeatureItems}
-        eyebrow={siteContent?.features?.eyebrow}
-        showGrid={siteContent?.features?.showGrid !== false}
-        showWaves={siteContent?.features?.showWaves !== false}
-      />
-
-      {/* Available Public & User-Specific Private Boutique Coupons */}
-      <StorefrontCouponBanner />
 
       {/* Explore Collections: Editorial Magazine Grid */}
       <ExploreCollections
