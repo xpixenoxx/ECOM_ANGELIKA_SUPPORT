@@ -2,13 +2,16 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
+import { OPS_ADMIN_ROLES, isAdminRole, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import { sanitizePostgrestSearchTerm } from '@/lib/validators/commerce';
 import {
+  applyLoyaltyPointsMatch,
   awardOrderPurchasePointsInternal,
+  calculateTierFromPoints,
   extractOrderLoyaltyReward,
   getLoyaltyProgramConfig,
+  reconcileLoyaltyProgramInternal,
   resolveLifetimeTierInternal,
   saveLoyaltyProgramConfig,
   settleMaturedPendingOrderLoyaltyPointsInternal,
@@ -22,9 +25,9 @@ import {
   LoyaltyStats,
   CustomerLoyaltyProfile,
   LoyaltyListResult,
-  LoyaltySingleResult,
   LoyaltyMutationResult,
   LoyaltyTransactionType,
+  ReconcileLoyaltyResult,
   LOYALTY_TIERS,
   LOYALTY_TRANSACTION_TYPES,
 } from './loyalty-types';
@@ -50,83 +53,177 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       // Non-fatal stats refresh
     }
 
-    // Get total members
-    const { count: totalMembers } = await supabase
+    const config = await getLoyaltyProgramConfig();
+    const liveTiers = config.tiers || LOYALTY_TIERS;
+
+    // Load all profiles once so admin/staff accounts are cleanly excluded from member metrics
+    const { data: allProfiles } = await supabase
       .from('profiles')
-      .select('*', { count: 'exact', head: true })
-      .neq('role', 'admin');
+      .select('id, role, full_name, email, loyalty_tier, loyalty_points');
 
-    // Get active members (made a purchase in last 90 days)
+    const profileRows = Array.isArray(allProfiles) ? allProfiles : [];
+    const profileById = new Map<string, { full_name: string | null; email: string | null; role: string | null; loyalty_tier: string | null; loyalty_points: number | null }>();
+    const members: Array<{ id: string; loyalty_tier: string | null; loyalty_points: number | null }> = [];
+    const memberIdSet = new Set<string>();
+
+    for (const p of profileRows) {
+      if (!p?.id) continue;
+      const uid = String(p.id);
+      profileById.set(uid, {
+        full_name: p.full_name ?? null,
+        email: p.email ?? null,
+        role: p.role ?? null,
+        loyalty_tier: p.loyalty_tier ?? null,
+        loyalty_points: p.loyalty_points ?? null,
+      });
+      if (!isAdminRole(p.role)) {
+        memberIdSet.add(uid);
+        members.push({
+          id: uid,
+          loyalty_tier: p.loyalty_tier ?? null,
+          loyalty_points: p.loyalty_points ?? null,
+        });
+      }
+    }
+
+    const totalMembers = members.length;
+
+    // Active members in last 90 days (non-cancelled order OR loyalty activity, intersected with non-admin members)
     const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const { data: activeUsers } = await supabase
-      .from('orders')
-      .select('user_id')
-      .gte('created_at', ninetyDaysAgo)
-      .not('user_id', 'is', null);
+    const [{ data: recentOrders }, { data: recentTxUsers }] = await Promise.all([
+      supabase
+        .from('orders')
+        .select('user_id, status')
+        .gte('created_at', ninetyDaysAgo)
+        .not('user_id', 'is', null),
+      supabase
+        .from('loyalty_transactions')
+        .select('user_id')
+        .gte('created_at', ninetyDaysAgo),
+    ]);
 
-    const activeMembers = new Set(activeUsers?.map(o => o.user_id) || []).size;
+    const activeMemberIds = new Set<string>();
+    for (const o of Array.isArray(recentOrders) ? recentOrders : []) {
+      const uid = o?.user_id ? String(o.user_id) : '';
+      const st = String((o as any)?.status || '').toLowerCase();
+      if (uid && memberIdSet.has(uid) && st !== 'cancelled' && st !== 'returned' && st !== 'rto') {
+        activeMemberIds.add(uid);
+      }
+    }
+    for (const t of Array.isArray(recentTxUsers) ? recentTxUsers : []) {
+      const uid = t?.user_id ? String(t.user_id) : '';
+      if (uid && memberIdSet.has(uid)) {
+        activeMemberIds.add(uid);
+      }
+    }
+    const activeMembers = activeMemberIds.size;
 
-    // Get total points issued and redeemed
+    // Scan loyalty ledger cleanly
     const { data: transactions } = await supabase
       .from('loyalty_transactions')
-      .select('points, type');
+      .select('id, user_id, points, type, description, order_id, expires_at, created_at')
+      .order('created_at', { ascending: false })
+      .limit(5000);
 
-    let totalPointsIssued = 0;
-    let totalPointsRedeemed = 0;
-    const tierDistribution: Record<string, number> = {};
+    const txRows = Array.isArray(transactions) ? transactions : [];
+    let rawIssued = 0;
+    let rawReversedEarned = 0;
+    let rawRedeemed = 0;
+    let rawRestoredRedeemed = 0;
+    let pointsExpiringSoon = 0;
+    const lifetimeEarnedByUser = new Map<string, number>();
 
-    if (transactions) {
-      for (const t of transactions) {
-        if (t.points > 0) {
-          totalPointsIssued += t.points;
-        } else {
-          totalPointsRedeemed += Math.abs(t.points);
+    const nowMs = Date.now();
+    const thirtyDaysMs = nowMs + 30 * 24 * 60 * 60 * 1000;
+
+    for (const t of txRows) {
+      const pts = Math.trunc(Number(t?.points || 0));
+      const typeStr = String(t?.type || '');
+      const descStr = String(t?.description || '');
+      const uid = t?.user_id ? String(t.user_id) : '';
+
+      if (pts > 0) {
+        const isRestoredSpend = typeStr === 'adjust' && descStr.includes('Restored loyalty points');
+        if (typeStr.startsWith('earn_') || (typeStr === 'adjust' && !isRestoredSpend)) {
+          rawIssued += pts;
+          if (uid) {
+            lifetimeEarnedByUser.set(uid, (lifetimeEarnedByUser.get(uid) || 0) + pts);
+          }
+        } else if (isRestoredSpend) {
+          rawRestoredRedeemed += pts;
+        }
+
+        if (t?.expires_at) {
+          const expMs = new Date(t.expires_at).getTime();
+          if (Number.isFinite(expMs) && expMs > nowMs && expMs <= thirtyDaysMs) {
+            pointsExpiringSoon += pts;
+          }
+        }
+      } else if (pts < 0) {
+        const absPts = Math.abs(pts);
+        const isReversedEarn = typeStr === 'adjust' && descStr.includes('Reversed earned points');
+        if (typeStr.startsWith('redeem_')) {
+          rawRedeemed += absPts;
+        } else if (isReversedEarn) {
+          rawReversedEarned += absPts;
+          if (uid) {
+            lifetimeEarnedByUser.set(uid, Math.max(0, (lifetimeEarnedByUser.get(uid) || 0) - absPts));
+          }
         }
       }
     }
 
-    // Get tier distribution from profiles
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('loyalty_tier, loyalty_points')
-      .neq('role', 'admin');
+    const totalPointsIssued = Math.max(0, rawIssued - rawReversedEarned);
+    const totalPointsRedeemed = Math.max(0, rawRedeemed - rawRestoredRedeemed);
 
-    if (profiles) {
-      for (const p of profiles) {
-        const tier = p.loyalty_tier || 'bronze';
-        tierDistribution[tier] = (tierDistribution[tier] || 0) + 1;
+    // Tier Distribution computed dynamically against live thresholds & lifetime earned points
+    const tierDistribution: Record<string, number> = {
+      bronze: 0,
+      silver: 0,
+      gold: 0,
+      platinum: 0,
+    };
+    for (const t of liveTiers) {
+      if (!(t.name in tierDistribution)) {
+        tierDistribution[t.name] = 0;
       }
     }
 
-    // Points expiring soon (within 30 days)
-    const thirtyDaysFromNow = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-    const { count: pointsExpiringSoon } = await supabase
-      .from('loyalty_transactions')
-      .select('*', { count: 'exact', head: true })
-      .lt('points', 0)
-      .not('expires_at', 'is', null)
-      .lte('expires_at', thirtyDaysFromNow);
+    let totalCurrentBalance = 0;
+    for (const p of members) {
+      const currentPts = Math.max(0, Math.floor(Number(p.loyalty_points ?? 0)));
+      totalCurrentBalance += currentPts;
+      const lifetimePts = Math.max(lifetimeEarnedByUser.get(p.id) || 0, currentPts);
+      const tier = calculateTierFromPoints(lifetimePts, liveTiers);
+      tierDistribution[tier] = (tierDistribution[tier] || 0) + 1;
+    }
 
-    // Recent transactions
-    const { data: recentTransactions } = await supabase
-      .from('loyalty_transactions')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(10);
-
-    const avgPointsPerMember = totalMembers && totalMembers > 0
-      ? Math.round(totalPointsIssued / totalMembers)
+    const avgPointsPerMember = totalMembers > 0
+      ? Math.round(totalCurrentBalance / totalMembers)
       : 0;
+
+    // Hydrate top 10 recent transactions with profile info so Overview never renders "Unknown"
+    const recentTransactions: LoyaltyTransaction[] = txRows.slice(0, 10).map((tx: any) => {
+      const prof = tx?.user_id ? profileById.get(String(tx.user_id)) : undefined;
+      return {
+        ...tx,
+        profiles: prof
+          ? { full_name: prof.full_name, email: prof.email }
+          : null,
+      };
+    });
 
     // Sum pending purchase points waiting on return/cancellation window
     let pendingOrderPoints = 0;
     try {
       const { data: openOrders } = await supabase
         .from('orders')
-        .select('status, metadata')
+        .select('user_id, status, metadata')
         .not('status', 'in', '("cancelled","returned","rto")')
         .limit(500);
       for (const ord of openOrders || []) {
+        const uid = (ord as any)?.user_id ? String((ord as any).user_id) : '';
+        if (uid && !memberIdSet.has(uid)) continue;
         const reward = extractOrderLoyaltyReward((ord as any)?.metadata);
         if (reward?.status === 'pending') {
           pendingOrderPoints += reward.points;
@@ -137,15 +234,15 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
     }
 
     return {
-      totalMembers: totalMembers || 0,
+      totalMembers,
       activeMembers,
       totalPointsIssued,
       totalPointsRedeemed,
       avgPointsPerMember,
       tierDistribution,
-      pointsExpiringSoon: pointsExpiringSoon || 0,
+      pointsExpiringSoon,
       pendingOrderPoints,
-      recentTransactions: recentTransactions || [],
+      recentTransactions,
     };
   } catch (error) {
     console.error('Get loyalty stats error:', error);
@@ -155,7 +252,7 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       totalPointsIssued: 0,
       totalPointsRedeemed: 0,
       avgPointsPerMember: 0,
-      tierDistribution: {},
+      tierDistribution: { bronze: 0, silver: 0, gold: 0, platinum: 0 },
       pointsExpiringSoon: 0,
       pendingOrderPoints: 0,
       recentTransactions: [],
@@ -164,7 +261,7 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
 }
 
 /**
- * Get loyalty transactions with filters
+ * Get loyalty transactions with filters (including search and inclusive dateTo)
  */
 export async function getLoyaltyTransactions(
   page = 1,
@@ -174,6 +271,7 @@ export async function getLoyaltyTransactions(
     type?: LoyaltyTransactionType;
     dateFrom?: string;
     dateTo?: string;
+    search?: string;
   }
 ): Promise<LoyaltyListResult> {
   try {
@@ -182,6 +280,19 @@ export async function getLoyaltyTransactions(
       return { success: false, error: auth.error || 'Unauthorized' };
     }
     const supabase = supabaseAdmin;
+
+    const cleanSearch = filters?.search ? sanitizePostgrestSearchTerm(filters.search) : '';
+    let matchedUserIds: string[] = [];
+    if (cleanSearch) {
+      const { data: matchedProfiles } = await supabase
+        .from('profiles')
+        .select('id')
+        .or(`full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%`)
+        .limit(100);
+      matchedUserIds = (matchedProfiles || [])
+        .map((p: any) => p?.id)
+        .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0);
+    }
 
     let query = supabase
       .from('loyalty_transactions')
@@ -199,7 +310,17 @@ export async function getLoyaltyTransactions(
       query = query.gte('created_at', filters.dateFrom);
     }
     if (filters?.dateTo) {
-      query = query.lte('created_at', filters.dateTo);
+      const dateToIso = /^\d{4}-\d{2}-\d{2}$/.test(filters.dateTo)
+        ? `${filters.dateTo}T23:59:59.999Z`
+        : filters.dateTo;
+      query = query.lte('created_at', dateToIso);
+    }
+    if (cleanSearch) {
+      if (matchedUserIds.length > 0) {
+        query = query.or(`description.ilike.%${cleanSearch}%,user_id.in.(${matchedUserIds.join(',')})`);
+      } else {
+        query = query.ilike('description', `%${cleanSearch}%`);
+      }
     }
 
     const { data: transactions, error, count } = await query;
@@ -208,9 +329,39 @@ export async function getLoyaltyTransactions(
       return { success: false, error: error.message };
     }
 
+    const rows = Array.isArray(transactions) ? (transactions as LoyaltyTransaction[]) : [];
+    const missingProfileUserIds = Array.from(
+      new Set(
+        rows
+          .filter((tx) => tx?.user_id && !tx.profiles)
+          .map((tx) => String(tx.user_id))
+      )
+    );
+
+    if (missingProfileUserIds.length > 0) {
+      const { data: fallbackProfiles } = await supabase
+        .from('profiles')
+        .select('id, full_name, email')
+        .in('id', missingProfileUserIds);
+      const fallbackMap = new Map<string, { full_name: string | null; email: string | null }>();
+      for (const fp of fallbackProfiles || []) {
+        if (fp?.id) {
+          fallbackMap.set(String(fp.id), {
+            full_name: fp.full_name ?? null,
+            email: fp.email ?? null,
+          });
+        }
+      }
+      for (const tx of rows) {
+        if (!tx.profiles && tx.user_id && fallbackMap.has(tx.user_id)) {
+          tx.profiles = fallbackMap.get(tx.user_id) || null;
+        }
+      }
+    }
+
     return {
       success: true,
-      transactions: transactions || [],
+      transactions: rows,
       total: count || 0,
     };
   } catch (error) {
@@ -321,61 +472,114 @@ export async function addLoyaltyPoints(
     if (!auth.authorized) {
       return { success: false, error: auth.error || 'Unauthorized' };
     }
-    const supabase = supabaseAdmin;
 
-    // Create transaction
+    const delta = Math.trunc(Number(points));
+    if (!Number.isFinite(delta) || delta === 0) {
+      return { success: false, error: 'Points must be a non-zero integer.' };
+    }
+    const cleanDescription = String(description || '').trim().slice(0, 250);
+    if (!cleanDescription) {
+      return { success: false, error: 'Description is required.' };
+    }
+
+    const supabase = supabaseAdmin;
+    let appliedOldPoints = 0;
+    let appliedNewPoints = 0;
+    let appliedOldTier: string | null = null;
+    let updatedOk = false;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: currentProfile, error: readErr } = await supabase
+        .from('profiles')
+        .select('id, loyalty_points, loyalty_tier')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (readErr || !currentProfile) {
+        return { success: false, error: readErr?.message || 'Customer profile not found' };
+      }
+
+      const rawPoints = currentProfile.loyalty_points;
+      const currentPoints = Math.max(0, Math.floor(Number(rawPoints ?? 0)));
+
+      if (delta < 0 && Math.abs(delta) > currentPoints) {
+        return {
+          success: false,
+          error: `Cannot deduct ${Math.abs(delta).toLocaleString('en-IN')} points: customer only has ${currentPoints.toLocaleString('en-IN')} points.`,
+        };
+      }
+
+      const newPoints = currentPoints + delta;
+      const lifetimeTier = await resolveLifetimeTierInternal(userId, newPoints);
+
+      const updateQuery = supabase
+        .from('profiles')
+        .update({
+          loyalty_points: newPoints,
+          loyalty_tier: lifetimeTier,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', userId);
+
+      const { data: updatedProfile, error: updateError } = await applyLoyaltyPointsMatch(
+        updateQuery,
+        rawPoints
+      )
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) {
+        return { success: false, error: updateError.message };
+      }
+      if (updatedProfile) {
+        appliedOldPoints = currentPoints;
+        appliedNewPoints = newPoints;
+        appliedOldTier = currentProfile.loyalty_tier ?? 'bronze';
+        updatedOk = true;
+        break;
+      }
+    }
+
+    if (!updatedOk) {
+      return { success: false, error: 'Concurrent points update detected. Please retry.' };
+    }
+
     const { error: txError } = await supabase
       .from('loyalty_transactions')
       .insert({
         user_id: userId,
-        points,
+        points: delta,
         type,
-        description,
+        description: cleanDescription,
         order_id: orderId || null,
         expires_at: expiresAt || null,
       });
 
     if (txError) {
+      // Compensating rollback so profile balance and transaction ledger stay 100% consistent
+      await supabase
+        .from('profiles')
+        .update({
+          loyalty_points: appliedOldPoints,
+          loyalty_tier: appliedOldTier || 'bronze',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', userId);
       return { success: false, error: txError.message };
-    }
-
-    // Update user's total points atomically with optimistic concurrency & non-negative clamp
-    const { data: currentProfile } = await supabase
-      .from('profiles')
-      .select('loyalty_points')
-      .eq('id', userId)
-      .single();
-
-    const currentPoints = currentProfile?.loyalty_points || 0;
-    const newPoints = Math.max(0, currentPoints + points);
-    const lifetimeTier = await resolveLifetimeTierInternal(userId, newPoints);
-
-    const { data: updatedProfile, error: updateError } = await supabase
-      .from('profiles')
-      .update({
-        loyalty_points: newPoints,
-        loyalty_tier: lifetimeTier,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId)
-      .eq('loyalty_points', currentPoints)
-      .select('id')
-      .maybeSingle();
-
-    if (updateError || !updatedProfile) {
-      return { success: false, error: updateError?.message || 'Concurrent points update detected. Please retry.' };
     }
 
     await logAdminAction({
       actorId: auth.userId,
-      action: points >= 0 ? 'add_loyalty_points' : 'deduct_loyalty_points',
+      action: delta >= 0 ? 'add_loyalty_points' : 'deduct_loyalty_points',
       entityType: 'profile',
       entityId: userId,
-      afterState: { points, type, description, newPoints },
+      afterState: { points: delta, type, description: cleanDescription, newPoints: appliedNewPoints },
     });
 
     safeRevalidatePath('/admin/customers/loyalty');
+    safeRevalidatePath('/admin/customers');
     safeRevalidatePath('/account/loyalty');
+    safeRevalidatePath('/account');
 
     return { success: true };
   } catch (error) {
@@ -390,9 +594,14 @@ export async function addLoyaltyPoints(
 export async function deductLoyaltyPoints(
   userId: string,
   points: number,
-  description: string
+  description: string,
+  type: LoyaltyTransactionType = 'adjust'
 ): Promise<LoyaltyMutationResult> {
-  return addLoyaltyPoints(userId, -Math.abs(points), 'adjust', description);
+  const positivePoints = Math.abs(Math.trunc(Number(points)));
+  if (!Number.isFinite(positivePoints) || positivePoints <= 0) {
+    return { success: false, error: 'Points to deduct must be greater than zero.' };
+  }
+  return addLoyaltyPoints(userId, -positivePoints, type, description);
 }
 
 export async function getLoyaltyProgramConfigAction(): Promise<LoyaltyProgramConfig> {
@@ -499,10 +708,61 @@ export async function getRedemptionRules(): Promise<LoyaltyRedemptionRule[]> {
 }
 
 /**
- * Get all loyalty tiers
+ * Get all loyalty tiers (from live admin config with canonical fallback)
  */
 export async function getLoyaltyTiers(): Promise<LoyaltyTier[]> {
-  return LOYALTY_TIERS;
+  const cfg = await getLoyaltyProgramConfig();
+  return cfg.tiers || LOYALTY_TIERS;
+}
+
+/**
+ * Reconcile pending orders, mature return-window rewards, and stale customer tiers
+ */
+export async function reconcileLoyaltyProgramAction(): Promise<
+  { success: boolean; error?: string } & ReconcileLoyaltyResult
+> {
+  try {
+    const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!auth.authorized) {
+      return {
+        success: false,
+        error: auth.error || 'Unauthorized',
+        backfilledOrders: 0,
+        settledOrders: 0,
+        creditedPoints: 0,
+        voidedOrders: 0,
+        syncedTiers: 0,
+      };
+    }
+
+    const res = await reconcileLoyaltyProgramInternal();
+
+    await logAdminAction({
+      actorId: auth.userId,
+      action: 'reconcile_loyalty_program',
+      entityType: 'loyalty_settings',
+      entityId: 'loyalty_program_settings',
+      afterState: res as unknown as Record<string, any>,
+    });
+
+    safeRevalidatePath('/admin/customers/loyalty');
+    safeRevalidatePath('/admin/customers');
+    safeRevalidatePath('/account/loyalty');
+    safeRevalidatePath('/account');
+
+    return { success: true, ...res };
+  } catch (error: any) {
+    console.error('reconcileLoyaltyProgramAction error:', error);
+    return {
+      success: false,
+      error: error?.message || 'Failed to reconcile loyalty program',
+      backfilledOrders: 0,
+      settledOrders: 0,
+      creditedPoints: 0,
+      voidedOrders: 0,
+      syncedTiers: 0,
+    };
+  }
 }
 
 /**
@@ -580,7 +840,8 @@ export async function redeemLoyaltyPoints(
       .eq('id', targetUserId)
       .single();
 
-    const currentPoints = targetProfile?.loyalty_points || 0;
+    const rawPoints = targetProfile?.loyalty_points;
+    const currentPoints = Math.max(0, Math.floor(Number(rawPoints ?? 0)));
 
     if (currentPoints < rule.pointsRequired) {
       return { success: false, error: 'Insufficient points' };
@@ -593,19 +854,23 @@ export async function redeemLoyaltyPoints(
       }
     }
 
-    // Atomically deduct points using optimistic concurrency (.eq('loyalty_points', currentPoints))
+    // Atomically deduct points using optimistic concurrency (NULL-safe)
     const newPoints = Math.max(0, currentPoints - rule.pointsRequired);
     const lifetimeTier = await resolveLifetimeTierInternal(targetUserId, newPoints);
 
-    const { data: updatedProfile, error: updateError } = await supabaseAdmin
+    const updateQuery = supabaseAdmin
       .from('profiles')
       .update({
         loyalty_points: newPoints,
         loyalty_tier: lifetimeTier,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', targetUserId)
-      .eq('loyalty_points', currentPoints)
+      .eq('id', targetUserId);
+
+    const { data: updatedProfile, error: updateError } = await applyLoyaltyPointsMatch(
+      updateQuery,
+      rawPoints
+    )
       .select('id')
       .maybeSingle();
 

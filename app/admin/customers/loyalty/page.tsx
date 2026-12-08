@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function LoyaltyPage() {
   const [stats, transactions, tiers, config, initialMembers] = await Promise.all([
     getLoyaltyStats(),
-    getLoyaltyTransactions(1, 10),
+    getLoyaltyTransactions(1, 20),
     getLoyaltyTiers(),
     getLoyaltyProgramConfigAction(),
     searchLoyaltyMembers(''),

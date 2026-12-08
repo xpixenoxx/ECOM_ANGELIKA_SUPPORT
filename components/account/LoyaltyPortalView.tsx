@@ -59,15 +59,21 @@ export function LoyaltyPortalView({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [freshVoucher, setFreshVoucher] = useState<RedeemedVoucher | null>(null);
 
-  const handleCopyCode = async (code: string) => {
+  const tiers = loyalty.tiers && loyalty.tiers.length > 0 ? loyalty.tiers : LOYALTY_TIERS;
+
+  const handleCopyText = async (text: string, successMessage: string) => {
     try {
-      await navigator.clipboard.writeText(code);
-      setCopiedCode(code);
-      toast.success(`Voucher ${code} copied — paste it at checkout!`);
+      await navigator.clipboard.writeText(text);
+      setCopiedCode(text);
+      toast.success(successMessage);
       setTimeout(() => setCopiedCode(null), 2500);
     } catch {
-      toast.error('Please copy the voucher code manually.');
+      toast.error('Please copy it manually.');
     }
+  };
+
+  const handleCopyCode = async (code: string) => {
+    await handleCopyText(code, `Voucher ${code} copied — paste it at checkout!`);
   };
 
   const handleRedeem = async (ruleId: string) => {
@@ -205,12 +211,12 @@ export function LoyaltyPortalView({
             />
           </div>
           <div className="mt-2.5 grid grid-cols-4 gap-2 text-[10px] sm:text-[11px] text-[#A89E90]">
-            {LOYALTY_TIERS.map((tier) => {
-              const reached = loyalty.currentPoints >= tier.minPoints;
+            {tiers.map((tier) => {
+              const reached = Math.max(loyalty.lifetimePointsEarned, loyalty.currentPoints) >= tier.minPoints;
               return (
                 <div
                   key={tier.name}
-                  className={reached ? 'text-[#E6C77A] font-semibold' : 'text-[#8C8275]'}
+                  className={reached ? 'text-[#A4832E] font-semibold' : 'text-[#8C8275]'}
                 >
                   {tier.label} ({tier.minPoints.toLocaleString('en-IN')}+)
                 </div>
@@ -450,20 +456,35 @@ export function LoyaltyPortalView({
                   each time a friend registers with your link or code.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const url =
-                    typeof window !== 'undefined'
-                      ? `${window.location.origin}/register?ref=${encodeURIComponent(loyalty.referralCode || '')}`
-                      : loyalty.referralCode || '';
-                  handleCopyCode(url);
-                }}
-                className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#161310] text-[#FAF6F0] hover:bg-[#2A2520] cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5 text-[#E6C77A]" />
-                Copy Invite Link
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText(
+                      loyalty.referralCode || '',
+                      `Referral code ${loyalty.referralCode} copied!`
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#FFFFFF] text-[#1A1A1A] border border-[#E6D5B0] hover:border-[#C9A84C] cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5 text-[#74590E]" />
+                  Copy Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url =
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/register?ref=${encodeURIComponent(loyalty.referralCode || '')}`
+                        : loyalty.referralCode || '';
+                    handleCopyText(url, 'Referral invite link copied — share it with friends!');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#161310] text-[#FAF6F0] hover:bg-[#2A2520] cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5 text-[#E6C77A]" />
+                  Copy Invite Link
+                </button>
+              </div>
             </div>
           )}
       </section>
@@ -479,7 +500,7 @@ export function LoyaltyPortalView({
           </h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {LOYALTY_TIERS.map((tier) => {
+          {tiers.map((tier) => {
             const isCurrent = loyalty.tierName === tier.name;
             return (
               <div

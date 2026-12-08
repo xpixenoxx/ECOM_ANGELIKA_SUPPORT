@@ -1,7 +1,7 @@
 export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { OPS_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
+import { OPS_ADMIN_ROLES, requireAdminApi } from '@/lib/supabase/admin-auth';
 import {
   getLoyaltyStats,
   getLoyaltyTransactions,
@@ -10,6 +10,7 @@ import {
   getLoyaltyTiers,
   getLoyaltyProgramConfigAction,
   searchLoyaltyMembers,
+  reconcileLoyaltyProgramAction,
 } from '@/lib/actions/loyalty';
 
 export const dynamic = 'force-dynamic';
@@ -28,14 +29,21 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(stats);
       }
       case 'transactions': {
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '20');
+        const page = parseInt(searchParams.get('page') || '1', 10) || 1;
+        const limit = parseInt(searchParams.get('limit') || '20', 10) || 20;
         const userId = searchParams.get('userId') || undefined;
         const type = searchParams.get('type') || undefined;
         const dateFrom = searchParams.get('dateFrom') || undefined;
         const dateTo = searchParams.get('dateTo') || undefined;
+        const search = searchParams.get('search') || undefined;
 
-        const result = await getLoyaltyTransactions(page, limit, { userId, type: type as any, dateFrom, dateTo });
+        const result = await getLoyaltyTransactions(page, limit, {
+          userId,
+          type: type as any,
+          dateFrom,
+          dateTo,
+          search,
+        });
         return NextResponse.json(result);
       }
       case 'earning-rules': {
@@ -93,6 +101,11 @@ export async function POST(request: NextRequest) {
     const { addLoyaltyPoints, deductLoyaltyPoints, updateLoyaltyProgramRulesAction } = await import('@/lib/actions/loyalty');
 
     switch (action) {
+      case 'reconcile': {
+        const res = await reconcileLoyaltyProgramAction();
+        const stats = await getLoyaltyStats();
+        return NextResponse.json({ ...res, stats }, { status: res.success ? 200 : 400 });
+      }
       case 'settle-matured': {
         const { settleMaturedPendingOrderLoyaltyPointsInternal } = await import('@/lib/services/loyalty-engine');
         const res = await settleMaturedPendingOrderLoyaltyPointsInternal();
@@ -104,6 +117,7 @@ export async function POST(request: NextRequest) {
           earningRules: payload?.earningRules,
           redemptionRules: payload?.redemptionRules,
           directCheckoutRedemption: payload?.directCheckoutRedemption,
+          tiers: payload?.tiers,
         });
         return NextResponse.json(result, { status: result.success ? 200 : 400 });
       }
@@ -113,32 +127,14 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
         }
         const result = await addLoyaltyPoints(userId, points, type, description, orderId, expiresAt);
-        if (result.success) {
-          await logAdminAction({
-            actorId: guard.auth.userId,
-            action: 'add_loyalty_points',
-            entityType: 'profile',
-            entityId: userId,
-            afterState: { points, type, description },
-          });
-        }
         return NextResponse.json(result, { status: result.success ? 200 : 400 });
       }
       case 'deduct-points': {
-        const { userId, points, description } = body;
+        const { userId, points, description, type } = body;
         if (!userId || !points || !description) {
           return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
         }
-        const result = await deductLoyaltyPoints(userId, points, description);
-        if (result.success) {
-          await logAdminAction({
-            actorId: guard.auth.userId,
-            action: 'deduct_loyalty_points',
-            entityType: 'profile',
-            entityId: userId,
-            afterState: { points, description },
-          });
-        }
+        const result = await deductLoyaltyPoints(userId, points, description, type || 'adjust');
         return NextResponse.json(result, { status: result.success ? 200 : 400 });
       }
       default:

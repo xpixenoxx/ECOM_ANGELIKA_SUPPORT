@@ -19,10 +19,12 @@ import {
   type DirectCheckoutRedemptionConfig,
   type LoyaltyEarningRule,
   type LoyaltyRedemptionRule,
+  type LoyaltyTier,
   type LoyaltyTransaction,
   type PendingOrderLoyaltyItem,
 } from './loyalty-types';
 import {
+  applyLoyaltyPointsMatch,
   getLoyaltyProgramConfig,
   getPendingOrderLoyaltyForUserInternal,
   settleMaturedPendingOrderLoyaltyPointsInternal,
@@ -84,6 +86,7 @@ export interface CustomerLoyaltySummary {
   earningRules?: LoyaltyEarningRule[];
   redemptionRules?: LoyaltyRedemptionRule[];
   directCheckoutRedemption?: DirectCheckoutRedemptionConfig;
+  tiers?: LoyaltyTier[];
 }
 
 export interface CustomerAccountOverview {
@@ -94,16 +97,19 @@ export interface CustomerAccountOverview {
   circleUpdates: CircleUpdate[];
 }
 
-function resolveTierMetrics(points: number) {
+function resolveTierMetrics(points: number, tiersList: LoyaltyTier[] = LOYALTY_TIERS) {
   const safePoints = Math.max(0, Math.floor(Number(points) || 0));
-  let current = LOYALTY_TIERS[0]!;
-  for (const tier of LOYALTY_TIERS) {
+  const sortedTiers = [...(tiersList && tiersList.length > 0 ? tiersList : LOYALTY_TIERS)].sort(
+    (a, b) => a.minPoints - b.minPoints
+  );
+  let current = sortedTiers[0]!;
+  for (const tier of sortedTiers) {
     if (safePoints >= tier.minPoints) {
       current = tier;
     }
   }
-  const currentIdx = LOYALTY_TIERS.findIndex((t) => t.name === current.name);
-  const next = currentIdx >= 0 && currentIdx < LOYALTY_TIERS.length - 1 ? LOYALTY_TIERS[currentIdx + 1]! : null;
+  const currentIdx = sortedTiers.findIndex((t) => t.name === current.name);
+  const next = currentIdx >= 0 && currentIdx < sortedTiers.length - 1 ? sortedTiers[currentIdx + 1]! : null;
 
   let tierProgress = 100;
   let pointsToNextTier = 0;
@@ -175,6 +181,7 @@ export async function getCustomerAccountOverview(): Promise<CustomerAccountOverv
     earningRules: DEFAULT_EARNING_RULES,
     redemptionRules: DEFAULT_REDEMPTION_RULES,
     directCheckoutRedemption: DEFAULT_DIRECT_CHECKOUT_REDEMPTION,
+    tiers: LOYALTY_TIERS,
   };
 
   try {
@@ -214,6 +221,7 @@ export async function getCustomerAccountOverview(): Promise<CustomerAccountOverv
         earningRules: DEFAULT_EARNING_RULES,
         redemptionRules: DEFAULT_REDEMPTION_RULES,
         directCheckoutRedemption: DEFAULT_DIRECT_CHECKOUT_REDEMPTION,
+        tiers: LOYALTY_TIERS,
       })),
       getPendingOrderLoyaltyForUserInternal(user.id).catch(() => ({
         pendingPoints: 0,
@@ -233,7 +241,8 @@ export async function getCustomerAccountOverview(): Promise<CustomerAccountOverv
       else lifetimePointsRedeemed += Math.abs(tx.points);
     }
 
-    const tierMetrics = resolveTierMetrics(Math.max(lifetimePointsEarned, currentPoints));
+    const activeTiers = programConfig.tiers && programConfig.tiers.length > 0 ? programConfig.tiers : LOYALTY_TIERS;
+    const tierMetrics = resolveTierMetrics(Math.max(lifetimePointsEarned, currentPoints), activeTiers);
 
     // Load status of personal vouchers redeemed by this member
     let vouchers: RedeemedVoucher[] = [];
@@ -305,6 +314,7 @@ export async function getCustomerAccountOverview(): Promise<CustomerAccountOverv
         earningRules: programConfig.earningRules,
         redemptionRules: programConfig.redemptionRules,
         directCheckoutRedemption: programConfig.directCheckoutRedemption,
+        tiers: activeTiers,
       },
       circleUpdates,
     };
@@ -532,7 +542,8 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
       return { success: false, error: 'Unable to load your Angelika Circle balance.' };
     }
 
-    const currentPoints = Math.max(0, Number(profile.loyalty_points || 0));
+    const rawPoints = profile.loyalty_points;
+    const currentPoints = Math.max(0, Number(rawPoints || 0));
     if (currentPoints < rule.pointsRequired) {
       const shortfall = rule.pointsRequired - currentPoints;
       return {
@@ -542,18 +553,24 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
     }
 
     const newPoints = currentPoints - rule.pointsRequired;
-    const preservedTier = profile.loyalty_tier || resolveTierMetrics(currentPoints).tierName;
+    const activeTiers = programConfig?.tiers || LOYALTY_TIERS;
+    const preservedTier =
+      profile.loyalty_tier || resolveTierMetrics(currentPoints, activeTiers).tierName;
 
     // Optimistic concurrency guard: only deduct if points haven't changed concurrently (never demote tier on spend)
-    const { data: updatedProfile, error: deductErr } = await supabaseAdmin
+    const deductQuery = supabaseAdmin
       .from('profiles')
       .update({
         loyalty_points: newPoints,
         loyalty_tier: preservedTier,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', user.id)
-      .eq('loyalty_points', currentPoints)
+      .eq('id', user.id);
+
+    const { data: updatedProfile, error: deductErr } = await applyLoyaltyPointsMatch(
+      deductQuery,
+      rawPoints
+    )
       .select('id, loyalty_points')
       .maybeSingle();
 

@@ -97,11 +97,20 @@ export interface DirectCheckoutRedemptionConfig {
   maxOrderPercent: number;
 }
 
+export interface ReconcileLoyaltyResult {
+  backfilledOrders: number;
+  settledOrders: number;
+  creditedPoints: number;
+  voidedOrders: number;
+  syncedTiers: number;
+}
+
 export interface LoyaltyProgramConfig {
   pointValueInr: number;
   earningRules: LoyaltyEarningRule[];
   redemptionRules: LoyaltyRedemptionRule[];
   directCheckoutRedemption: DirectCheckoutRedemptionConfig;
+  tiers?: LoyaltyTier[];
 }
 
 export const LOYALTY_POINT_VALUE_INR = 1;

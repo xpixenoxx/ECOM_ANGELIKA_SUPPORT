@@ -4,6 +4,7 @@ import { OPS_ADMIN_ROLES, OWNER_ADMIN_ROLES, logAdminAction, requireAdminRole } 
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { UUID_REGEX, sanitizePostgrestSearchTerm, stripHtmlTags } from '@/lib/validators/commerce';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
+import { resolveLifetimeTierInternal } from '@/lib/services/loyalty-engine';
 
 function getAdminDb() {
   return supabaseAdmin;
@@ -247,10 +248,22 @@ export async function updateLoyaltyPoints(id: string, points: number): Promise<{
     return { success: false, error: 'Points must be a valid non-negative number' };
   }
 
+  const targetPoints = Math.floor(points);
+  const { data: currentProfile } = await supabase
+    .from('profiles')
+    .select('loyalty_points')
+    .eq('id', id)
+    .maybeSingle();
+
+  const currentPoints = Math.max(0, Math.floor(Number(currentProfile?.loyalty_points ?? 0)));
+  const delta = targetPoints - currentPoints;
+  const nextTier = await resolveLifetimeTierInternal(id, targetPoints);
+
   const { error } = await supabase
     .from('profiles')
     .update({
-      loyalty_points: Math.floor(points),
+      loyalty_points: targetPoints,
+      loyalty_tier: nextTier,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id);
@@ -260,17 +273,28 @@ export async function updateLoyaltyPoints(id: string, points: number): Promise<{
     return { success: false, error: error.message };
   }
 
+  if (delta !== 0) {
+    await supabase.from('loyalty_transactions').insert({
+      user_id: id,
+      points: delta,
+      type: delta > 0 ? 'earn_manual' : 'adjust',
+      description: 'Admin balance adjustment from customer profile',
+    });
+  }
+
   await logAdminAction({
     actorId: auth.userId,
     action: 'update_loyalty_points',
     entityType: 'profile',
     entityId: id,
-    afterState: { loyalty_points: Math.floor(points) },
+    afterState: { loyalty_points: targetPoints, loyalty_tier: nextTier, delta },
   });
 
   safeRevalidatePath('/admin/customers');
   safeRevalidatePath(`/admin/customers/${id}`);
   safeRevalidatePath('/admin/customers/loyalty');
+  safeRevalidatePath('/account/loyalty');
+  safeRevalidatePath('/account');
   return { success: true, error: null };
 }
 

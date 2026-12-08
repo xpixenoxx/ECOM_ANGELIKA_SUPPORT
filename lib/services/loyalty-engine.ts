@@ -17,9 +17,11 @@ import {
   type LoyaltyEarningRule,
   type LoyaltyProgramConfig,
   type LoyaltyRedemptionRule,
+  type LoyaltyTier,
   type LoyaltyTransactionType,
   type OrderPendingLoyaltyReward,
   type PendingOrderLoyaltyItem,
+  type ReconcileLoyaltyResult,
 } from '@/lib/actions/loyalty-types';
 import type { Json } from '@/types/database';
 
@@ -125,12 +127,28 @@ async function resolveOrderReturnWindowDaysInternal(orderId: string): Promise<nu
   }
 }
 
+export function applyLoyaltyPointsMatch<T>(
+  query: T,
+  rawPoints: number | null | undefined
+): T {
+  const q: any = query;
+  if ((rawPoints === null || rawPoints === undefined) && typeof q?.is === 'function') {
+    return q.is('loyalty_points', null);
+  }
+  const safeVal = Math.max(0, Math.floor(Number(rawPoints ?? 0)));
+  if (typeof q?.eq === 'function') {
+    return q.eq('loyalty_points', safeVal);
+  }
+  return query;
+}
+
 function cloneDefaultConfig(): LoyaltyProgramConfig {
   return {
     pointValueInr: LOYALTY_POINT_VALUE_INR,
     earningRules: DEFAULT_EARNING_RULES.map((r) => ({ ...r })),
     redemptionRules: DEFAULT_REDEMPTION_RULES.map((r) => ({ ...r })),
     directCheckoutRedemption: { ...DEFAULT_DIRECT_CHECKOUT_REDEMPTION },
+    tiers: LOYALTY_TIERS.map((t) => ({ ...t, benefits: [...t.benefits] })),
   };
 }
 
@@ -264,15 +282,77 @@ function sanitizeDirectCheckoutConfig(raw: unknown): DirectCheckoutRedemptionCon
   };
 }
 
-export function calculateTierFromPoints(points: number): string {
+function sanitizeTiers(rawList: unknown): LoyaltyTier[] {
+  const incoming = Array.isArray(rawList) ? rawList : [];
+  const byName = new Map<string, Record<string, any>>();
+  for (const entry of incoming) {
+    if (entry && typeof entry === 'object' && typeof (entry as any)['name'] === 'string') {
+      byName.set(String((entry as any)['name']).trim().toLowerCase(), entry as Record<string, any>);
+    }
+  }
+
+  const mapped = LOYALTY_TIERS.map((def) => {
+    const raw = byName.get(def.name);
+    if (!raw) {
+      return { ...def, benefits: [...def.benefits] };
+    }
+
+    const minPoints =
+      def.name === 'bronze'
+        ? 0
+        : clampInt(raw['minPoints'], def.minPoints, 0, 10_000_000);
+
+    const rawBenefits = Array.isArray(raw['benefits']) ? raw['benefits'] : def.benefits;
+    const cleanBenefits = rawBenefits
+      .map((b: unknown) => (typeof b === 'string' ? b.trim().slice(0, 160) : ''))
+      .filter(Boolean)
+      .slice(0, 10);
+
+    return {
+      name: def.name,
+      label:
+        typeof raw['label'] === 'string' && raw['label'].trim()
+          ? raw['label'].trim().slice(0, 40)
+          : def.label,
+      minPoints,
+      maxPoints: def.maxPoints,
+      benefits: cleanBenefits.length > 0 ? cleanBenefits : [...def.benefits],
+      color:
+        typeof raw['color'] === 'string' && raw['color'].trim()
+          ? raw['color'].trim().slice(0, 60)
+          : def.color,
+      icon:
+        typeof raw['icon'] === 'string' && raw['icon'].trim()
+          ? raw['icon'].trim().slice(0, 16)
+          : def.icon,
+    };
+  });
+
+  mapped.sort((a, b) => a.minPoints - b.minPoints);
+  return mapped.map((tier, idx) => {
+    const nextTier = mapped[idx + 1];
+    return {
+      ...tier,
+      maxPoints: nextTier ? Math.max(tier.minPoints, nextTier.minPoints - 1) : null,
+    };
+  });
+}
+
+export function calculateTierFromPoints(
+  points: number,
+  tiers: LoyaltyTier[] = LOYALTY_TIERS
+): string {
   const safe = Math.max(0, Math.floor(Number(points) || 0));
-  for (let i = LOYALTY_TIERS.length - 1; i >= 0; i--) {
-    const tier = LOYALTY_TIERS[i];
+  const sorted = [...(tiers && tiers.length > 0 ? tiers : LOYALTY_TIERS)].sort(
+    (a, b) => a.minPoints - b.minPoints
+  );
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const tier = sorted[i];
     if (tier && safe >= tier.minPoints) {
       return tier.name;
     }
   }
-  return 'bronze';
+  return sorted[0]?.name || 'bronze';
 }
 
 export async function getLoyaltyProgramConfig(): Promise<LoyaltyProgramConfig> {
@@ -298,6 +378,7 @@ export async function getLoyaltyProgramConfig(): Promise<LoyaltyProgramConfig> {
       earningRules: sanitizeEarningRules(raw['earningRules']),
       redemptionRules: sanitizeRedemptionRules(raw['redemptionRules']),
       directCheckoutRedemption: sanitizeDirectCheckoutConfig(raw['directCheckoutRedemption']),
+      tiers: sanitizeTiers(raw['tiers']),
     };
   } catch {
     return fallback;
@@ -323,6 +404,10 @@ export async function saveLoyaltyProgramConfig(
         input.directCheckoutRedemption !== undefined
           ? sanitizeDirectCheckoutConfig(input.directCheckoutRedemption)
           : current.directCheckoutRedemption,
+      tiers:
+        input.tiers !== undefined
+          ? sanitizeTiers(input.tiers)
+          : sanitizeTiers(current.tiers),
     };
 
     const cbTable: any = supabaseAdmin.from('content_blocks');
@@ -366,8 +451,18 @@ export async function saveLoyaltyProgramConfig(
 
 export async function resolveLifetimeTierInternal(
   userId: string,
-  fallbackPoints: number
+  fallbackPoints: number,
+  tiers?: LoyaltyTier[]
 ): Promise<string> {
+  let effectiveTiers = tiers;
+  if (!effectiveTiers) {
+    try {
+      const cfg = await getLoyaltyProgramConfig();
+      effectiveTiers = cfg.tiers || LOYALTY_TIERS;
+    } catch {
+      effectiveTiers = LOYALTY_TIERS;
+    }
+  }
   try {
     const txTable: any = supabaseAdmin.from('loyalty_transactions');
     if (txTable && typeof txTable.select === 'function') {
@@ -381,13 +476,13 @@ export async function resolveLifetimeTierInternal(
           (sum: number, row: any) => sum + Math.max(0, Number(row?.points || 0)),
           0
         );
-        return calculateTierFromPoints(Math.max(lifetimeEarned, fallbackPoints));
+        return calculateTierFromPoints(Math.max(lifetimeEarned, fallbackPoints), effectiveTiers);
       }
     }
   } catch {
     // Non-fatal in minimal test mocks
   }
-  return calculateTierFromPoints(fallbackPoints);
+  return calculateTierFromPoints(fallbackPoints, effectiveTiers);
 }
 
 export async function creditLoyaltyPointsInternal(params: {
@@ -459,19 +554,21 @@ export async function creditLoyaltyPointsInternal(params: {
         return { success: false, pointsAwarded: 0, error: 'Profile not found' };
       }
 
-      const currentPoints = Math.max(0, Number(prof.loyalty_points ?? 0));
+      const rawPoints = prof.loyalty_points;
+      const currentPoints = Math.max(0, Math.floor(Number(rawPoints ?? 0)));
       const nextPoints = currentPoints + pointsToCredit;
       const lifetimeTier = await resolveLifetimeTierInternal(params.userId, nextPoints);
 
-      const { data: updated, error: updErr } = await supabaseAdmin
+      const updateQuery = supabaseAdmin
         .from('profiles')
         .update({
           loyalty_points: nextPoints,
           loyalty_tier: lifetimeTier,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', params.userId)
-        .eq('loyalty_points', currentPoints)
+        .eq('id', params.userId);
+
+      const { data: updated, error: updErr } = await applyLoyaltyPointsMatch(updateQuery, rawPoints)
         .select('id, loyalty_points')
         .maybeSingle();
 
@@ -699,7 +796,8 @@ export async function reserveLoyaltyPointsForOrderInternal(params: {
         };
       }
 
-      const availableBalance = Math.max(0, Math.floor(Number(profile.loyalty_points ?? 0)));
+      const rawBalance = profile.loyalty_points;
+      const availableBalance = Math.max(0, Math.floor(Number(rawBalance ?? 0)));
       if (availableBalance <= 0) {
         return {
           success: false,
@@ -722,14 +820,15 @@ export async function reserveLoyaltyPointsForOrderInternal(params: {
       }
 
       const nextPoints = availableBalance - pointsToRedeem;
-      const { data: updated, error: updErr } = await supabaseAdmin
+      const updateQuery = supabaseAdmin
         .from('profiles')
         .update({
           loyalty_points: nextPoints,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', params.userId)
-        .eq('loyalty_points', availableBalance)
+        .eq('id', params.userId);
+
+      const { data: updated, error: updErr } = await applyLoyaltyPointsMatch(updateQuery, rawBalance)
         .select('id')
         .maybeSingle();
 
@@ -1245,4 +1344,150 @@ export async function getPendingOrderLoyaltyForUserInternal(userId: string): Pro
   } catch {
     return { pendingPoints: 0, pendingRewards: [] };
   }
+}
+
+/**
+ * Reconciles the loyalty program end-to-end:
+ * A. Backfills pending loyalty rewards on eligible existing orders missing metadata.loyalty_points_reward
+ * B. Settles delivered orders whose return/cancellation window has matured
+ * C. Synchronizes stale DB profile `loyalty_tier` values with the configured tier thresholds
+ */
+export async function reconcileLoyaltyProgramInternal(): Promise<ReconcileLoyaltyResult> {
+  let backfilledOrders = 0;
+  let settledOrders = 0;
+  let creditedPoints = 0;
+  let voidedOrders = 0;
+  let syncedTiers = 0;
+
+  try {
+    const config = await getLoyaltyProgramConfig();
+    const purchaseRule = config.earningRules.find((r) => r.id === 'purchase_base');
+    const liveTiers = config.tiers || LOYALTY_TIERS;
+
+    // A. Backfill eligible orders that were placed before pending loyalty metadata tracking existed
+    if (purchaseRule && purchaseRule.isActive && purchaseRule.pointsPerAmount > 0 && purchaseRule.amount > 0) {
+      const ordersTable: any = supabaseAdmin.from('orders');
+      const txTable: any = supabaseAdmin.from('loyalty_transactions');
+
+      if (ordersTable && typeof ordersTable.select === 'function') {
+        let ordersQuery = ordersTable
+          .select('id, user_id, status, payment_method, payment_status, total_amount, delivered_at, updated_at, created_at, metadata')
+          .order('created_at', { ascending: false })
+          .limit(500);
+
+        if (typeof ordersQuery.not === 'function') {
+          ordersQuery = ordersQuery.not('user_id', 'is', null);
+        }
+
+        const { data: recentOrders } = await ordersQuery;
+        const creditedOrderIds = new Set<string>();
+
+        if (txTable && typeof txTable.select === 'function') {
+          const { data: purchaseTxs } = await txTable
+            .select('order_id')
+            .eq('type', 'earn_purchase');
+          for (const tx of Array.isArray(purchaseTxs) ? purchaseTxs : []) {
+            if (tx?.order_id) {
+              creditedOrderIds.add(String(tx.order_id));
+            }
+          }
+        }
+
+        for (const ord of Array.isArray(recentOrders) ? recentOrders : []) {
+          if (!ord?.id || !ord?.user_id) continue;
+          const st = String(ord.status || '').toLowerCase();
+          if (st === 'cancelled' || st === 'returned' || st === 'rto') continue;
+
+          const totalAmt = Number(ord.total_amount || 0);
+          if (!Number.isFinite(totalAmt) || totalAmt <= 0) continue;
+
+          const pm = String(ord.payment_method || '').toLowerCase();
+          const ps = String(ord.payment_status || '').toLowerCase();
+          const isEligiblePayment = pm === 'cod' || ps === 'paid';
+          if (!isEligiblePayment) continue;
+
+          if (extractOrderLoyaltyReward(ord.metadata)) continue;
+          if (creditedOrderIds.has(String(ord.id))) continue;
+
+          const deliveredAt =
+            st === 'delivered'
+              ? String(ord.delivered_at || ord.updated_at || ord.created_at || new Date().toISOString())
+              : null;
+
+          const res = await recordPendingOrderLoyaltyPointsInternal({
+            orderId: String(ord.id),
+            userId: String(ord.user_id),
+            eligibleAmountInr: totalAmt,
+            deliveredAt,
+          });
+          if (res.success && res.pendingPoints > 0) {
+            backfilledOrders += 1;
+          }
+        }
+      }
+    }
+
+    // B. Settle delivered orders whose return window has matured
+    const settleRes = await settleMaturedPendingOrderLoyaltyPointsInternal();
+    settledOrders = settleRes.settledOrders;
+    creditedPoints = settleRes.creditedPoints;
+    voidedOrders = settleRes.voidedOrders;
+
+    // C. Sync stale DB tiers on non-admin profiles
+    const profTable: any = supabaseAdmin.from('profiles');
+    const txTable: any = supabaseAdmin.from('loyalty_transactions');
+    if (profTable && typeof profTable.select === 'function') {
+      const { data: profiles } = await profTable
+        .select('id, role, loyalty_points, loyalty_tier');
+
+      const earnedByUser = new Map<string, number>();
+      if (txTable && typeof txTable.select === 'function') {
+        const { data: txRows } = await txTable
+          .select('user_id, points, type, description')
+          .gt('points', 0);
+        for (const tx of Array.isArray(txRows) ? txRows : []) {
+          if (!tx?.user_id) continue;
+          const typeStr = String(tx.type || '');
+          const descStr = String(tx.description || '');
+          if (typeStr === 'adjust' && descStr.includes('Restored loyalty points')) {
+            continue;
+          }
+          const uid = String(tx.user_id);
+          earnedByUser.set(uid, (earnedByUser.get(uid) || 0) + Math.max(0, Math.floor(Number(tx.points || 0))));
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      for (const p of Array.isArray(profiles) ? profiles : []) {
+        if (!p?.id) continue;
+        const role = String(p.role || '').toLowerCase();
+        if (role === 'admin' || role === 'manager' || role === 'designer') continue;
+
+        const currentPoints = Math.max(0, Math.floor(Number(p.loyalty_points ?? 0)));
+        const lifetimeEarned = earnedByUser.get(String(p.id)) || 0;
+        const expectedTier = calculateTierFromPoints(Math.max(lifetimeEarned, currentPoints), liveTiers);
+        if (p.loyalty_tier !== expectedTier) {
+          const { error: updErr } = await profTable
+            .update({
+              loyalty_tier: expectedTier,
+              updated_at: nowIso,
+            })
+            .eq('id', p.id);
+          if (!updErr) {
+            syncedTiers += 1;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[reconcileLoyaltyProgramInternal] warning:', err);
+  }
+
+  return {
+    backfilledOrders,
+    settledOrders,
+    creditedPoints,
+    voidedOrders,
+    syncedTiers,
+  };
 }

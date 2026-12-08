@@ -1,34 +1,26 @@
 'use client';
 
-import { useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/Select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell, TableFooter } from '@/components/ui/Table';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/Tabs';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/lib/utils/cn';
 import {
   Users,
-  Award,
   TrendingUp,
-  TrendingDown,
-  ArrowUp,
-  ArrowDown,
   Search,
-  Filter,
   Plus,
   Edit,
   Trash2,
   Download,
-  Eye,
   User,
   Coins,
   Gift,
-  Percent,
   Truck,
   History,
   RefreshCw,
@@ -39,6 +31,7 @@ import { useToast } from '@/components/ui/Toast';
 import type { LoyaltyMemberOption } from '@/lib/actions/loyalty';
 import {
   DEFAULT_DIRECT_CHECKOUT_REDEMPTION,
+  DEFAULT_REDEMPTION_RULES,
   type DirectCheckoutRedemptionConfig,
   type LoyaltyStats,
   type LoyaltyTransaction,
@@ -104,6 +97,36 @@ const TRANSACTION_TYPES: { value: LoyaltyTransactionType; label: string }[] = [
   { value: 'adjust', label: 'Adjustment' },
 ];
 
+const ADD_TRANSACTION_TYPES: { value: LoyaltyTransactionType; label: string }[] = [
+  { value: 'earn_manual', label: 'Earn - Manual Add' },
+  { value: 'earn_purchase', label: 'Earn - Purchase' },
+  { value: 'earn_signup', label: 'Earn - Signup Bonus' },
+  { value: 'earn_review', label: 'Earn - Review' },
+  { value: 'earn_referral', label: 'Earn - Referral' },
+  { value: 'earn_birthday', label: 'Earn - Birthday' },
+  { value: 'earn_social', label: 'Earn - Social Share' },
+  { value: 'adjust', label: 'Adjustment (+)' },
+];
+
+const DEDUCT_TRANSACTION_TYPES: { value: LoyaltyTransactionType; label: string }[] = [
+  { value: 'adjust', label: 'Adjustment (-)' },
+  { value: 'redeem_discount', label: 'Redeem - Discount' },
+  { value: 'redeem_shipping', label: 'Redeem - Free Shipping' },
+  { value: 'redeem_gift', label: 'Redeem - Gift' },
+  { value: 'expire', label: 'Expired' },
+];
+
+const DEFAULT_REDEMPTION_RULE_IDS = new Set(DEFAULT_REDEMPTION_RULES.map((r) => r.id));
+
+function slugifyRewardId(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+  return `${base || 'custom_reward'}_${Date.now().toString(36).slice(-4)}`;
+}
+
 export default function LoyaltyClient({
   initialStats,
   initialTransactions,
@@ -116,11 +139,14 @@ export default function LoyaltyClient({
 }: LoyaltyClientProps) {
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'tiers' | 'earning' | 'redemption'>('overview');
+  const [stats, setStats] = useState<LoyaltyStats>(initialStats);
+  const [tiersState, setTiersState] = useState<LoyaltyTier[]>(tiers);
   const [transactions, setTransactions] = useState(initialTransactions);
   const [totalTransactions, setTotalTransactions] = useState(initialTotal);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(20);
   const [isLoading, setIsLoading] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
 
   const [earningRules, setEarningRules] = useState<LoyaltyEarningRule[]>(initialEarningRules);
   const [redemptionRules, setRedemptionRules] = useState<LoyaltyRedemptionRule[]>(initialRedemptionRules);
@@ -131,6 +157,8 @@ export default function LoyaltyClient({
 
   const [editingEarningRule, setEditingEarningRule] = useState<LoyaltyEarningRule | null>(null);
   const [editingRedemptionRule, setEditingRedemptionRule] = useState<LoyaltyRedemptionRule | null>(null);
+  const [creatingRedemptionRule, setCreatingRedemptionRule] = useState(false);
+  const [editingTier, setEditingTier] = useState<(LoyaltyTier & { benefitsText: string }) | null>(null);
 
   const [members, setMembers] = useState<LoyaltyMemberOption[]>(initialMembers);
   const [memberSearch, setMemberSearch] = useState('');
@@ -155,6 +183,20 @@ export default function LoyaltyClient({
     expiresAt: '',
   });
 
+  const hasMountedFiltersRef = useRef(false);
+  const hasMountedPageRef = useRef(false);
+  const skipNextPageEffectRef = useRef(false);
+
+  const openPointsDialog = useCallback((mode: 'add' | 'deduct' = 'add') => {
+    setPointsDialog({ open: true, mode, userId: '', userName: '' });
+    setPointsForm({
+      points: '',
+      type: mode === 'deduct' ? 'adjust' : 'earn_manual',
+      description: '',
+      expiresAt: '',
+    });
+  }, []);
+
   const handleMemberSearch = useCallback(async (q: string) => {
     setMemberSearch(q);
     setSearchingMembers(true);
@@ -171,45 +213,6 @@ export default function LoyaltyClient({
     }
   }, []);
 
-  const persistRulesConfig = async (next: {
-    earningRules?: LoyaltyEarningRule[];
-    redemptionRules?: LoyaltyRedemptionRule[];
-    directCheckoutRedemption?: DirectCheckoutRedemptionConfig;
-  }, successMsg: string) => {
-    setSavingRules(true);
-    try {
-      const res = await fetch('/api/admin/loyalty', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'save-rules',
-          config: {
-            earningRules: next.earningRules ?? earningRules,
-            redemptionRules: next.redemptionRules ?? redemptionRules,
-            directCheckoutRedemption: next.directCheckoutRedemption ?? directCheckout,
-          },
-        }),
-      });
-      const data = await res.json();
-      if (!data.success || !data.config) {
-        addToast({ title: 'Save Failed', type: 'error', message: data.error || 'Could not update loyalty rules.' });
-        return false;
-      }
-      setEarningRules(data.config.earningRules);
-      setRedemptionRules(data.config.redemptionRules);
-      setDirectCheckout(data.config.directCheckoutRedemption);
-      addToast({ title: 'Rules Saved', type: 'success', message: successMsg });
-      return true;
-    } catch {
-      addToast({ title: 'Error', type: 'error', message: 'Failed to save loyalty rules.' });
-      return false;
-    } finally {
-      setSavingRules(false);
-    }
-  };
-
-  const totalPages = Math.ceil(totalTransactions / pageSize);
-
   const fetchTransactions = useCallback(async (page = 1) => {
     setIsLoading(true);
     try {
@@ -218,6 +221,7 @@ export default function LoyaltyClient({
         page: page.toString(),
         limit: pageSize.toString(),
       });
+      if (filters.search.trim()) params.set('search', filters.search.trim());
       if (filters.type) params.set('type', filters.type);
       if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
       if (filters.dateTo) params.set('dateTo', filters.dateTo);
@@ -236,9 +240,185 @@ export default function LoyaltyClient({
     }
   }, [filters, pageSize, addToast]);
 
+  const refreshLiveLoyaltyState = useCallback(async (targetPage = currentPage) => {
+    try {
+      const params = new URLSearchParams({
+        action: 'transactions',
+        page: targetPage.toString(),
+        limit: pageSize.toString(),
+      });
+      if (filters.search.trim()) params.set('search', filters.search.trim());
+      if (filters.type) params.set('type', filters.type);
+      if (filters.dateFrom) params.set('dateFrom', filters.dateFrom);
+      if (filters.dateTo) params.set('dateTo', filters.dateTo);
+
+      const [statsRes, txRes, membersRes] = await Promise.all([
+        fetch('/api/admin/loyalty?action=stats'),
+        fetch(`/api/admin/loyalty?${params}`),
+        fetch(`/api/admin/loyalty?action=search-members&q=${encodeURIComponent(memberSearch)}`),
+      ]);
+
+      const [statsData, txData, membersData] = await Promise.all([
+        statsRes.json().catch(() => null),
+        txRes.json().catch(() => null),
+        membersRes.json().catch(() => null),
+      ]);
+
+      if (statsData && typeof statsData.totalMembers === 'number') {
+        setStats(statsData);
+      }
+      if (txData?.success) {
+        setTransactions(txData.transactions || []);
+        setTotalTransactions(txData.total || 0);
+      }
+      if (membersData?.success && Array.isArray(membersData.members)) {
+        setMembers(membersData.members);
+      }
+    } catch {
+      // Non-fatal background refresh
+    }
+  }, [currentPage, filters, memberSearch, pageSize]);
+
+  useEffect(() => {
+    if (!hasMountedFiltersRef.current) {
+      hasMountedFiltersRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (currentPage !== 1) {
+        skipNextPageEffectRef.current = true;
+        setCurrentPage(1);
+      }
+      fetchTransactions(1);
+    }, 250);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters]);
+
+  useEffect(() => {
+    if (!hasMountedPageRef.current) {
+      hasMountedPageRef.current = true;
+      return;
+    }
+    if (skipNextPageEffectRef.current) {
+      skipNextPageEffectRef.current = false;
+      return;
+    }
+    fetchTransactions(currentPage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage]);
+
+  const handleReconcile = async () => {
+    setReconciling(true);
+    try {
+      const res = await fetch('/api/admin/loyalty', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reconcile' }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        addToast({
+          title: 'Sync Failed',
+          type: 'error',
+          message: data.error || 'Could not reconcile loyalty points.',
+        });
+        return;
+      }
+      if (data.stats && typeof data.stats.totalMembers === 'number') {
+        setStats(data.stats);
+      }
+      await refreshLiveLoyaltyState(1);
+      if (currentPage !== 1) {
+        skipNextPageEffectRef.current = true;
+        setCurrentPage(1);
+      }
+      addToast({
+        title: 'Loyalty Program Synced',
+        type: 'success',
+        message: `Backfilled ${data.backfilledOrders || 0} orders, settled ${data.settledOrders || 0} rewards (+${(data.creditedPoints || 0).toLocaleString('en-IN')} pts), synced ${data.syncedTiers || 0} tiers.`,
+      });
+    } catch {
+      addToast({ title: 'Error', type: 'error', message: 'Failed to sync loyalty program.' });
+    } finally {
+      setReconciling(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['Date', 'Customer Name', 'Customer Email', 'Type', 'Points', 'Description', 'Order ID', 'Expires At'];
+    const escapeCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = transactions.map((tx) => [
+      tx.created_at,
+      tx.profiles?.full_name || 'Unknown',
+      tx.profiles?.email || '',
+      TRANSACTION_TYPE_LABELS[tx.type as LoyaltyTransactionType] || tx.type,
+      tx.points,
+      tx.description || '',
+      tx.order_id || '',
+      tx.expires_at || '',
+    ]);
+    const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `loyalty-transactions-page-${currentPage}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const persistRulesConfig = async (next: {
+    earningRules?: LoyaltyEarningRule[];
+    redemptionRules?: LoyaltyRedemptionRule[];
+    directCheckoutRedemption?: DirectCheckoutRedemptionConfig;
+    tiers?: LoyaltyTier[];
+  }, successMsg: string) => {
+    setSavingRules(true);
+    try {
+      const res = await fetch('/api/admin/loyalty', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save-rules',
+          config: {
+            earningRules: next.earningRules ?? earningRules,
+            redemptionRules: next.redemptionRules ?? redemptionRules,
+            directCheckoutRedemption: next.directCheckoutRedemption ?? directCheckout,
+            tiers: next.tiers ?? tiersState,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!data.success || !data.config) {
+        addToast({ title: 'Save Failed', type: 'error', message: data.error || 'Could not update loyalty rules.' });
+        return false;
+      }
+      setEarningRules(data.config.earningRules);
+      setRedemptionRules(data.config.redemptionRules);
+      setDirectCheckout(data.config.directCheckoutRedemption);
+      if (Array.isArray(data.config.tiers) && data.config.tiers.length > 0) {
+        setTiersState(data.config.tiers);
+      }
+      await refreshLiveLoyaltyState(currentPage);
+      addToast({ title: 'Rules Saved', type: 'success', message: successMsg });
+      return true;
+    } catch {
+      addToast({ title: 'Error', type: 'error', message: 'Failed to save loyalty rules.' });
+      return false;
+    } finally {
+      setSavingRules(false);
+    }
+  };
+
+  const totalPages = Math.ceil(totalTransactions / pageSize);
+
   const handleAddPoints = async () => {
-    if (!pointsDialog.userId || !pointsForm.points || !pointsForm.description) {
-      addToast({ title: 'Validation Error', type: 'error', message: 'Please fill all required fields' });
+    const parsedPoints = parseInt(pointsForm.points, 10);
+    if (!pointsDialog.userId || !Number.isFinite(parsedPoints) || parsedPoints <= 0 || !pointsForm.description.trim()) {
+      addToast({ title: 'Validation Error', type: 'error', message: 'Select a customer, enter positive points, and provide a description.' });
       return;
     }
 
@@ -250,9 +430,9 @@ export default function LoyaltyClient({
         body: JSON.stringify({
           action: pointsDialog.mode === 'add' ? 'add-points' : 'deduct-points',
           userId: pointsDialog.userId,
-          points: parseInt(pointsForm.points),
+          points: parsedPoints,
           type: pointsForm.type,
-          description: pointsForm.description,
+          description: pointsForm.description.trim(),
           expiresAt: pointsForm.expiresAt || undefined,
         }),
       });
@@ -262,7 +442,11 @@ export default function LoyaltyClient({
         addToast({ title: 'Success', type: 'success', message: pointsDialog.mode === 'add' ? 'Points added successfully' : 'Points deducted successfully' });
         setPointsDialog({ open: false, mode: 'add', userId: '', userName: '' });
         setPointsForm({ points: '', type: 'earn_manual', description: '', expiresAt: '' });
-        fetchTransactions(currentPage);
+        if (currentPage !== 1) {
+          skipNextPageEffectRef.current = true;
+          setCurrentPage(1);
+        }
+        await refreshLiveLoyaltyState(1);
       } else {
         addToast({ title: 'Error', type: 'error', message: data.error || 'Failed to process' });
       }
@@ -300,6 +484,20 @@ export default function LoyaltyClient({
           <h1 className="text-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Loyalty Program</h1>
           <p className="text-[var(--color-slate)] mt-1">Manage loyalty points, tiers, and rewards</p>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={handleReconcile}
+            disabled={reconciling}
+          >
+            <RefreshCw className={cn('h-4 w-4 mr-2', reconciling && 'animate-spin')} />
+            {reconciling ? 'Syncing...' : 'Sync & Settle Points'}
+          </Button>
+          <Button variant="primary" onClick={() => openPointsDialog('add')}>
+            <Plus className="h-4 w-4 mr-2" />
+            Adjust Points
+          </Button>
+        </div>
       </motion.div>
 
       {/* Tabs */}
@@ -316,27 +514,27 @@ export default function LoyaltyClient({
         <TabsContent value="overview" className="space-y-6">
           {/* Stats Grid */}
           <motion.div
-            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
           >
             {[
-              { label: 'Total Members', value: initialStats.totalMembers.toLocaleString(), icon: Users, color: 'var(--color-info)' },
-              { label: 'Active Members', value: initialStats.activeMembers.toLocaleString(), icon: User, color: 'var(--color-success)' },
-              { label: 'Points Issued', value: initialStats.totalPointsIssued.toLocaleString(), icon: Coins, color: 'var(--color-gold)' },
-              { label: 'Pending Order Pts', value: (initialStats.pendingOrderPoints ?? 0).toLocaleString(), icon: History, color: 'var(--color-warning)' },
-              { label: 'Points Redeemed', value: initialStats.totalPointsRedeemed.toLocaleString(), icon: Gift, color: 'var(--color-purple)' },
-              { label: 'Avg Points/Member', value: initialStats.avgPointsPerMember.toLocaleString(), icon: TrendingUp, color: 'var(--color-teal)' },
+              { label: 'Total Members', value: stats.totalMembers.toLocaleString('en-IN'), icon: Users, color: 'var(--color-info)' },
+              { label: 'Active Members', value: stats.activeMembers.toLocaleString('en-IN'), icon: User, color: 'var(--color-success)' },
+              { label: 'Points Issued', value: stats.totalPointsIssued.toLocaleString('en-IN'), icon: Coins, color: 'var(--color-gold)' },
+              { label: 'Pending Order Pts', value: (stats.pendingOrderPoints ?? 0).toLocaleString('en-IN'), icon: History, color: 'var(--color-warning)' },
+              { label: 'Points Redeemed', value: stats.totalPointsRedeemed.toLocaleString('en-IN'), icon: Gift, color: 'var(--color-purple)' },
+              { label: 'Avg Points/Member', value: stats.avgPointsPerMember.toLocaleString('en-IN'), icon: TrendingUp, color: 'var(--color-teal)' },
             ].map((stat, index) => (
               <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + index * 0.05 }}>
-                <Card variant="elevated" padding="lg" className="h-full">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="text-sm text-[var(--color-slate)] mb-1">{stat.label}</p>
-                      <p className="text-3xl font-bold text-[var(--color-ink)] tabular-nums">{stat.value}</p>
+                <Card variant="elevated" padding="md" className="h-full">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-[var(--color-slate)] leading-snug mb-1.5">{stat.label}</p>
+                      <p className="text-2xl sm:text-3xl font-bold text-[var(--color-ink)] tabular-nums">{stat.value}</p>
                     </div>
-                    <div className="w-12 h-12 rounded-[var(--radius-xl)] bg-[var(--color-gold-light)] flex items-center justify-center text-2xl">
-                      <stat.icon className="h-6 w-6" style={{ color: stat.color }} />
+                    <div className="w-10 h-10 shrink-0 rounded-[var(--radius-xl)] bg-[var(--color-gold-light)] flex items-center justify-center">
+                      <stat.icon className="h-5 w-5" style={{ color: stat.color }} />
                     </div>
                   </div>
                 </Card>
@@ -357,9 +555,9 @@ export default function LoyaltyClient({
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {tiers.map((tier) => {
-                    const count = initialStats.tierDistribution[tier.name] || 0;
-                    const percentage = initialStats.totalMembers > 0 ? (count / initialStats.totalMembers) * 100 : 0;
+                  {tiersState.map((tier) => {
+                    const count = stats.tierDistribution[tier.name] || 0;
+                    const percentage = stats.totalMembers > 0 ? (count / stats.totalMembers) * 100 : 0;
                     return (
                       <div key={tier.name} className="space-y-2">
                         <div className="flex items-center justify-between">
@@ -394,19 +592,19 @@ export default function LoyaltyClient({
               </CardHeader>
               <CardContent>
                 <div className="divide-y divide-[var(--color-whisper)]">
-                  {initialStats.recentTransactions.length > 0 ? (
-                    initialStats.recentTransactions.map((tx) => (
-                      <div key={tx.id} className="py-3 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <div className={cn('px-2 py-1 text-xs font-medium rounded-full', TRANSACTION_TYPE_COLORS[tx.type as LoyaltyTransactionType] || '')}>
+                  {stats.recentTransactions.length > 0 ? (
+                    stats.recentTransactions.map((tx) => (
+                      <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className={cn('px-2 py-1 text-xs font-medium rounded-full shrink-0', TRANSACTION_TYPE_COLORS[tx.type as LoyaltyTransactionType] || '')}>
                             {TRANSACTION_TYPE_LABELS[tx.type as LoyaltyTransactionType] || tx.type}
                           </div>
-                          <div>
-                            <p className="font-medium text-[var(--color-ink)]">{tx.profiles?.full_name || tx.profiles?.email || 'Unknown'}</p>
-                            <p className="text-sm text-[var(--color-slate)]">{tx.description}</p>
+                          <div className="min-w-0">
+                            <p className="font-medium text-[var(--color-ink)] truncate">{tx.profiles?.full_name || tx.profiles?.email || 'Unknown'}</p>
+                            <p className="text-sm text-[var(--color-slate)] truncate">{tx.description}</p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-4 shrink-0">
                           <span className={cn('font-mono font-bold', tx.points >= 0 ? 'text-[var(--color-success)]' : 'text-[var(--color-error)]')}>
                             {formatPoints(tx.points)}
                           </span>
@@ -436,23 +634,23 @@ export default function LoyaltyClient({
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-mist)]" />
                     <Input
-                      placeholder="Search user..."
+                      placeholder="Search user or note..."
                       value={filters.search}
                       onChange={(e) => setFilters(f => ({ ...f, search: e.target.value }))}
                       className="pl-10 w-64"
                     />
                   </div>
-                  <Select value={filters.type} onValueChange={(v) => setFilters(f => ({ ...f, type: v }))}>
-                    <SelectTrigger className="w-48">
-                      <SelectValue placeholder="All Types" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="">All Types</SelectItem>
-                      {TRANSACTION_TYPES.map(t => (
-                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <select
+                    aria-label="Filter by transaction type"
+                    value={filters.type}
+                    onChange={(e) => setFilters(f => ({ ...f, type: e.target.value }))}
+                    className="h-10 rounded-[var(--radius-md)] border border-[var(--color-whisper)] bg-white px-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]"
+                  >
+                    <option value="">All Types</option>
+                    {TRANSACTION_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
                   <Input
                     type="date"
                     value={filters.dateFrom}
@@ -470,7 +668,10 @@ export default function LoyaltyClient({
                   <Button variant="outline" onClick={() => setFilters({ search: '', type: '', dateFrom: '', dateTo: '' })}>
                     <RefreshCw className="h-4 w-4 mr-2" /> Clear
                   </Button>
-                  <Button variant="primary" onClick={() => setPointsDialog({ open: true, mode: 'add', userId: '', userName: 'Select User' })}>
+                  <Button variant="outline" onClick={handleExportCsv} disabled={transactions.length === 0}>
+                    <Download className="h-4 w-4 mr-2" /> Export CSV
+                  </Button>
+                  <Button variant="primary" onClick={() => openPointsDialog('add')}>
                     <Plus className="h-4 w-4 mr-2" />
                     Adjust Points
                   </Button>
@@ -542,16 +743,18 @@ export default function LoyaltyClient({
                       <TableCell colSpan={7} className="py-4">
                         <div className="flex items-center justify-between">
                           <span className="text-sm text-[var(--color-slate)]">
-                            Showing {((currentPage - 1) * pageSize) + 1} to {Math.min(currentPage * pageSize, totalTransactions)} of {totalTransactions}
+                            {totalTransactions === 0
+                              ? 'Showing 0 of 0'
+                              : `Showing ${((currentPage - 1) * pageSize) + 1} to ${Math.min(currentPage * pageSize, totalTransactions)} of ${totalTransactions}`}
                           </span>
                           <div className="flex items-center gap-2">
-                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1 || isLoading}>
+                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage <= 1 || isLoading}>
                               <ChevronLeft className="h-4 w-4" />
                             </Button>
                             <span className="px-3 text-sm font-medium text-[var(--color-ink)]">
                               Page {currentPage} of {totalPages || 1}
                             </span>
-                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || isLoading}>
+                            <Button variant="outline" size="sm" onClick={() => setCurrentPage(p => Math.min(totalPages || 1, p + 1))} disabled={totalPages === 0 || currentPage >= totalPages || isLoading}>
                               <ChevronRight className="h-4 w-4" />
                             </Button>
                           </div>
@@ -574,39 +777,54 @@ export default function LoyaltyClient({
             </CardHeader>
             <CardContent>
               <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {tiers.map((tier) => (
+                {tiersState.map((tier) => (
                   <motion.div
                     key={tier.name}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.1 }}
-                    className="p-6 border border-[var(--color-whisper)] rounded-[var(--radius-xl)] hover:shadow-[var(--shadow-md)] transition-shadow relative overflow-hidden"
+                    className="p-6 border border-[var(--color-whisper)] rounded-[var(--radius-xl)] hover:shadow-[var(--shadow-md)] transition-shadow relative overflow-hidden flex flex-col justify-between"
                     style={{ borderTop: `4px solid ${tier.color}` }}
                   >
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="text-4xl">{tier.icon}</span>
-                      <Badge className="text-xs" style={{ backgroundColor: `${tier.color}20`, color: tier.color }}>
-                        {tier.label}
-                      </Badge>
+                    <div>
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="text-4xl">{tier.icon}</span>
+                        <Badge className="text-xs" style={{ backgroundColor: `${tier.color}20`, color: tier.color }}>
+                          {tier.label}
+                        </Badge>
+                      </div>
+                      <h3 className="text-[var(--font-display)] text-xl font-medium text-[var(--color-ink)] mb-2">{tier.label}</h3>
+                      <p className="text-sm text-[var(--color-slate)] mb-4">
+                        {tier.maxPoints !== null && tier.maxPoints !== undefined
+                          ? `${tier.minPoints.toLocaleString('en-IN')} - ${tier.maxPoints.toLocaleString('en-IN')} points`
+                          : `${tier.minPoints.toLocaleString('en-IN')}+ points`}
+                      </p>
+                      <div className="space-y-2 mb-4">
+                        {tier.benefits.map((benefit, i) => (
+                          <div key={i} className="flex items-center gap-2 text-sm text-[var(--color-slate)]">
+                            <svg className="h-4 w-4 text-[var(--color-success)] flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                            </svg>
+                            {benefit}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <h3 className="text-[var(--font-display)] text-xl font-medium text-[var(--color-ink)] mb-2">{tier.label}</h3>
-                    <p className="text-sm text-[var(--color-slate)] mb-4">
-                      {tier.maxPoints
-                        ? `${tier.minPoints.toLocaleString()} - ${tier.maxPoints.toLocaleString()} points`
-                        : `${tier.minPoints.toLocaleString()}+ points`}
-                    </p>
-                    <div className="space-y-2 mb-4">
-                      {tier.benefits.map((benefit, i) => (
-                        <div key={i} className="flex items-center gap-2 text-sm text-[var(--color-slate)]">
-                          <svg className="h-4 w-4 text-[var(--color-success)] flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                          </svg>
-                          {benefit}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="pt-4 border-t border-[var(--color-whisper)]">
-                      <span className="text-xs text-[var(--color-mist)]">Members: {initialStats.tierDistribution[tier.name] || 0}</span>
+                    <div className="pt-4 border-t border-[var(--color-whisper)] flex items-center justify-between gap-2">
+                      <span className="text-xs text-[var(--color-mist)]">Members: {stats.tierDistribution[tier.name] || 0}</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setEditingTier({
+                            ...tier,
+                            benefits: [...tier.benefits],
+                            benefitsText: tier.benefits.join('\n'),
+                          })
+                        }
+                      >
+                        <Edit className="h-3.5 w-3.5 mr-1.5" /> Edit
+                      </Button>
                     </div>
                   </motion.div>
                 ))}
@@ -729,43 +947,98 @@ export default function LoyaltyClient({
         <TabsContent value="redemption">
           <Card variant="elevated" padding="lg">
             <CardHeader>
-              <CardTitle className="text-[var(--font-display)] text-lg">Voucher Redemption Rules</CardTitle>
-              <p className="text-[var(--color-slate)]">Configure optional voucher presets customers can unlock in addition to direct checkout point redemption (1 pt = ₹1).</p>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <CardTitle className="text-[var(--font-display)] text-lg">Voucher Redemption Rules</CardTitle>
+                  <p className="text-[var(--color-slate)]">Configure optional voucher presets customers can unlock in addition to direct checkout point redemption (1 pt = ₹1).</p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setCreatingRedemptionRule(true);
+                    setEditingRedemptionRule({
+                      id: '',
+                      name: '',
+                      description: '',
+                      pointsRequired: 500,
+                      rewardType: 'discount_fixed',
+                      rewardValue: 500,
+                      minOrderAmount: 1000,
+                      validFrom: new Date().toISOString().split('T')[0] || '',
+                      validUntil: null,
+                      isActive: true,
+                    });
+                  }}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Reward
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {redemptionRules.map((rule) => (
-                  <div key={rule.id} className="p-4 border border-[var(--color-whisper)] rounded-[var(--radius-lg)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h4 className="text-[var(--font-display)] text-base font-medium text-[var(--color-ink)]">{rule.name}</h4>
-                        <Badge variant={rule.isActive ? 'success' : 'default'}>{rule.isActive ? 'Active' : 'Inactive'}</Badge>
+                {redemptionRules.map((rule) => {
+                  const isCustomRule = !DEFAULT_REDEMPTION_RULE_IDS.has(rule.id);
+                  return (
+                    <div key={rule.id} className="p-4 border border-[var(--color-whisper)] rounded-[var(--radius-lg)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h4 className="text-[var(--font-display)] text-base font-medium text-[var(--color-ink)]">{rule.name}</h4>
+                          <Badge variant={rule.isActive ? 'success' : 'default'}>{rule.isActive ? 'Active' : 'Inactive'}</Badge>
+                        </div>
+                        <p className="text-sm text-[var(--color-slate)]">{rule.description}</p>
+                        <div className="mt-2 flex flex-wrap gap-4 text-sm text-[var(--color-slate)]">
+                          <span className="font-medium text-[var(--color-error)]">{rule.pointsRequired.toLocaleString('en-IN')} points</span>
+                          {rule.rewardType === 'discount_fixed' && (
+                            <span>₹{rule.rewardValue} off</span>
+                          )}
+                          {rule.rewardType === 'discount_percent' && (
+                            <span>{rule.rewardValue}% off</span>
+                          )}
+                          {rule.rewardType === 'free_shipping' && (
+                            <span className="flex items-center gap-1"><Truck className="h-4 w-4" /> Free Shipping</span>
+                          )}
+                          {rule.rewardType === 'gift' && (
+                            <span className="flex items-center gap-1"><Gift className="h-4 w-4" /> Gift</span>
+                          )}
+                          {rule.minOrderAmount !== undefined && rule.minOrderAmount > 0 && (
+                            <span>Min order: ₹{rule.minOrderAmount}</span>
+                          )}
+                        </div>
                       </div>
-                      <p className="text-sm text-[var(--color-slate)]">{rule.description}</p>
-                      <div className="mt-2 flex flex-wrap gap-4 text-sm text-[var(--color-slate)]">
-                        <span className="font-medium text-[var(--color-error)]">{rule.pointsRequired.toLocaleString()} points</span>
-                        {rule.rewardType === 'discount_fixed' && (
-                          <span>₹{rule.rewardValue} off</span>
-                        )}
-                        {rule.rewardType === 'discount_percent' && (
-                          <span>{rule.rewardValue}% off</span>
-                        )}
-                        {rule.rewardType === 'free_shipping' && (
-                          <span className="flex items-center gap-1"><Truck className="h-4 w-4" /> Free Shipping</span>
-                        )}
-                        {rule.rewardType === 'gift' && (
-                          <span className="flex items-center gap-1"><Gift className="h-4 w-4" /> Gift</span>
-                        )}
-                        {rule.minOrderAmount !== undefined && rule.minOrderAmount > 0 && (
-                          <span>Min order: ₹{rule.minOrderAmount}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setCreatingRedemptionRule(false);
+                            setEditingRedemptionRule({ ...rule });
+                          }}
+                        >
+                          <Edit className="h-4 w-4 mr-2" /> Edit
+                        </Button>
+                        {isCustomRule && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={savingRules}
+                            onClick={async () => {
+                              const updated = redemptionRules.filter((r) => r.id !== rule.id);
+                              await persistRulesConfig(
+                                { redemptionRules: updated },
+                                `${rule.name} removed from rewards.`
+                              );
+                            }}
+                            aria-label={`Delete ${rule.name}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-[var(--color-error)]" />
+                          </Button>
                         )}
                       </div>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => setEditingRedemptionRule({ ...rule })}>
-                      <Edit className="h-4 w-4 mr-2" /> Edit
-                    </Button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>
@@ -880,12 +1153,123 @@ export default function LoyaltyClient({
         )}
       </Modal>
 
-      {/* Edit Redemption Rule Modal */}
+      {/* Edit Tier Modal */}
+      <Modal
+        isOpen={Boolean(editingTier)}
+        onClose={() => setEditingTier(null)}
+        title={`Edit Tier: ${editingTier?.label || ''}`}
+        description="Customize tier point thresholds and member benefits."
+        size="md"
+      >
+        {editingTier && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Tier Name</label>
+                <Input
+                  value={editingTier.label}
+                  onChange={(e) =>
+                    setEditingTier((prev) => (prev ? { ...prev, label: e.target.value } : prev))
+                  }
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Icon (Emoji)</label>
+                <Input
+                  value={editingTier.icon}
+                  onChange={(e) =>
+                    setEditingTier((prev) => (prev ? { ...prev, icon: e.target.value } : prev))
+                  }
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">
+                Minimum Points Required {editingTier.name === 'bronze' && '(Base tier fixed at 0)'}
+              </label>
+              <Input
+                type="number"
+                min="0"
+                disabled={editingTier.name === 'bronze'}
+                value={editingTier.name === 'bronze' ? 0 : editingTier.minPoints}
+                onChange={(e) =>
+                  setEditingTier((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          minPoints:
+                            prev.name === 'bronze'
+                              ? 0
+                              : Math.max(0, parseInt(e.target.value || '0', 10) || 0),
+                        }
+                      : prev
+                  )
+                }
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">
+                Benefits (one per line)
+              </label>
+              <textarea
+                rows={4}
+                value={editingTier.benefitsText}
+                onChange={(e) =>
+                  setEditingTier((prev) => (prev ? { ...prev, benefitsText: e.target.value } : prev))
+                }
+                className="w-full rounded-[var(--radius-md)] border border-[var(--color-whisper)] px-3 py-2 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setEditingTier(null)} disabled={savingRules}>
+                Cancel
+              </Button>
+              <Button
+                disabled={savingRules}
+                onClick={async () => {
+                  if (!editingTier) return;
+                  const cleanBenefits = editingTier.benefitsText
+                    .split('\n')
+                    .map((line) => line.trim())
+                    .filter(Boolean);
+                  const nextTier: LoyaltyTier = {
+                    name: editingTier.name,
+                    label: editingTier.label.trim() || editingTier.name,
+                    minPoints: editingTier.name === 'bronze' ? 0 : editingTier.minPoints,
+                    maxPoints: editingTier.maxPoints,
+                    benefits: cleanBenefits.length > 0 ? cleanBenefits : editingTier.benefits,
+                    color: editingTier.color,
+                    icon: editingTier.icon.trim() || '🏅',
+                  };
+                  const updatedTiers = tiersState.map((t) =>
+                    t.name === editingTier.name ? nextTier : t
+                  );
+                  const ok = await persistRulesConfig(
+                    { tiers: updatedTiers },
+                    `${nextTier.label} tier updated successfully.`
+                  );
+                  if (ok) setEditingTier(null);
+                }}
+              >
+                {savingRules ? 'Saving...' : 'Save Tier'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Edit / Create Redemption Rule Modal */}
       <Modal
         isOpen={Boolean(editingRedemptionRule)}
-        onClose={() => setEditingRedemptionRule(null)}
-        title={`Edit Reward: ${editingRedemptionRule?.name || ''}`}
-        description="Update voucher points required, discount value, and minimum order amount."
+        onClose={() => {
+          setEditingRedemptionRule(null);
+          setCreatingRedemptionRule(false);
+        }}
+        title={creatingRedemptionRule ? 'Add Custom Reward' : `Edit Reward: ${editingRedemptionRule?.name || ''}`}
+        description="Configure voucher points required, discount value, and minimum order amount."
         size="md"
       >
         {editingRedemptionRule && (
@@ -906,11 +1290,31 @@ export default function LoyaltyClient({
               <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Reward Title</label>
               <Input
                 value={editingRedemptionRule.name}
+                placeholder="e.g. ₹1,000 Silk Privilege"
                 onChange={(e) =>
                   setEditingRedemptionRule((prev) => (prev ? { ...prev, name: e.target.value } : prev))
                 }
               />
             </div>
+
+            {creatingRedemptionRule && (
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Reward Type</label>
+                <select
+                  value={editingRedemptionRule.rewardType}
+                  onChange={(e) =>
+                    setEditingRedemptionRule((prev) =>
+                      prev ? { ...prev, rewardType: e.target.value as LoyaltyRedemptionRule['rewardType'] } : prev
+                    )
+                  }
+                  className="w-full h-10 rounded-[var(--radius-md)] border border-[var(--color-whisper)] bg-white px-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]"
+                >
+                  <option value="discount_fixed">Fixed Discount (₹)</option>
+                  <option value="discount_percent">Percentage Discount (%)</option>
+                  <option value="free_shipping">Free Shipping</option>
+                </select>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -963,6 +1367,7 @@ export default function LoyaltyClient({
               <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Description</label>
               <Input
                 value={editingRedemptionRule.description}
+                placeholder="Describe this voucher benefit"
                 onChange={(e) =>
                   setEditingRedemptionRule((prev) => (prev ? { ...prev, description: e.target.value } : prev))
                 }
@@ -970,24 +1375,49 @@ export default function LoyaltyClient({
             </div>
 
             <div className="pt-2 flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setEditingRedemptionRule(null)} disabled={savingRules}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditingRedemptionRule(null);
+                  setCreatingRedemptionRule(false);
+                }}
+                disabled={savingRules}
+              >
                 Cancel
               </Button>
               <Button
-                disabled={savingRules}
+                disabled={savingRules || !editingRedemptionRule.name.trim()}
                 onClick={async () => {
-                  if (!editingRedemptionRule) return;
-                  const updated = redemptionRules.map((r) =>
-                    r.id === editingRedemptionRule.id ? editingRedemptionRule : r
-                  );
+                  if (!editingRedemptionRule || !editingRedemptionRule.name.trim()) return;
+                  const cleanName = editingRedemptionRule.name.trim();
+                  const preparedRule: LoyaltyRedemptionRule = creatingRedemptionRule
+                    ? {
+                        ...editingRedemptionRule,
+                        id: slugifyRewardId(cleanName),
+                        name: cleanName,
+                        description:
+                          editingRedemptionRule.description.trim() ||
+                          `Redeem ${editingRedemptionRule.pointsRequired} points for ${cleanName}`,
+                      }
+                    : { ...editingRedemptionRule, name: cleanName };
+
+                  const updated = creatingRedemptionRule
+                    ? [...redemptionRules, preparedRule]
+                    : redemptionRules.map((r) => (r.id === preparedRule.id ? preparedRule : r));
+
                   const ok = await persistRulesConfig(
                     { redemptionRules: updated },
-                    `${editingRedemptionRule.name} reward updated successfully.`
+                    creatingRedemptionRule
+                      ? `${preparedRule.name} reward added successfully.`
+                      : `${preparedRule.name} reward updated successfully.`
                   );
-                  if (ok) setEditingRedemptionRule(null);
+                  if (ok) {
+                    setEditingRedemptionRule(null);
+                    setCreatingRedemptionRule(false);
+                  }
                 }}
               >
-                {savingRules ? 'Saving...' : 'Save Reward'}
+                {savingRules ? 'Saving...' : creatingRedemptionRule ? 'Add Reward' : 'Save Reward'}
               </Button>
             </div>
           </div>
@@ -1008,7 +1438,10 @@ export default function LoyaltyClient({
               type="button"
               variant={pointsDialog.mode === 'add' ? 'primary' : 'outline'}
               size="sm"
-              onClick={() => setPointsDialog((d) => ({ ...d, mode: 'add' }))}
+              onClick={() => {
+                setPointsDialog((d) => ({ ...d, mode: 'add' }));
+                setPointsForm((f) => ({ ...f, type: 'earn_manual' }));
+              }}
             >
               Add Points (+)
             </Button>
@@ -1016,7 +1449,10 @@ export default function LoyaltyClient({
               type="button"
               variant={pointsDialog.mode === 'deduct' ? 'primary' : 'outline'}
               size="sm"
-              onClick={() => setPointsDialog((d) => ({ ...d, mode: 'deduct' }))}
+              onClick={() => {
+                setPointsDialog((d) => ({ ...d, mode: 'deduct' }));
+                setPointsForm((f) => ({ ...f, type: 'adjust' }));
+              }}
             >
               Deduct Points (-)
             </Button>
@@ -1080,16 +1516,16 @@ export default function LoyaltyClient({
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Transaction Type</label>
-            <Select value={pointsForm.type} onValueChange={(v) => setPointsForm(f => ({ ...f, type: v as LoyaltyTransactionType }))}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TRANSACTION_TYPES.map(t => (
-                  <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <select
+              aria-label="Adjustment transaction type"
+              value={pointsForm.type}
+              onChange={(e) => setPointsForm(f => ({ ...f, type: e.target.value as LoyaltyTransactionType }))}
+              className="w-full h-10 rounded-[var(--radius-md)] border border-[var(--color-whisper)] bg-white px-3 text-sm text-[var(--color-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]"
+            >
+              {(pointsDialog.mode === 'deduct' ? DEDUCT_TRANSACTION_TYPES : ADD_TRANSACTION_TYPES).map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Description</label>
@@ -1099,15 +1535,17 @@ export default function LoyaltyClient({
               placeholder="Reason for adjustment"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Expires At (optional)</label>
-            <Input
-              type="date"
-              value={pointsForm.expiresAt}
-              onChange={(e) => setPointsForm(f => ({ ...f, expiresAt: e.target.value }))}
-              min={new Date().toISOString().split('T')[0]}
-            />
-          </div>
+          {pointsDialog.mode === 'add' && (
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Expires At (optional)</label>
+              <Input
+                type="date"
+                value={pointsForm.expiresAt}
+                onChange={(e) => setPointsForm(f => ({ ...f, expiresAt: e.target.value }))}
+                min={new Date().toISOString().split('T')[0]}
+              />
+            </div>
+          )}
         </div>
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="outline" onClick={() => setPointsDialog({ open: false, mode: 'add', userId: '', userName: '' })}>Cancel</Button>
