@@ -9,6 +9,7 @@ import {
   isCouponActiveNow,
   normalizeCouponVisibility,
 } from '@/lib/utils/coupon-access';
+import { hydrateCouponListVisibility } from '@/lib/services/coupon-visibility-store';
 import { resolveSessionCouponUserIdentity } from '@/lib/utils/resolve-coupon-user';
 
 export async function GET() {
@@ -36,8 +37,9 @@ export async function GET() {
       );
     }
 
+    const hydratedRows = await hydrateCouponListVisibility((couponsRes.data as any[]) || []);
     const now = new Date();
-    const visibleCoupons = ((couponsRes.data as any[]) || [])
+    const visibleCoupons = hydratedRows
       .filter((c) => isCouponActiveNow(c, now) && isCouponAccessibleToUser(c, userIdentity))
       .map((c) => ({
         code: String(c['code']),

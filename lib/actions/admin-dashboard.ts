@@ -4,6 +4,13 @@ import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabas
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import {
+  getCouponVisibilityRegistry,
+  hydrateCouponListVisibility,
+  hydrateCouponVisibility,
+  isMissingCouponVisibilityColumnError,
+  saveCouponVisibilityEntry,
+} from '@/lib/services/coupon-visibility-store';
+import {
   normalizeCouponVisibility,
   type CouponVisibility,
 } from '@/lib/utils/coupon-access';
@@ -364,7 +371,8 @@ export async function getCoupons(): Promise<Coupon[]> {
       console.error('getCoupons error:', error);
       return [];
     }
-    return ((data as any[]) || []).map(normalizeCouponRow);
+    const hydrated = await hydrateCouponListVisibility((data as any[]) || []);
+    return hydrated.map(normalizeCouponRow);
   } catch (err) {
     console.error('getCoupons error:', err);
     return [];
@@ -426,50 +434,86 @@ export async function createCoupon(
       return { success: false, error: `Coupon code "${code}" already exists` };
     }
 
-    const { data: created, error } = await supabaseAdmin
+    const baseInsertPayload = {
+      code,
+      name: String(data.name || code).trim().slice(0, 120),
+      type: data.type,
+      value: numericVal,
+      min_order_amount: Math.max(0, Number(data.min_order_amount ?? 0)),
+      max_discount_amount: data.max_discount_amount != null ? Math.max(0, Number(data.max_discount_amount)) : null,
+      usage_limit: data.usage_limit != null ? Math.max(1, Math.floor(Number(data.usage_limit))) : null,
+      user_limit: data.user_limit != null ? Math.max(1, Math.floor(Number(data.user_limit))) : 1,
+      first_order_only: Boolean(data.first_order_only),
+      is_active: data.is_active !== false,
+      usage_count: 0,
+      valid_from: data.valid_from ?? new Date().toISOString(),
+      valid_until: data.valid_until ?? null,
+    };
+
+    let { data: created, error } = await supabaseAdmin
       .from('coupons')
       .insert({
-        code,
-        name: String(data.name || code).trim().slice(0, 120),
-        type: data.type,
-        value: numericVal,
-        min_order_amount: Math.max(0, Number(data.min_order_amount ?? 0)),
-        max_discount_amount: data.max_discount_amount != null ? Math.max(0, Number(data.max_discount_amount)) : null,
-        usage_limit: data.usage_limit != null ? Math.max(1, Math.floor(Number(data.usage_limit))) : null,
-        user_limit: data.user_limit != null ? Math.max(1, Math.floor(Number(data.user_limit))) : 1,
-        first_order_only: Boolean(data.first_order_only),
-        is_active: data.is_active !== false,
+        ...baseInsertPayload,
         visibility,
         assigned_user_id: assignedUserId,
         assigned_username: assignedUsername,
-        usage_count: 0,
-        valid_from: data.valid_from ?? new Date().toISOString(),
-        valid_until: data.valid_until ?? null,
       })
       .select()
       .single();
 
-    if (error) {
-      console.error('createCoupon error:', error);
-      return { success: false, error: formatCouponMutationError(error.message) };
+    let usedFallbackStore = false;
+    if (error && isMissingCouponVisibilityColumnError(error.message)) {
+      const retryRes = await supabaseAdmin
+        .from('coupons')
+        .insert(baseInsertPayload)
+        .select()
+        .single();
+      created = retryRes.data;
+      error = retryRes.error;
+      usedFallbackStore = !error && Boolean(created);
     }
+
+    if (error || !created) {
+      console.error('createCoupon error:', error);
+      return { success: false, error: formatCouponMutationError(error?.message) };
+    }
+
+    if (usedFallbackStore || visibility === 'private') {
+      await saveCouponVisibilityEntry(
+        code,
+        visibility === 'private'
+          ? {
+              visibility: 'private',
+              assigned_user_id: assignedUserId,
+              assigned_username: assignedUsername,
+            }
+          : null
+      );
+    }
+
+    const hydratedCreated = {
+      ...created,
+      visibility,
+      assigned_user_id: visibility === 'private' ? assignedUserId : null,
+      assigned_username: visibility === 'private' ? assignedUsername : null,
+    };
 
     await logAdminAction({
       actorId: auth.userId,
       action: 'create_coupon',
       entityType: 'coupon',
-      entityId: created.id,
+      entityId: hydratedCreated.id,
       afterState: {
-        code: created.code,
-        type: created.type,
-        value: created.value,
+        code: hydratedCreated.code,
+        type: hydratedCreated.type,
+        value: hydratedCreated.value,
         visibility,
         assigned_username: assignedUsername,
       },
     });
 
     revalidateCouponPaths();
-    return { success: true, data: normalizeCouponRow(created) };
+    return { success: true, data: normalizeCouponRow(hydratedCreated) };
   } catch (err: any) {
     console.error('createCoupon unexpected error:', err);
     return { success: false, error: err?.message || 'Failed to create coupon' };
@@ -523,6 +567,18 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       restUpdates.value = nv;
     }
 
+    const { data: currentRawRow } = await supabaseAdmin
+      .from('coupons')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    const registry = await getCouponVisibilityRegistry();
+    const currentHydrated = currentRawRow
+      ? hydrateCouponVisibility(currentRawRow as Record<string, any>, registry)
+      : null;
+    const previousCode = currentHydrated?.['code'] ? String(currentHydrated['code']) : null;
+
     let visibilityPatch: Record<string, any> = {};
     const touchesVisibility =
       rawVisibility !== undefined ||
@@ -536,15 +592,12 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
 
       if (rawVisibility !== undefined) {
         effectiveVisibility = normalizeCouponVisibility(rawVisibility);
+        existingAssignedId = currentHydrated?.['assigned_user_id'] ?? null;
+        existingAssignedUsername = currentHydrated?.['assigned_username'] ?? null;
       } else {
-        const { data: currentRow } = await supabaseAdmin
-          .from('coupons')
-          .select('visibility, assigned_user_id, assigned_username')
-          .eq('id', id)
-          .maybeSingle();
-        effectiveVisibility = normalizeCouponVisibility(currentRow?.visibility);
-        existingAssignedId = currentRow?.assigned_user_id ?? null;
-        existingAssignedUsername = currentRow?.assigned_username ?? null;
+        effectiveVisibility = normalizeCouponVisibility(currentHydrated?.['visibility']);
+        existingAssignedId = currentHydrated?.['assigned_user_id'] ?? null;
+        existingAssignedUsername = currentHydrated?.['assigned_username'] ?? null;
       }
 
       if (effectiveVisibility === 'private') {
@@ -569,25 +622,86 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       }
     }
 
-    const sanitizedUpdates = {
+    const baseUpdates = {
       ...restUpdates,
-      ...visibilityPatch,
       ...(min_order_amount !== undefined ? { min_order_amount: Math.max(0, Number(min_order_amount ?? 0)) } : {}),
       ...(user_limit !== undefined ? { user_limit: Math.max(1, Math.floor(Number(user_limit ?? 1))) } : {}),
       ...(valid_from !== undefined ? { valid_from: valid_from ?? new Date().toISOString() } : {}),
     };
 
-    const { data: updated, error } = await supabaseAdmin
+    const sanitizedUpdates = {
+      ...baseUpdates,
+      ...visibilityPatch,
+    };
+
+    let { data: updated, error } = await supabaseAdmin
       .from('coupons')
       .update(sanitizedUpdates)
       .eq('id', id)
       .select()
       .single();
 
-    if (error) {
-      console.error('updateCoupon error:', error);
-      return { success: false, error: formatCouponMutationError(error.message) };
+    let usedFallbackStore = false;
+    if (error && isMissingCouponVisibilityColumnError(error.message)) {
+      if (Object.keys(baseUpdates).length > 0) {
+        const retryRes = await supabaseAdmin
+          .from('coupons')
+          .update(baseUpdates)
+          .eq('id', id)
+          .select()
+          .single();
+        updated = retryRes.data;
+        error = retryRes.error;
+      } else {
+        updated = currentRawRow;
+        error = currentRawRow ? null : ({ message: 'Coupon not found' } as any);
+      }
+      usedFallbackStore = !error && Boolean(updated);
     }
+
+    if (error || !updated) {
+      console.error('updateCoupon error:', error);
+      return { success: false, error: formatCouponMutationError(error?.message) };
+    }
+
+    const finalVisibility = touchesVisibility
+      ? normalizeCouponVisibility(visibilityPatch['visibility'])
+      : normalizeCouponVisibility(updated.visibility ?? currentHydrated?.['visibility']);
+    const finalAssignedUserId =
+      finalVisibility === 'private'
+        ? (touchesVisibility
+            ? visibilityPatch['assigned_user_id']
+            : updated.assigned_user_id ?? currentHydrated?.['assigned_user_id'] ?? null)
+        : null;
+    const finalAssignedUsername =
+      finalVisibility === 'private'
+        ? (touchesVisibility
+            ? visibilityPatch['assigned_username']
+            : updated.assigned_username ?? currentHydrated?.['assigned_username'] ?? null)
+        : null;
+
+    if (previousCode && previousCode.toUpperCase() !== String(updated.code).toUpperCase()) {
+      await saveCouponVisibilityEntry(previousCode, null);
+    }
+    if (usedFallbackStore || touchesVisibility || finalVisibility === 'private') {
+      await saveCouponVisibilityEntry(
+        String(updated.code),
+        finalVisibility === 'private'
+          ? {
+              visibility: 'private',
+              assigned_user_id: finalAssignedUserId,
+              assigned_username: finalAssignedUsername,
+            }
+          : null
+      );
+    }
+
+    const hydratedUpdated = {
+      ...updated,
+      visibility: finalVisibility,
+      assigned_user_id: finalAssignedUserId,
+      assigned_username: finalAssignedUsername,
+    };
 
     await logAdminAction({
       actorId: auth.userId,
@@ -595,15 +709,15 @@ export async function updateCoupon(id: string, updates: Partial<Coupon>): Promis
       entityType: 'coupon',
       entityId: id,
       afterState: {
-        code: updated.code,
-        is_active: updated.is_active,
-        visibility: updated.visibility,
-        assigned_username: updated.assigned_username,
+        code: hydratedUpdated.code,
+        is_active: hydratedUpdated.is_active,
+        visibility: hydratedUpdated.visibility,
+        assigned_username: hydratedUpdated.assigned_username,
       },
     });
 
     revalidateCouponPaths();
-    return { success: true, data: normalizeCouponRow(updated) };
+    return { success: true, data: normalizeCouponRow(hydratedUpdated) };
   } catch (err: any) {
     console.error('updateCoupon unexpected error:', err);
     return { success: false, error: err?.message || 'Failed to update coupon' };
@@ -617,6 +731,12 @@ export async function deleteCoupon(id: string): Promise<{ success: boolean; erro
       return { success: false, error: auth.error || 'Unauthorized' };
     }
 
+    const { data: toDelete } = await supabaseAdmin
+      .from('coupons')
+      .select('code')
+      .eq('id', id)
+      .maybeSingle();
+
     const { error } = await supabaseAdmin
       .from('coupons')
       .delete()
@@ -625,6 +745,10 @@ export async function deleteCoupon(id: string): Promise<{ success: boolean; erro
     if (error) {
       console.error('deleteCoupon error:', error);
       return { success: false, error: error.message };
+    }
+
+    if (toDelete?.code) {
+      await saveCouponVisibilityEntry(toDelete.code, null);
     }
 
     await logAdminAction({

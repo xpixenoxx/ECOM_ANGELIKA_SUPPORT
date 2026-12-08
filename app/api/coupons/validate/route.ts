@@ -9,6 +9,10 @@ import {
   isCouponAccessibleToUser,
   normalizeCouponVisibility,
 } from '@/lib/utils/coupon-access';
+import {
+  getCouponVisibilityRegistry,
+  hydrateCouponVisibility,
+} from '@/lib/services/coupon-visibility-store';
 import { resolveSessionCouponUserIdentity } from '@/lib/utils/resolve-coupon-user';
 
 export async function POST(request: NextRequest) {
@@ -41,13 +45,15 @@ export async function POST(request: NextRequest) {
         .maybeSingle(),
     ]);
 
-    const coupon = couponRes.data as Record<string, any> | null;
-    if (couponRes.error || !coupon) {
+    const rawCoupon = couponRes.data as Record<string, any> | null;
+    if (couponRes.error || !rawCoupon) {
       return NextResponse.json(
         { valid: false, error: 'Invalid or expired coupon code' },
         { status: 404, headers: { 'Cache-Control': 'no-store' } }
       );
     }
+
+    const coupon = hydrateCouponVisibility(rawCoupon, await getCouponVisibilityRegistry());
 
     if (!coupon['is_active']) {
       return NextResponse.json(

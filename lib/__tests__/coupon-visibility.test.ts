@@ -3,10 +3,16 @@ import {
   isCouponAccessibleToUser,
   normalizeCouponVisibility,
 } from '@/lib/utils/coupon-access';
+import {
+  hydrateCouponVisibility,
+  isMissingCouponVisibilityColumnError,
+} from '@/lib/services/coupon-visibility-store';
 
 const {
   mockCouponRows,
   mockProfileRows,
+  mockContentBlocks,
+  simulateUnmigratedCouponSchema,
   mockOrderCount,
   mockRedemptionCount,
   mockSessionUser,
@@ -15,6 +21,8 @@ const {
 } = vi.hoisted(() => ({
   mockCouponRows: new Map<string, any>(),
   mockProfileRows: new Map<string, any>(),
+  mockContentBlocks: new Map<string, any>(),
+  simulateUnmigratedCouponSchema: { value: false },
   mockOrderCount: { value: 0 },
   mockRedemptionCount: { value: 0 },
   mockSessionUser: { current: null as any },
@@ -57,7 +65,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import { GET as getPublicCouponsRoute } from '@/app/api/coupons/route';
 import { POST as validateCouponRoute } from '@/app/api/coupons/validate/route';
-import { createCoupon, updateCoupon } from '@/lib/actions/admin-dashboard';
+import { createCoupon, getCoupons, updateCoupon } from '@/lib/actions/admin-dashboard';
 
 function setupAdminDbMock() {
   mockAdminDbFrom.mockImplementation((table: string) => {
@@ -122,6 +130,18 @@ function setupAdminDbMock() {
         insert: vi.fn((row: any) => ({
           select: vi.fn(() => ({
             single: vi.fn(async () => {
+              if (
+                simulateUnmigratedCouponSchema.value &&
+                ('assigned_user_id' in row || 'assigned_username' in row || 'visibility' in row)
+              ) {
+                return {
+                  data: null,
+                  error: {
+                    message:
+                      "Could not find the 'assigned_user_id' column of 'coupons' in the schema cache",
+                  },
+                };
+              }
               const id = `coupon-${mockCouponRows.size + 1}`;
               const saved = { id, created_at: new Date().toISOString(), ...row };
               mockCouponRows.set(id, saved);
@@ -133,6 +153,18 @@ function setupAdminDbMock() {
           eq: vi.fn((_col: string, id: string) => ({
             select: vi.fn(() => ({
               single: vi.fn(async () => {
+                if (
+                  simulateUnmigratedCouponSchema.value &&
+                  ('assigned_user_id' in patch || 'assigned_username' in patch || 'visibility' in patch)
+                ) {
+                  return {
+                    data: null,
+                    error: {
+                      message:
+                        "Could not find the 'assigned_user_id' column of 'coupons' in the schema cache",
+                    },
+                  };
+                }
                 const existing = mockCouponRows.get(id);
                 const updated = { ...existing, ...patch };
                 mockCouponRows.set(id, updated);
@@ -140,6 +172,37 @@ function setupAdminDbMock() {
               }),
             })),
           })),
+        })),
+      };
+      return chain;
+    }
+
+    if (table === 'content_blocks') {
+      const state: { key?: string } = {};
+      const chain: any = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn((col: string, val: any) => {
+          if (col === 'key') state.key = String(val);
+          return chain;
+        }),
+        maybeSingle: vi.fn(async () => ({
+          data: state.key ? (mockContentBlocks.get(state.key) ?? null) : null,
+          error: null,
+        })),
+        insert: vi.fn(async (row: any) => {
+          const created = { id: `cb-${mockContentBlocks.size + 1}`, ...row };
+          mockContentBlocks.set(row.key, created);
+          return { error: null };
+        }),
+        update: vi.fn((patch: any) => ({
+          eq: vi.fn(async (_col: string, id: string) => {
+            for (const [k, v] of mockContentBlocks.entries()) {
+              if (v.id === id) {
+                mockContentBlocks.set(k, { ...v, ...patch });
+              }
+            }
+            return { error: null };
+          }),
         })),
       };
       return chain;
@@ -392,5 +455,75 @@ describe('Admin Coupon Visibility Actions', () => {
     expect(switchedPublic.data?.visibility).toBe('public');
     expect(switchedPublic.data?.assigned_user_id).toBeNull();
     expect(switchedPublic.data?.assigned_username).toBeNull();
+  });
+
+  it('creates, lists, validates, and enforces private coupons seamlessly even on unmigrated coupons table schema', async () => {
+    expect(
+      isMissingCouponVisibilityColumnError(
+        "Could not find the 'assigned_user_id' column of 'coupons' in the schema cache"
+      )
+    ).toBe(true);
+
+    mockContentBlocks.clear();
+    simulateUnmigratedCouponSchema.value = true;
+
+    const created = await createCoupon({
+      code: 'HEMANTH10',
+      name: 'Hemanth Private Coupon',
+      type: 'percentage',
+      value: 10,
+      min_order_amount: 500,
+      max_discount_amount: null,
+      usage_limit: 5,
+      user_limit: 1,
+      valid_from: null,
+      valid_until: null,
+      first_order_only: false,
+      is_active: true,
+      visibility: 'private',
+      assigned_user_id: null,
+      assigned_username: 'Priya Sharma',
+    });
+
+    expect(created.success).toBe(true);
+    expect(created.data?.visibility).toBe('private');
+    expect(created.data?.assigned_user_id).toBe('user-priya');
+    expect(created.data?.assigned_username).toBe('Priya Sharma');
+
+    // Stored coupons row had no visibility columns; hydration restores it cleanly
+    const listed = await getCoupons();
+    expect(listed.find((c) => c.code === 'HEMANTH10')?.visibility).toBe('private');
+    expect(listed.find((c) => c.code === 'HEMANTH10')?.assigned_username).toBe('Priya Sharma');
+
+    // Hydrate helper prioritizes native columns when present and falls back when absent
+    const hydratedFromFallback = hydrateCouponVisibility(
+      { code: 'HEMANTH10', value: 10 },
+      { HEMANTH10: { visibility: 'private', assigned_user_id: 'user-priya', assigned_username: 'Priya Sharma' } }
+    );
+    expect(hydratedFromFallback.visibility).toBe('private');
+
+    // Storefront visibility & validation respect fallback private registry
+    mockSessionUser.current = null;
+    const guestRes = await (await getPublicCouponsRoute()).json();
+    expect(guestRes.coupons.map((c: any) => c.code)).not.toContain('HEMANTH10');
+
+    mockSessionUser.current = { id: 'user-priya', email: 'priya@example.com' };
+    const priyaRes = await (await getPublicCouponsRoute()).json();
+    expect(priyaRes.coupons.map((c: any) => c.code)).toContain('HEMANTH10');
+
+    const req = new Request('https://angelikafashions.com/api/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'HEMANTH10', subtotal: 2000 }),
+    });
+    const valRes = await validateCouponRoute(req as any);
+    expect(valRes.status).toBe(200);
+    expect((await valRes.json()).valid).toBe(true);
+
+    // Switching back to public on unmigrated schema clears registry cleanly
+    const toPublic = await updateCoupon(created.data!.id, { visibility: 'public' });
+    expect(toPublic.success).toBe(true);
+    expect(toPublic.data?.visibility).toBe('public');
+    simulateUnmigratedCouponSchema.value = false;
   });
 });

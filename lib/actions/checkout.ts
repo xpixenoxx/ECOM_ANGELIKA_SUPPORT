@@ -18,6 +18,10 @@ import {
   isCouponAccessibleToUser,
   normalizeCouponVisibility,
 } from '@/lib/utils/coupon-access';
+import {
+  getCouponVisibilityRegistry,
+  hydrateCouponVisibility,
+} from '@/lib/services/coupon-visibility-store';
 import { resolveCouponUserById } from '@/lib/utils/resolve-coupon-user';
 import { normalizeAddress } from '@/lib/utils/address';
 import {
@@ -870,10 +874,14 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
           ? (supabase as any).from('coupons')
           : null;
       if (couponQueryBuilder && typeof couponQueryBuilder.select === 'function') {
-        const { data: couponRow } = await couponQueryBuilder
+        const { data: rawCouponRow } = await couponQueryBuilder
           .select('*')
           .eq('code', cleanCouponCode)
           .maybeSingle();
+
+        const couponRow = rawCouponRow
+          ? hydrateCouponVisibility(rawCouponRow as Record<string, any>, await getCouponVisibilityRegistry())
+          : null;
 
         if (couponRow && normalizeCouponVisibility(couponRow['visibility']) === 'private') {
           const userIdentity = userId

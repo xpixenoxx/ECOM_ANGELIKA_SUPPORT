@@ -27,6 +27,10 @@ import {
   getPendingOrderLoyaltyForUserInternal,
   settleMaturedPendingOrderLoyaltyPointsInternal,
 } from '@/lib/services/loyalty-engine';
+import {
+  isMissingCouponVisibilityColumnError,
+  saveCouponVisibilityEntry,
+} from '@/lib/services/coupon-visibility-store';
 import type { Address } from '@/types/commerce';
 import type { Json } from '@/types/database';
 
@@ -570,7 +574,7 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
           ? 'percentage'
           : 'fixed';
 
-    const { error: couponErr } = await supabaseAdmin.from('coupons').insert({
+    const baseCouponPayload = {
       code: couponCode,
       name: `Angelika Circle · ${rule.name}`,
       type: couponType,
@@ -581,12 +585,31 @@ export async function redeemCustomerLoyaltyRewardAction(ruleId: string): Promise
       user_limit: 1,
       first_order_only: false,
       is_active: true,
+      valid_from: now.toISOString(),
+      valid_until: validUntil,
+    };
+
+    let usedFallbackStore = false;
+    let { error: couponErr } = await supabaseAdmin.from('coupons').insert({
+      ...baseCouponPayload,
       visibility: 'private',
       assigned_user_id: user.id,
       assigned_username: user.email || null,
-      valid_from: now.toISOString(),
-      valid_until: validUntil,
     });
+
+    if (couponErr && isMissingCouponVisibilityColumnError(couponErr.message)) {
+      const retryRes = await supabaseAdmin.from('coupons').insert(baseCouponPayload);
+      couponErr = retryRes.error;
+      usedFallbackStore = !couponErr;
+    }
+
+    if (!couponErr && usedFallbackStore) {
+      await saveCouponVisibilityEntry(couponCode, {
+        visibility: 'private',
+        assigned_user_id: user.id,
+        assigned_username: user.email || null,
+      });
+    }
 
     if (couponErr) {
       // Refund points cleanly if coupon creation failed
