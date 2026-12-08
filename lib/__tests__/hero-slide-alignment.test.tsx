@@ -172,5 +172,51 @@ describe('HomepageHeroEditor Separate Desktop & Mobile Tabs', () => {
     expect(screen.getByText('Mobile Hero Images (3 Slides)')).toBeInTheDocument();
     expect(screen.getByDisplayValue('/images/hero-mobile-mauve-saree.webp')).toBeInTheDocument();
     expect(screen.queryByText(/Hero Text Position on Screen/i)).not.toBeInTheDocument();
+
+    // All 6 mobile preset buttons should be available on Slide 2, and clicking another option updates URL + Alt
+    const crimsonBtns = screen.getAllByRole('button', { name: 'Mobile Crimson Lehenga (3:4)' });
+    expect(crimsonBtns).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Mobile Palace Silk (3:4)' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Mobile Festive Silk (3:4)' })).toHaveLength(3);
+
+    fireEvent.click(crimsonBtns[1]!);
+    expect(screen.getByDisplayValue('/images/hero-mobile-crimson-lehenga.webp')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Mobile Crimson Lehenga (3:4)')).toBeInTheDocument();
+
+    // Clicking Save Changes submits updated mobileBackgroundImages to /api/admin/homepage-hero
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await screen.findByText(/Changes saved successfully/i);
+    const postCall = (globalThis.fetch as any).mock.calls.find(
+      (call: any[]) => call[1]?.method === 'POST'
+    );
+    expect(postCall).toBeTruthy();
+    const sentPayload = JSON.parse(postCall[1].body);
+    expect(sentPayload.mobileBackgroundImages[1]).toEqual({
+      url: '/images/hero-mobile-crimson-lehenga.webp',
+      alt: 'Mobile Crimson Lehenga (3:4)',
+    });
+  });
+
+  it('shows 2 mobile slides in admin when server returns 2 desktop slides and 2 derived mobile slides', async () => {
+    const twoSlideData: HomepageHeroData = {
+      ...dualCarouselHeroData,
+      backgroundImages: dualCarouselHeroData.backgroundImages!.slice(0, 2),
+      mobileBackgroundImages: getDefaultMobileHeroSlides(dualCarouselHeroData.backgroundImages!.slice(0, 2)),
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data: twoSlideData }),
+      })
+    );
+
+    render(<HomepageHeroEditor />);
+    const mediaTab = await screen.findByRole('button', { name: /Hero Slides & Images/i });
+    fireEvent.click(mediaTab);
+    fireEvent.click(screen.getByRole('button', { name: /Mobile Hero \(3:4 Portrait\)/i }));
+
+    expect(screen.getByText('Mobile Hero Images (2 Slides)')).toBeInTheDocument();
   });
 });

@@ -36,6 +36,9 @@ const PRESET_MOBILE_IMAGES = [
   { label: 'Mobile Mauve Saree (3:4)', url: '/images/hero-mobile-mauve-saree.webp' },
   { label: 'Mobile Gold Saree (3:4)', url: '/images/hero-mobile-gold-saree.webp' },
   { label: 'Mobile Royal Couture (3:4)', url: '/images/hero-mobile-royal-couture.webp' },
+  { label: 'Mobile Crimson Lehenga (3:4)', url: '/images/hero-mobile-crimson-lehenga.webp' },
+  { label: 'Mobile Palace Silk (3:4)', url: '/images/hero-mobile-palace-silk.webp' },
+  { label: 'Mobile Festive Silk (3:4)', url: '/images/hero-mobile-festive-drape.webp' },
 ];
 
 const PRESET_LOGOS = [
@@ -511,54 +514,84 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         const uploadTarget = isMobileTab ? 'mobile-slide' : 'desktop-slide';
         const isUploadingCurrent = uploadingTarget === uploadTarget;
 
-        const updateSlidesForActiveDevice = (updated: HeroImageSlide[]) => {
-          if (isMobileTab) {
-            setFormData((prev) => ({
+        const updateSlidesForActiveDevice = (
+          updater: HeroImageSlide[] | ((current: HeroImageSlide[]) => HeroImageSlide[])
+        ) => {
+          setFormData((prev) => {
+            const currentDesktop =
+              Array.isArray(prev.backgroundImages) && prev.backgroundImages.length > 0
+                ? prev.backgroundImages
+                : [
+                    {
+                      url: prev.backgroundImage || '/images/hero-mauve-saree.jpg',
+                      alt: prev.backgroundImageAlt || 'Hero Image',
+                    },
+                  ];
+            const currentMobile =
+              Array.isArray(prev.mobileBackgroundImages) && prev.mobileBackgroundImages.length > 0
+                ? prev.mobileBackgroundImages
+                : getDefaultMobileHeroSlides(currentDesktop);
+
+            if (isMobileTab) {
+              const nextMobile = typeof updater === 'function' ? updater(currentMobile) : updater;
+              return {
+                ...prev,
+                mobileBackgroundImages: nextMobile,
+              };
+            }
+
+            const nextDesktop = typeof updater === 'function' ? updater(currentDesktop) : updater;
+            return {
               ...prev,
-              mobileBackgroundImages: updated,
-            }));
-          } else {
-            setFormData((prev) => ({
-              ...prev,
-              backgroundImages: updated,
-              backgroundImage: updated[0]?.url || prev.backgroundImage,
-              backgroundImageAlt: updated[0]?.alt || prev.backgroundImageAlt,
-            }));
-          }
+              backgroundImages: nextDesktop,
+              backgroundImage: nextDesktop[0]?.url || prev.backgroundImage,
+              backgroundImageAlt: nextDesktop[0]?.alt || prev.backgroundImageAlt,
+            };
+          });
         };
 
         const handleAddSlide = () => {
           const defaultPreset = isMobileTab
             ? { url: '/images/hero-mobile-gold-saree.webp', alt: 'Angelika Mobile Couture Slide' }
             : { url: '/images/hero-banner-luxury.jpg', alt: 'Angelika Couture Collection' };
-          updateSlidesForActiveDevice([...activeSlides, defaultPreset]);
+          updateSlidesForActiveDevice((current) => [...current, defaultPreset]);
+        };
+
+        const handleUpdateSlideFields = (idx: number, patch: Partial<HeroImageSlide>) => {
+          updateSlidesForActiveDevice((current) => {
+            const currentItem = current[idx] || { url: '', alt: '' };
+            const updated = [...current];
+            updated[idx] = {
+              ...currentItem,
+              ...patch,
+            };
+            return updated;
+          });
         };
 
         const handleUpdateSlide = (idx: number, field: 'url' | 'alt', val: string) => {
-          const currentItem = activeSlides[idx] || { url: '', alt: '' };
-          const updated = [...activeSlides];
-          updated[idx] = {
-            ...currentItem,
-            [field]: val,
-          };
-          updateSlidesForActiveDevice(updated);
+          handleUpdateSlideFields(idx, { [field]: val });
         };
 
         const handleRemoveSlide = (idx: number) => {
-          if (activeSlides.length <= 1) return;
-          updateSlidesForActiveDevice(activeSlides.filter((_, i) => i !== idx));
+          updateSlidesForActiveDevice((current) => {
+            if (current.length <= 1) return current;
+            return current.filter((_, i) => i !== idx);
+          });
         };
 
         const handleMoveSlide = (idx: number, direction: 'up' | 'down') => {
-          const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-          if (targetIdx < 0 || targetIdx >= activeSlides.length) return;
-          const updated = [...activeSlides];
-          const current = updated[idx];
-          const target = updated[targetIdx];
-          if (!current || !target) return;
-          updated[idx] = target;
-          updated[targetIdx] = current;
-          updateSlidesForActiveDevice(updated);
+          updateSlidesForActiveDevice((current) => {
+            const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+            if (targetIdx < 0 || targetIdx >= current.length) return current;
+            const updated = [...current];
+            const currentItem = updated[idx];
+            const targetItem = updated[targetIdx];
+            if (!currentItem || !targetItem) return current;
+            updated[idx] = targetItem;
+            updated[targetIdx] = currentItem;
+            return updated;
+          });
         };
 
         return (
@@ -807,8 +840,10 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                               key={preset.url}
                               type="button"
                               onClick={() => {
-                                handleUpdateSlide(idx, 'url', preset.url);
-                                handleUpdateSlide(idx, 'alt', preset.label);
+                                handleUpdateSlideFields(idx, {
+                                  url: preset.url,
+                                  alt: preset.label,
+                                });
                               }}
                               className={cn(
                                 'px-2 py-0.5 text-[11px] rounded border transition-all',

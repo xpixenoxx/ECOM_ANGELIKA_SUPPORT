@@ -75,7 +75,8 @@ export async function getDefaultHeroData(): Promise<HomepageHeroData> {
  * Fetch Homepage Hero & Header settings (Cloudflare Edge & ISR compatible)
  */
 export async function getHomepageHeroData(): Promise<HomepageHeroData> {
-  let heroData: HomepageHeroData = { ...defaultHeroData };
+  const { mobileBackgroundImages: defaultMobileSlides, ...baseDefaults } = defaultHeroData;
+  let heroData: HomepageHeroData = { ...baseDefaults };
 
   // 1. Optional local JSON backup as lowest-priority base in local dev
   const localBackup = await readLocalBackup();
@@ -84,6 +85,12 @@ export async function getHomepageHeroData(): Promise<HomepageHeroData> {
   }
 
   if (!hasValidSupabaseConfig()) {
+    if (!Array.isArray(heroData.mobileBackgroundImages) || heroData.mobileBackgroundImages.length === 0) {
+      heroData.mobileBackgroundImages =
+        Array.isArray(heroData.backgroundImages) && heroData.backgroundImages.length > 0
+          ? getDefaultMobileHeroSlides(heroData.backgroundImages)
+          : defaultMobileSlides || [];
+    }
     return heroData;
   }
 
@@ -107,9 +114,14 @@ export async function getHomepageHeroData(): Promise<HomepageHeroData> {
     ]);
 
     if (!blockRes.error && blockRes.data?.content && typeof blockRes.data.content === 'object') {
+      const blockContent = blockRes.data.content as Record<string, any>;
+      const hasExplicitMobileSlides =
+        Array.isArray(blockContent['mobileBackgroundImages']) &&
+        blockContent['mobileBackgroundImages'].length > 0;
       heroData = {
         ...heroData,
-        ...(blockRes.data.content as Record<string, any>),
+        ...blockContent,
+        ...(hasExplicitMobileSlides ? {} : { mobileBackgroundImages: undefined }),
       };
     }
 
@@ -172,9 +184,12 @@ export async function getHomepageHeroData(): Promise<HomepageHeroData> {
     ];
   }
 
-  // Ensure default mobile slides if mobileBackgroundImages is not yet configured
+  // Ensure default mobile slides match active desktop slides if mobileBackgroundImages is not yet configured
   if (!Array.isArray(heroData.mobileBackgroundImages) || heroData.mobileBackgroundImages.length === 0) {
-    heroData.mobileBackgroundImages = getDefaultMobileHeroSlides(heroData.backgroundImages);
+    heroData.mobileBackgroundImages =
+      Array.isArray(heroData.backgroundImages) && heroData.backgroundImages.length > 0
+        ? getDefaultMobileHeroSlides(heroData.backgroundImages)
+        : defaultMobileSlides || [];
   }
 
   // Clean any legacy wording
@@ -273,8 +288,8 @@ export async function saveHomepageHeroData(
     // 1. Write to local JSON backup in local dev only
     await writeLocalBackup(data);
 
-    // If Supabase credentials are missing or invalid, rely safely on local storage backup
-    if (!hasValidSupabaseConfig() || !hasValidServiceRoleKey()) {
+    // If Supabase credentials are missing, rely safely on local storage backup
+    if (!hasValidSupabaseConfig()) {
       return { success: true, data };
     }
 
