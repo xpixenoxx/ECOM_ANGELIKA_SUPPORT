@@ -126,14 +126,23 @@ describe('customer-account server actions', () => {
       data: { user: { id: 'user-1', email: 'priya@example.com' } },
     });
 
-    mockFrom.mockReturnValue({
+    const contentBlocksChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    const profileLowChain = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({
         data: { id: 'user-1', loyalty_points: 150, loyalty_tier: 'bronze' },
         error: null,
       }),
-    });
+    };
+
+    mockFrom
+      .mockImplementationOnce(() => contentBlocksChain)
+      .mockImplementationOnce(() => profileLowChain);
 
     const res = await redeemCustomerLoyaltyRewardAction('discount_100');
     expect(res.success).toBe(false);
@@ -181,7 +190,14 @@ describe('customer-account server actions', () => {
       }),
     };
 
+    const contentBlocksChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+
     mockFrom
+      .mockImplementationOnce(() => contentBlocksChain)
       .mockImplementationOnce(() => profileReadChain)
       .mockImplementationOnce(() => profileDeductChain)
       .mockImplementationOnce(() => couponInsertChain)

@@ -22,6 +22,7 @@ import {
   verifyShiprocketWebhookToken,
 } from '@/lib/services/shiprocket';
 import { sendShipmentLifecycleNotification } from '@/lib/actions/notifications';
+import { scheduleOrderLoyaltyUnlockOnDeliveryInternal } from '@/lib/services/loyalty-engine';
 import { checkRateLimitAsync, getClientIp } from '@/lib/utils/rate-limit';
 import type { Json } from '@/types/database';
 
@@ -281,6 +282,17 @@ export async function POST(request: NextRequest) {
       }
 
       await supabaseAdmin.from('orders').update(orderUpdates).eq('id', orderRow.id);
+
+      if (statusAdvancedTo === 'delivered') {
+        try {
+          await scheduleOrderLoyaltyUnlockOnDeliveryInternal({
+            orderId: orderRow.id,
+            deliveredAt: String(orderUpdates['delivered_at'] || new Date().toISOString()),
+          });
+        } catch {
+          // Non-fatal in logistics webhook
+        }
+      }
 
       // Link order_id on webhook_events for traceability
       await supabaseAdmin

@@ -13,6 +13,7 @@ import { normalizeIndianPhone, sanitizePostgrestSearchTerm, stripHtmlTags } from
 import { checkRateLimitAsync } from '@/lib/utils/rate-limit';
 import { createOrderReceiptToken, verifyOrderReceiptToken } from '@/lib/utils/order-access-token';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
+import { awardReviewPointsInternal } from '@/lib/services/loyalty-engine';
 import type { Json } from '@/types/database';
 
 export type { OrderCancellationRequest };
@@ -711,6 +712,19 @@ export async function submitCustomerOrderReview(data: {
         .single();
       if (cErr) throw cErr;
       savedReview = created;
+
+      if (order.user_id) {
+        try {
+          await awardReviewPointsInternal({
+            userId: order.user_id,
+            orderId: order.id,
+            orderItemId: data.orderItemId,
+            productName: data.productName,
+          });
+        } catch {
+          // Non-fatal in review creation
+        }
+      }
     }
 
     // Revalidate paths so storefront & admin immediately reflect new review

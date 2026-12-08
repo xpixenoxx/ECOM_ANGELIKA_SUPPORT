@@ -4,6 +4,10 @@ import { randomInt } from '@/lib/utils/edge-crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { executeGatewayRefund } from '@/lib/actions/payments';
+import {
+  settleMaturedPendingOrderLoyaltyPointsInternal,
+  voidPendingOrderLoyaltyPointsInternal,
+} from '@/lib/services/loyalty-engine';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
 import {
   Return,
@@ -533,6 +537,22 @@ export async function processRefund(input: ProcessRefundInput): Promise<ReturnMu
 
     if (error) {
       return { success: false, error: error.message };
+    }
+
+    if (existingReturn.order_id) {
+      try {
+        const orderTotal = Number(orderInfo?.total_amount || 0);
+        if (orderTotal > 0 && boundedAmount >= orderTotal) {
+          await voidPendingOrderLoyaltyPointsInternal({
+            orderId: existingReturn.order_id,
+            reason: 'Order returned and refunded',
+          });
+        } else {
+          await settleMaturedPendingOrderLoyaltyPointsInternal(existingReturn.user_id || undefined);
+        }
+      } catch {
+        // Non-fatal during return refund
+      }
     }
 
     await logAdminAction({

@@ -36,6 +36,7 @@ export interface OrderPricingBreakdown {
   codFee: number;
   giftWrapFee: number;
   discountAmount: number;
+  loyaltyDiscountAmount: number;
   total: number;
   itemCount: number;
   includedGstAmount: number;
@@ -117,6 +118,7 @@ export function calculateCouponDiscount(params: {
 export function calculateOrderTotals(params: {
   items: PricedLineItem[];
   coupon?: CouponSpec | null;
+  loyaltyPointsToRedeem?: number;
   paymentMethod?: 'razorpay' | 'cod' | 'stripe';
   giftWrap?: boolean;
   freeShippingThreshold?: number;
@@ -132,6 +134,7 @@ export function calculateOrderTotals(params: {
       codFee: 0,
       giftWrapFee: 0,
       discountAmount: 0,
+      loyaltyDiscountAmount: 0,
       total: 0,
       itemCount: 0,
       includedGstAmount: 0,
@@ -162,14 +165,19 @@ export function calculateOrderTotals(params: {
   const shippingCost = isFreeShipping ? PRICING_CONSTANTS.FREE_SHIPPING : stdShipping;
   const codFee = params.paymentMethod === 'cod' ? codFeeCfg : 0;
   const giftWrapFee = params.giftWrap ? PRICING_CONSTANTS.GIFT_WRAP_FEE : 0;
-  const discountAmount = calculateCouponDiscount({ subtotal, coupon: params.coupon });
+  const couponDiscount = calculateCouponDiscount({ subtotal, coupon: params.coupon });
 
   // All garment prices are GST-inclusive MRP; taxAmount surcharge is 0
   const taxAmount = 0;
-  const total = Math.max(
+  const preLoyaltyTotal = Math.max(
     0,
-    roundRupees(subtotal + shippingCost + codFee + giftWrapFee + taxAmount - discountAmount)
+    roundRupees(subtotal + shippingCost + codFee + giftWrapFee + taxAmount - couponDiscount)
   );
+  // 1 Loyalty Point = ₹1
+  const requestedPoints = Math.max(0, Math.floor(Number(params.loyaltyPointsToRedeem || 0)));
+  const loyaltyDiscountAmount = Math.min(requestedPoints, preLoyaltyTotal);
+  const discountAmount = couponDiscount + loyaltyDiscountAmount;
+  const total = Math.max(0, preLoyaltyTotal - loyaltyDiscountAmount);
 
   return {
     subtotal,
@@ -178,6 +186,7 @@ export function calculateOrderTotals(params: {
     codFee,
     giftWrapFee,
     discountAmount,
+    loyaltyDiscountAmount,
     total,
     itemCount,
     includedGstAmount,

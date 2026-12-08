@@ -177,6 +177,25 @@ export default function CheckoutPage() {
   const [couponApplying, setCouponApplying] = useState(false);
   const [couponNotice, setCouponNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const { coupons: visibleCoupons } = useVisibleCoupons();
+
+  // Direct Loyalty Points Redemption (1 Loyalty Point = ₹1)
+  const [loyaltyCfg, setLoyaltyCfg] = useState<{
+    enabled: boolean;
+    minPointsToRedeem: number;
+    maxOrderPercent: number;
+    purchaseEarnRule: { pointsPerAmount: number; amount: number; multiplier: number; isActive: boolean } | null;
+  }>({
+    enabled: true,
+    minPointsToRedeem: 1,
+    maxOrderPercent: 100,
+    purchaseEarnRule: { pointsPerAmount: 1, amount: 100, multiplier: 1, isActive: true },
+  });
+  const [availableLoyaltyPoints, setAvailableLoyaltyPoints] = useState<number>(
+    Math.max(0, Math.floor(Number((profile as any)?.loyalty_points ?? 0)))
+  );
+  const [pendingLoyaltyPoints, setPendingLoyaltyPoints] = useState<number>(0);
+  const [useLoyaltyPoints, setUseLoyaltyPoints] = useState(false);
+  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('');
   const availableOffers = visibleCoupons.map((c) => ({
     code: c.code,
     title: formatCouponOfferLabel(c),
@@ -204,19 +223,98 @@ export default function CheckoutPage() {
       : `chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
   );
 
-  // Rotate checkout idempotency key whenever payment method, coupon, gift-wrap, or bag composition changes
+  // Compute live Loyalty Points applicability (1 Loyalty Point = ₹1)
+  const codFee = selectedPayment === 'cod' ? PRICING_CONSTANTS.COD_FEE : 0;
+  const preLoyaltyTotal = Math.max(0, Math.round(cartTotal + codFee));
+  const loyaltyPercentCap = Math.floor((preLoyaltyTotal * loyaltyCfg.maxOrderPercent) / 100);
+  const loyaltyGatewayCap =
+    selectedPayment === 'razorpay'
+      ? Math.max(0, preLoyaltyTotal - 1)
+      : preLoyaltyTotal;
+  const maxApplicableLoyaltyPoints =
+    user && loyaltyCfg.enabled
+      ? Math.max(0, Math.min(availableLoyaltyPoints, loyaltyPercentCap, loyaltyGatewayCap))
+      : 0;
+  const parsedRequestedLoyaltyPoints = Math.max(0, Math.floor(Number(loyaltyPointsInput) || 0));
+  const effectiveLoyaltyPoints =
+    useLoyaltyPoints && maxApplicableLoyaltyPoints >= loyaltyCfg.minPointsToRedeem
+      ? Math.min(parsedRequestedLoyaltyPoints, maxApplicableLoyaltyPoints)
+      : 0;
+  const loyaltyDiscount =
+    effectiveLoyaltyPoints >= loyaltyCfg.minPointsToRedeem ? effectiveLoyaltyPoints : 0;
+
+  const codEligible = Math.max(0, cartTotal - loyaltyDiscount) <= PRICING_CONSTANTS.COD_MAX_AMOUNT;
+  useEffect(() => {
+    if (!codEligible && selectedPayment === 'cod') {
+      setSelectedPayment('razorpay');
+    }
+  }, [codEligible, selectedPayment]);
+
+  const total = Math.max(0, preLoyaltyTotal - loyaltyDiscount);
+  const hasOutOfStockItems = items.some((item) => item.inventory_quantity === 0);
+
+  // Rotate checkout idempotency key whenever payment method, coupon, gift-wrap, loyalty points, or bag changes
   const cartCompositionSignature = items
     .map((i) => `${i.variant_id || i.id}:${i.quantity}`)
     .sort()
     .join(',');
   const prevCheckoutSigRef = useRef<string>('');
   useEffect(() => {
-    const nextSig = `${selectedPayment}|${appliedCoupon?.code || ''}|${giftWrap ? '1' : '0'}|${cartCompositionSignature}`;
+    const nextSig = `${selectedPayment}|${appliedCoupon?.code || ''}|lp:${loyaltyDiscount}|${giftWrap ? '1' : '0'}|${cartCompositionSignature}`;
     if (prevCheckoutSigRef.current && prevCheckoutSigRef.current !== nextSig) {
       setCheckoutIdempotencyKey(generateIdempotencyKey());
     }
     prevCheckoutSigRef.current = nextSig;
-  }, [selectedPayment, appliedCoupon?.code, giftWrap, cartCompositionSignature, generateIdempotencyKey]);
+  }, [selectedPayment, appliedCoupon?.code, loyaltyDiscount, giftWrap, cartCompositionSignature, generateIdempotencyKey]);
+
+  // Load live loyalty configuration & customer points balance (1 pt = ₹1)
+  useEffect(() => {
+    let active = true;
+    fetch('/api/loyalty/config', { headers: { 'Cache-Control': 'no-store' } })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active || !data?.success) return;
+        const purchaseRule = Array.isArray(data.earningRules)
+          ? data.earningRules.find((r: any) => r?.id === 'purchase_base')
+          : null;
+        setLoyaltyCfg({
+          enabled: data.directCheckoutRedemption?.enabled !== false,
+          minPointsToRedeem: Math.max(1, Number(data.directCheckoutRedemption?.minPointsToRedeem ?? 1)),
+          maxOrderPercent: Math.min(100, Math.max(1, Number(data.directCheckoutRedemption?.maxOrderPercent ?? 100))),
+          purchaseEarnRule: purchaseRule
+            ? {
+                pointsPerAmount: Number(purchaseRule.pointsPerAmount || 0),
+                amount: Math.max(1, Number(purchaseRule.amount || 100)),
+                multiplier: Number(purchaseRule.multiplier || 1),
+                isActive: Boolean(purchaseRule.isActive),
+              }
+            : null,
+        });
+        if (typeof data.userBalance === 'number') {
+          setAvailableLoyaltyPoints(Math.max(0, Math.floor(data.userBalance)));
+        }
+        if (typeof data.pendingPoints === 'number') {
+          setPendingLoyaltyPoints(Math.max(0, Math.floor(data.pendingPoints)));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  // Keep selected points synchronized with max applicable points (e.g. switching COD <-> Online)
+  useEffect(() => {
+    if (!useLoyaltyPoints) return;
+    if (maxApplicableLoyaltyPoints <= 0) {
+      setLoyaltyPointsInput('');
+      return;
+    }
+    const curr = Math.floor(Number(loyaltyPointsInput) || 0);
+    if (curr <= 0 || curr > maxApplicableLoyaltyPoints) {
+      setLoyaltyPointsInput(String(maxApplicableLoyaltyPoints));
+    }
+  }, [useLoyaltyPoints, maxApplicableLoyaltyPoints, loyaltyPointsInput]);
 
   // Load OTP availability on mount
   useEffect(() => {
@@ -271,6 +369,9 @@ export default function CheckoutPage() {
     if (profile) {
       if (profile.email) setEmail(profile.email);
       if (profile.phone) setPhone(profile.phone.replace(/\D/g, '').slice(-10));
+      if (typeof (profile as any).loyalty_points === 'number') {
+        setAvailableLoyaltyPoints(Math.max(0, Math.floor((profile as any).loyalty_points)));
+      }
       if (profile.full_name && !newAddress.firstName) {
         const parts = profile.full_name.trim().split(/\s+/);
         setNewAddress((prev) => ({
@@ -281,17 +382,6 @@ export default function CheckoutPage() {
       }
     }
   }, [profile, newAddress.firstName]);
-
-  const codEligible = cartTotal <= PRICING_CONSTANTS.COD_MAX_AMOUNT;
-  useEffect(() => {
-    if (!codEligible && selectedPayment === 'cod') {
-      setSelectedPayment('razorpay');
-    }
-  }, [codEligible, selectedPayment]);
-
-  const codFee = selectedPayment === 'cod' ? PRICING_CONSTANTS.COD_FEE : 0;
-  const total = cartTotal + codFee;
-  const hasOutOfStockItems = items.some((item) => item.inventory_quantity === 0);
 
   const handleEmailChange = (val: string) => {
     setEmail(val);
@@ -616,6 +706,7 @@ export default function CheckoutPage() {
           phone: finalPhone,
           notes: notes.trim() || undefined,
           coupon: appliedCoupon || undefined,
+          loyaltyPointsToRedeem: loyaltyDiscount > 0 ? loyaltyDiscount : undefined,
           userId: user?.id,
           giftWrap,
           giftMessage: giftWrap
@@ -757,6 +848,7 @@ export default function CheckoutPage() {
         }
       } else if (selectedPayment === 'cod') {
         await clearCart();
+        refreshProfile().catch(() => {});
         window.location.href = `/order-success?order_id=${result.orderId}${tokenParam}`;
       } else {
         setError('Payment session could not be created. Please try again.');
@@ -1780,6 +1872,95 @@ export default function CheckoutPage() {
                   )}
                 </div>
 
+                {/* Angelika Circle Loyalty Points (1 Loyalty Point = ₹1) */}
+                {user && loyaltyCfg.enabled && (
+                  <div className="pt-4 border-t border-[#E7E0D5] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#7A5E12]">
+                        Loyalty Points (1 pt = ₹1)
+                      </p>
+                      <span className="text-[11px] font-semibold text-[#1A1A1A] bg-[#FAF4E8] border border-[#E6D5B0] rounded-full px-2.5 py-0.5">
+                        Balance: {availableLoyaltyPoints.toLocaleString('en-IN')} pts (₹
+                        {availableLoyaltyPoints.toLocaleString('en-IN')})
+                      </span>
+                    </div>
+
+                    {pendingLoyaltyPoints > 0 && (
+                      <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                        <strong>+{pendingLoyaltyPoints.toLocaleString('en-IN')} pts pending</strong> from recent order(s) — credited after the return/cancellation period ends.
+                      </p>
+                    )}
+
+                    {availableLoyaltyPoints >= loyaltyCfg.minPointsToRedeem && maxApplicableLoyaltyPoints >= loyaltyCfg.minPointsToRedeem ? (
+                      <div className="p-3 rounded-xl border border-[#E0D6C6] bg-[#FCF9F3] space-y-2.5">
+                        <label className="flex items-center justify-between gap-2 cursor-pointer text-xs font-medium text-[#1A1A1A]">
+                          <span className="inline-flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={useLoyaltyPoints}
+                              onChange={(e) => {
+                                const next = e.target.checked;
+                                setUseLoyaltyPoints(next);
+                                if (next) {
+                                  setLoyaltyPointsInput(String(maxApplicableLoyaltyPoints));
+                                } else {
+                                  setLoyaltyPointsInput('');
+                                }
+                              }}
+                              className="h-4 w-4 accent-[#9A7718] cursor-pointer"
+                            />
+                            <span>Use loyalty points on this order</span>
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#067647]">
+                            Max {maxApplicableLoyaltyPoints.toLocaleString('en-IN')} pts
+                          </span>
+                        </label>
+
+                        {useLoyaltyPoints && (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min={loyaltyCfg.minPointsToRedeem}
+                              max={maxApplicableLoyaltyPoints}
+                              value={loyaltyPointsInput}
+                              onChange={(e) => setLoyaltyPointsInput(e.target.value)}
+                              placeholder={`Min ${loyaltyCfg.minPointsToRedeem}`}
+                              className="flex-1 px-3 py-1.5 rounded-lg border border-[#C9BFB0] bg-white text-xs font-mono text-[#1A1A1A] focus:outline-none focus:border-[#9A7718]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setLoyaltyPointsInput(String(maxApplicableLoyaltyPoints))}
+                              className="px-3 py-1.5 rounded-lg bg-[#1A1A1A] text-white text-[11px] font-semibold uppercase tracking-wider hover:bg-[#2E2923] cursor-pointer"
+                            >
+                              Use Max
+                            </button>
+                          </div>
+                        )}
+
+                        {selectedPayment === 'razorpay' && availableLoyaltyPoints >= preLoyaltyTotal && (
+                          <p className="text-[10px] text-[#6B6256]">
+                            Razorpay requires at least ₹1 payable online (switch to COD to cover 100% with points).
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-[#6B6256]">
+                        {loyaltyCfg.purchaseEarnRule?.isActive && loyaltyCfg.purchaseEarnRule.pointsPerAmount > 0
+                          ? `You will earn ~${Math.floor(
+                              (total / loyaltyCfg.purchaseEarnRule.amount) *
+                                loyaltyCfg.purchaseEarnRule.pointsPerAmount *
+                                (loyaltyCfg.purchaseEarnRule.multiplier || 1)
+                            )} pending loyalty points (₹${Math.floor(
+                              (total / loyaltyCfg.purchaseEarnRule.amount) *
+                                loyaltyCfg.purchaseEarnRule.pointsPerAmount *
+                                (loyaltyCfg.purchaseEarnRule.multiplier || 1)
+                            )} value) — credited once return/cancellation period ends.`
+                          : `Minimum ${loyaltyCfg.minPointsToRedeem} points required to redeem.`}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Price Breakdown */}
                 <div className="pt-4 border-t border-[#E7E0D5] space-y-2 text-sm">
                   <div className="flex justify-between text-[#5C5347]">
@@ -1790,6 +1971,12 @@ export default function CheckoutPage() {
                     <div className="flex justify-between text-emerald-700">
                       <span>Voucher Savings</span>
                       <span className="font-semibold">-{formatPrice(discountAmount)}</span>
+                    </div>
+                  )}
+                  {loyaltyDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Loyalty Points ({loyaltyDiscount.toLocaleString('en-IN')} pts)</span>
+                      <span className="font-semibold">-{formatPrice(loyaltyDiscount)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-[#5C5347]">

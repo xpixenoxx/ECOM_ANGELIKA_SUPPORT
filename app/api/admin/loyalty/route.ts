@@ -2,7 +2,15 @@ export const runtime = 'edge';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminApi } from '@/lib/supabase/admin-auth';
-import { getLoyaltyStats, getLoyaltyTransactions, getEarningRules, getRedemptionRules, getLoyaltyTiers } from '@/lib/actions/loyalty';
+import {
+  getLoyaltyStats,
+  getLoyaltyTransactions,
+  getEarningRules,
+  getRedemptionRules,
+  getLoyaltyTiers,
+  getLoyaltyProgramConfigAction,
+  searchLoyaltyMembers,
+} from '@/lib/actions/loyalty';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,15 +50,30 @@ export async function GET(request: NextRequest) {
         const tiers = await getLoyaltyTiers();
         return NextResponse.json(tiers);
       }
+      case 'config': {
+        const config = await getLoyaltyProgramConfigAction();
+        return NextResponse.json({ success: true, config });
+      }
+      case 'search-members': {
+        const q = searchParams.get('q') || '';
+        const members = await searchLoyaltyMembers(q);
+        return NextResponse.json({ success: true, members });
+      }
       default: {
-        const [stats, transactions, earningRules, redemptionRules, tiers] = await Promise.all([
+        const [stats, transactions, config, tiers] = await Promise.all([
           getLoyaltyStats(),
           getLoyaltyTransactions(1, 10),
-          getEarningRules(),
-          getRedemptionRules(),
+          getLoyaltyProgramConfigAction(),
           getLoyaltyTiers(),
         ]);
-        return NextResponse.json({ stats, transactions, earningRules, redemptionRules, tiers });
+        return NextResponse.json({
+          stats,
+          transactions,
+          config,
+          earningRules: config.earningRules,
+          redemptionRules: config.redemptionRules,
+          tiers,
+        });
       }
     }
   } catch (error) {
@@ -67,9 +90,23 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action } = body;
 
-    const { addLoyaltyPoints, deductLoyaltyPoints } = await import('@/lib/actions/loyalty');
+    const { addLoyaltyPoints, deductLoyaltyPoints, updateLoyaltyProgramRulesAction } = await import('@/lib/actions/loyalty');
 
     switch (action) {
+      case 'settle-matured': {
+        const { settleMaturedPendingOrderLoyaltyPointsInternal } = await import('@/lib/services/loyalty-engine');
+        const res = await settleMaturedPendingOrderLoyaltyPointsInternal();
+        return NextResponse.json({ success: true, ...res });
+      }
+      case 'save-rules': {
+        const payload = body?.config && typeof body.config === 'object' ? body.config : body;
+        const result = await updateLoyaltyProgramRulesAction({
+          earningRules: payload?.earningRules,
+          redemptionRules: payload?.redemptionRules,
+          directCheckoutRedemption: payload?.directCheckoutRedemption,
+        });
+        return NextResponse.json(result, { status: result.success ? 200 : 400 });
+      }
       case 'add-points': {
         const { userId, points, type, description, orderId, expiresAt } = body;
         if (!userId || !points || !type || !description) {

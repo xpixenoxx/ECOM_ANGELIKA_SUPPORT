@@ -10,6 +10,7 @@ import {
   type RedeemedVoucher,
 } from '@/lib/actions/customer-account';
 import {
+  DEFAULT_EARNING_RULES,
   DEFAULT_REDEMPTION_RULES,
   LOYALTY_TIERS,
   type LoyaltyTransaction,
@@ -89,26 +90,10 @@ export function LoyaltyPortalView({
       };
 
       const nextPoints = res.newPoints ?? loyalty.currentPoints;
-      let currentTierObj = LOYALTY_TIERS[0]!;
-      for (const t of LOYALTY_TIERS) {
-        if (nextPoints >= t.minPoints) currentTierObj = t;
-      }
-      const idx = LOYALTY_TIERS.findIndex((t) => t.name === currentTierObj.name);
-      const nextTierObj = idx >= 0 && idx < LOYALTY_TIERS.length - 1 ? LOYALTY_TIERS[idx + 1]! : null;
-      const tierProgress = nextTierObj
-        ? Math.min(100, Math.max(0, Math.round(((nextPoints - currentTierObj.minPoints) / Math.max(1, nextTierObj.minPoints - currentTierObj.minPoints)) * 100)))
-        : 100;
 
       setLoyalty((prev) => ({
         ...prev,
         currentPoints: nextPoints,
-        tierName: currentTierObj.name,
-        tierLabel: currentTierObj.label,
-        nextTierName: nextTierObj?.name ?? null,
-        nextTierLabel: nextTierObj?.label ?? null,
-        nextTierMinPoints: nextTierObj?.minPoints ?? null,
-        pointsToNextTier: nextTierObj ? Math.max(0, nextTierObj.minPoints - nextPoints) : 0,
-        tierProgress,
         lifetimePointsRedeemed:
           prev.lifetimePointsRedeemed + Math.abs(res.transaction?.points || 0),
         transactions: res.transaction
@@ -163,19 +148,36 @@ export function LoyaltyPortalView({
                 </span>
                 <span className="text-xs uppercase tracking-[0.14em] text-[#6B6258] font-medium">Points</span>
               </div>
+              <p className="text-xs font-semibold text-[#067647] mt-1">
+                = ₹{loyalty.currentPoints.toLocaleString('en-IN')} checkout value (1 pt = ₹1)
+              </p>
+              {(loyalty.pendingPoints ?? 0) > 0 && (
+                <p className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-900">
+                  <Clock className="w-3 h-3 text-amber-700" />
+                  Pending: +{(loyalty.pendingPoints ?? 0).toLocaleString('en-IN')} pts · Credits after return period ends
+                </p>
+              )}
               <p className="text-[11px] text-[#7A7065] mt-1">
                 Lifetime earned: {loyalty.lifetimePointsEarned.toLocaleString('en-IN')} pts
               </p>
             </div>
 
-            {embedded && (
+            <div className="flex flex-wrap items-center gap-3">
               <Link
-                href="/account/loyalty"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#8B6E20] hover:text-[#1A1A1A] transition-colors"
+                href="/shop"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold uppercase tracking-[0.12em] bg-[#161310] text-[#FAF6F0] hover:bg-[#2A2520] transition-colors"
               >
-                Open Full Loyalty Lounge <ArrowRight className="w-3.5 h-3.5" />
+                Use Points at Checkout <ArrowRight className="w-3.5 h-3.5 text-[#E6C77A]" />
               </Link>
-            )}
+              {embedded && (
+                <Link
+                  href="/account/loyalty"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#8B6E20] hover:text-[#1A1A1A] transition-colors"
+                >
+                  Full Lounge <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 
@@ -274,7 +276,7 @@ export function LoyaltyPortalView({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {DEFAULT_REDEMPTION_RULES.filter((r) => r.isActive).map((rule) => {
+          {(loyalty.redemptionRules || DEFAULT_REDEMPTION_RULES).filter((r) => r.isActive).map((rule) => {
             const canAfford = loyalty.currentPoints >= rule.pointsRequired;
             const shortfall = Math.max(0, rule.pointsRequired - loyalty.currentPoints);
             const isBusy = redeemingRuleId === rule.id;
@@ -391,6 +393,81 @@ export function LoyaltyPortalView({
         </section>
       )}
 
+      {/* How You Earn Points + Referral Card (Live Admin Rules) */}
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[#74590E] font-semibold">
+              Earning Conditions · 1 Point = ₹1
+            </p>
+            <h3 className="font-display text-2xl font-semibold text-[#1A1A1A] mt-0.5">
+              How You Earn Points
+            </h3>
+          </div>
+          <p className="text-xs text-[#5A544B]">
+            Apply your points directly during checkout — every 1 point deducts ₹1 from your order.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {(loyalty.earningRules || DEFAULT_EARNING_RULES)
+            .filter((r) => r.isActive)
+            .map((rule) => (
+              <div
+                key={rule.id}
+                className="rounded-2xl bg-[#FFFFFF] border border-[#E5DDD2] p-5 space-y-2 shadow-2xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-display text-lg font-semibold text-[#1A1A1A]">{rule.name}</h4>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FAF4E8] text-[#74590E] border border-[#E6D5B0]">
+                    {rule.id === 'purchase_base'
+                      ? `${rule.pointsPerAmount} pt / ₹${rule.amount}`
+                      : `+${rule.pointsPerAmount} pts (₹${rule.pointsPerAmount})`}
+                  </span>
+                </div>
+                <p className="text-xs text-[#5A544B] leading-relaxed">{rule.description}</p>
+              </div>
+            ))}
+        </div>
+
+        {loyalty.referralCode &&
+          (loyalty.earningRules || DEFAULT_EARNING_RULES).some((r) => r.id === 'referral_bonus' && r.isActive) && (
+            <div className="rounded-2xl bg-[#FAF4E8] border border-[#E6D5B0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#74590E]">
+                  Your Personal Referral Code
+                </p>
+                <p className="text-sm text-[#1A1A1A] mt-1">
+                  Share code <strong className="font-mono">{loyalty.referralCode}</strong> — you earn{' '}
+                  <strong>
+                    {(loyalty.earningRules || DEFAULT_EARNING_RULES).find((r) => r.id === 'referral_bonus')
+                      ?.pointsPerAmount ?? 200}{' '}
+                    points (₹
+                    {(loyalty.earningRules || DEFAULT_EARNING_RULES).find((r) => r.id === 'referral_bonus')
+                      ?.pointsPerAmount ?? 200}
+                    )
+                  </strong>{' '}
+                  each time a friend registers with your link or code.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const url =
+                    typeof window !== 'undefined'
+                      ? `${window.location.origin}/register?ref=${encodeURIComponent(loyalty.referralCode || '')}`
+                      : loyalty.referralCode || '';
+                  handleCopyCode(url);
+                }}
+                className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#161310] text-[#FAF6F0] hover:bg-[#2A2520] cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 text-[#E6C77A]" />
+                Copy Invite Link
+              </button>
+            </div>
+          )}
+      </section>
+
       {/* Membership Tiers Overview */}
       <section className="space-y-4">
         <div>
@@ -455,11 +532,11 @@ export function LoyaltyPortalView({
             </p>
           </div>
           <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FFFFFF] border border-[#E5DDD2] text-[#4E4840]">
-            {loyalty.transactions.length} entries
+            {(loyalty.transactions.length + (loyalty.pendingRewards?.length ?? 0))} entries
           </span>
         </div>
 
-        {loyalty.transactions.length === 0 ? (
+        {loyalty.transactions.length === 0 && (loyalty.pendingRewards?.length ?? 0) === 0 ? (
           <div className="p-10 text-center">
             <div className="w-12 h-12 rounded-2xl bg-[#FAF4E8] border border-[#E6D5B0] flex items-center justify-center mx-auto mb-3">
               <Clock className="w-5 h-5 text-[#947218]" />
@@ -494,6 +571,30 @@ export function LoyaltyPortalView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1EAE0]">
+                {(loyalty.pendingRewards || []).map((pending) => (
+                  <tr key={`pending-${pending.orderId}`} className="bg-amber-50/40 hover:bg-amber-50/70 transition-colors">
+                    <th scope="row" className="py-3.5 px-6 font-normal text-xs text-[#5A544B] whitespace-nowrap">
+                      {formatShortDate(pending.createdAt)}
+                    </th>
+                    <td className="py-3.5 px-4 text-[#1A1A1A] font-medium">
+                      Order {pending.orderNumber}
+                      <span className="block text-[11px] font-normal text-[#74590E]">
+                        {pending.unlocksAt
+                          ? `Credits on ${formatShortDate(pending.unlocksAt)} (after ${pending.returnWindowDays}-day return period)`
+                          : `Credits after delivery & ${pending.returnWindowDays}-day return period ends`}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+                        <Clock className="w-3 h-3" />
+                        Pending
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-6 text-right font-semibold whitespace-nowrap text-amber-800">
+                      +{pending.points.toLocaleString('en-IN')}
+                    </td>
+                  </tr>
+                ))}
                 {loyalty.transactions.map((tx: LoyaltyTransaction) => {
                   const isPositive = tx.points > 0;
                   return (

@@ -4,11 +4,21 @@ import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { OPS_ADMIN_ROLES, logAdminAction, requireAdminRole } from '@/lib/supabase/admin-auth';
 import { safeRevalidatePath } from '@/lib/utils/revalidate';
+import { sanitizePostgrestSearchTerm } from '@/lib/validators/commerce';
+import {
+  awardOrderPurchasePointsInternal,
+  extractOrderLoyaltyReward,
+  getLoyaltyProgramConfig,
+  resolveLifetimeTierInternal,
+  saveLoyaltyProgramConfig,
+  settleMaturedPendingOrderLoyaltyPointsInternal,
+} from '@/lib/services/loyalty-engine';
 import {
   LoyaltyTransaction,
   LoyaltyTier,
   LoyaltyEarningRule,
   LoyaltyRedemptionRule,
+  LoyaltyProgramConfig,
   LoyaltyStats,
   CustomerLoyaltyProfile,
   LoyaltyListResult,
@@ -17,8 +27,6 @@ import {
   LoyaltyTransactionType,
   LOYALTY_TIERS,
   LOYALTY_TRANSACTION_TYPES,
-  DEFAULT_EARNING_RULES,
-  DEFAULT_REDEMPTION_RULES,
 } from './loyalty-types';
 
 // ============================================
@@ -35,6 +43,12 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       throw new Error(auth.error || 'Unauthorized');
     }
     const supabase = supabaseAdmin;
+
+    try {
+      await settleMaturedPendingOrderLoyaltyPointsInternal();
+    } catch {
+      // Non-fatal stats refresh
+    }
 
     // Get total members
     const { count: totalMembers } = await supabase
@@ -104,6 +118,24 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       ? Math.round(totalPointsIssued / totalMembers)
       : 0;
 
+    // Sum pending purchase points waiting on return/cancellation window
+    let pendingOrderPoints = 0;
+    try {
+      const { data: openOrders } = await supabase
+        .from('orders')
+        .select('status, metadata')
+        .not('status', 'in', '("cancelled","returned","rto")')
+        .limit(500);
+      for (const ord of openOrders || []) {
+        const reward = extractOrderLoyaltyReward((ord as any)?.metadata);
+        if (reward?.status === 'pending') {
+          pendingOrderPoints += reward.points;
+        }
+      }
+    } catch {
+      pendingOrderPoints = 0;
+    }
+
     return {
       totalMembers: totalMembers || 0,
       activeMembers,
@@ -112,6 +144,7 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       avgPointsPerMember,
       tierDistribution,
       pointsExpiringSoon: pointsExpiringSoon || 0,
+      pendingOrderPoints,
       recentTransactions: recentTransactions || [],
     };
   } catch (error) {
@@ -124,6 +157,7 @@ export async function getLoyaltyStats(): Promise<LoyaltyStats> {
       avgPointsPerMember: 0,
       tierDistribution: {},
       pointsExpiringSoon: 0,
+      pendingOrderPoints: 0,
       recentTransactions: [],
     };
   }
@@ -314,12 +348,13 @@ export async function addLoyaltyPoints(
 
     const currentPoints = currentProfile?.loyalty_points || 0;
     const newPoints = Math.max(0, currentPoints + points);
+    const lifetimeTier = await resolveLifetimeTierInternal(userId, newPoints);
 
     const { data: updatedProfile, error: updateError } = await supabase
       .from('profiles')
       .update({
         loyalty_points: newPoints,
-        loyalty_tier: calculateTier(newPoints),
+        loyalty_tier: lifetimeTier,
         updated_at: new Date().toISOString(),
       })
       .eq('id', userId)
@@ -360,67 +395,107 @@ export async function deductLoyaltyPoints(
   return addLoyaltyPoints(userId, -Math.abs(points), 'adjust', description);
 }
 
+export async function getLoyaltyProgramConfigAction(): Promise<LoyaltyProgramConfig> {
+  return getLoyaltyProgramConfig();
+}
+
 /**
- * Calculate tier based on points
+ * Save admin-configured loyalty earning rules, redemption rules, and checkout point settings.
  */
-function calculateTier(points: number): string {
-  for (let i = LOYALTY_TIERS.length - 1; i >= 0; i--) {
-    const tier = LOYALTY_TIERS[i];
-    if (tier && points >= tier.minPoints) {
-      return tier.name;
+export async function updateLoyaltyProgramRulesAction(
+  payload: Partial<LoyaltyProgramConfig>
+): Promise<{ success: boolean; config?: LoyaltyProgramConfig; error?: string }> {
+  try {
+    const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!auth.authorized) {
+      return { success: false, error: auth.error || 'Unauthorized' };
     }
+
+    const res = await saveLoyaltyProgramConfig(payload);
+    if (!res.success) {
+      return res;
+    }
+
+    await logAdminAction({
+      actorId: auth.userId,
+      action: 'update_loyalty_rules',
+      entityType: 'loyalty_settings',
+      entityId: 'loyalty_program_settings',
+      afterState: res.config as unknown as Record<string, any>,
+    });
+
+    safeRevalidatePath('/admin/customers/loyalty');
+    safeRevalidatePath('/account/loyalty');
+    safeRevalidatePath('/account');
+    safeRevalidatePath('/checkout');
+
+    return res;
+  } catch (error: any) {
+    console.error('updateLoyaltyProgramRulesAction error:', error);
+    return { success: false, error: error?.message || 'Failed to update loyalty rules' };
   }
-  return 'bronze';
+}
+
+export interface LoyaltyMemberOption {
+  id: string;
+  full_name: string | null;
+  email: string;
+  loyalty_points: number;
+  loyalty_tier: string | null;
+}
+
+/**
+ * Search registered members for admin manual loyalty point adjustment.
+ */
+export async function searchLoyaltyMembers(query = ''): Promise<LoyaltyMemberOption[]> {
+  try {
+    const auth = await requireAdminRole(OPS_ADMIN_ROLES);
+    if (!auth.authorized) {
+      return [];
+    }
+
+    const cleanQ = sanitizePostgrestSearchTerm(query || '');
+    let dbQuery = supabaseAdmin
+      .from('profiles')
+      .select('id, full_name, email, loyalty_points, loyalty_tier')
+      .order('updated_at', { ascending: false })
+      .limit(25);
+
+    if (cleanQ) {
+      dbQuery = dbQuery.or(`full_name.ilike.%${cleanQ}%,email.ilike.%${cleanQ}%`);
+    }
+
+    const { data, error } = await dbQuery;
+    if (error || !Array.isArray(data)) {
+      return [];
+    }
+
+    return data.map((p: any) => ({
+      id: String(p.id),
+      full_name: p.full_name || null,
+      email: String(p.email || ''),
+      loyalty_points: Math.max(0, Math.floor(Number(p.loyalty_points ?? 0))),
+      loyalty_tier: p.loyalty_tier || 'bronze',
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /**
  * Get earning rules
  */
 export async function getEarningRules(): Promise<LoyaltyEarningRule[]> {
-  try {
-    const supabase = await createClient();
-
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return DEFAULT_EARNING_RULES;
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile || profile.role !== 'admin') return DEFAULT_EARNING_RULES;
-
-    // In a real app, these would be stored in a database table
-    // For now, return defaults
-    return DEFAULT_EARNING_RULES;
-  } catch {
-    return DEFAULT_EARNING_RULES;
-  }
+  const cfg = await getLoyaltyProgramConfig();
+  return cfg.earningRules;
 }
 
 /**
  * Get redemption rules
  */
 export async function getRedemptionRules(): Promise<LoyaltyRedemptionRule[]> {
-  try {
-    const supabase = await createClient();
-
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) return DEFAULT_REDEMPTION_RULES;
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile || profile.role !== 'admin') return DEFAULT_REDEMPTION_RULES;
-
-    return DEFAULT_REDEMPTION_RULES;
-  } catch {
-    return DEFAULT_REDEMPTION_RULES;
-  }
+  const cfg = await getLoyaltyProgramConfig();
+  return cfg.redemptionRules;
 }
 
 /**
@@ -438,7 +513,7 @@ export async function getTransactionTypes(): Promise<typeof LOYALTY_TRANSACTION_
 }
 
 /**
- * Process order loyalty points (called from checkout/order confirmation)
+ * Process order loyalty points (admin trigger or order completion hook)
  */
 export async function processOrderLoyalty(orderId: string, userId: string, amount: number): Promise<LoyaltyMutationResult> {
   try {
@@ -446,74 +521,14 @@ export async function processOrderLoyalty(orderId: string, userId: string, amoun
     if (!auth.authorized) {
       return { success: false, error: auth.error || 'Unauthorized' };
     }
-    const supabase = supabaseAdmin;
-
-    // Check if already processed
-    const { data: existing } = await supabase
-      .from('loyalty_transactions')
-      .select('id')
-      .eq('order_id', orderId)
-      .eq('type', 'earn_purchase')
-      .single();
-
-    if (existing) {
-      return { success: true }; // Already processed
+    const res = await awardOrderPurchasePointsInternal({
+      orderId,
+      userId,
+      eligibleAmountInr: amount,
+    });
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to process loyalty points' };
     }
-
-    // Get user's tier for multiplier
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('loyalty_tier')
-      .eq('id', userId)
-      .single();
-
-    const tier = profile?.loyalty_tier || 'bronze';
-    const tierInfo = LOYALTY_TIERS.find(t => t.name === tier) || LOYALTY_TIERS[0];
-
-    // Calculate points (base: 1 point per ₹100, multiplied by tier)
-    const basePoints = Math.floor(amount / 100);
-    const points = Math.floor(basePoints * (tier === 'silver' ? 1.25 : tier === 'gold' ? 1.5 : tier === 'platinum' ? 2 : 1));
-
-    if (points <= 0) return { success: true };
-
-    // Create earn transaction
-    const { error: txError } = await supabase
-      .from('loyalty_transactions')
-      .insert({
-        user_id: userId,
-        points,
-        type: 'earn_purchase',
-        description: `Earned from order ${orderId.slice(-8).toUpperCase()}`,
-        order_id: orderId,
-      });
-
-    if (txError) {
-      return { success: false, error: txError.message };
-    }
-
-    // Update user points and tier
-    const { data: currentProfile } = await supabase
-      .from('profiles')
-      .select('loyalty_points')
-      .eq('id', userId)
-      .single();
-
-    const newPoints = (currentProfile?.loyalty_points || 0) + points;
-    const newTier = calculateTier(newPoints);
-
-    const { error: updateError } = await supabase
-      .from('profiles')
-      .update({
-        loyalty_points: newPoints,
-        loyalty_tier: newTier,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    if (updateError) {
-      return { success: false, error: updateError.message };
-    }
-
     return { success: true };
   } catch (error) {
     console.error('Process order loyalty error:', error);
@@ -580,13 +595,13 @@ export async function redeemLoyaltyPoints(
 
     // Atomically deduct points using optimistic concurrency (.eq('loyalty_points', currentPoints))
     const newPoints = Math.max(0, currentPoints - rule.pointsRequired);
-    const newTier = calculateTier(newPoints);
+    const lifetimeTier = await resolveLifetimeTierInternal(targetUserId, newPoints);
 
     const { data: updatedProfile, error: updateError } = await supabaseAdmin
       .from('profiles')
       .update({
         loyalty_points: newPoints,
-        loyalty_tier: newTier,
+        loyalty_tier: lifetimeTier,
         updated_at: new Date().toISOString(),
       })
       .eq('id', targetUserId)

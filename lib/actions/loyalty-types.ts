@@ -91,6 +91,58 @@ export interface LoyaltyRedemptionRule {
   applicableTiers?: string[];
 }
 
+export interface DirectCheckoutRedemptionConfig {
+  enabled: boolean;
+  minPointsToRedeem: number;
+  maxOrderPercent: number;
+}
+
+export interface LoyaltyProgramConfig {
+  pointValueInr: number;
+  earningRules: LoyaltyEarningRule[];
+  redemptionRules: LoyaltyRedemptionRule[];
+  directCheckoutRedemption: DirectCheckoutRedemptionConfig;
+}
+
+export const LOYALTY_POINT_VALUE_INR = 1;
+
+export const DEFAULT_DIRECT_CHECKOUT_REDEMPTION: DirectCheckoutRedemptionConfig = {
+  enabled: true,
+  minPointsToRedeem: 1,
+  maxOrderPercent: 100,
+};
+
+export function getUserReferralCode(userId: string): string {
+  const cleaned = String(userId || '')
+    .replace(/-/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .slice(0, 8)
+    .toUpperCase();
+  return cleaned ? `REF-${cleaned}` : '';
+}
+
+export interface OrderPendingLoyaltyReward {
+  status: 'pending' | 'credited' | 'voided';
+  points: number;
+  eligible_amount_inr: number;
+  return_window_days: number;
+  unlocks_at: string | null;
+  created_at: string;
+  credited_at?: string | null;
+  voided_at?: string | null;
+  void_reason?: string | null;
+}
+
+export interface PendingOrderLoyaltyItem {
+  orderId: string;
+  orderNumber: string;
+  orderStatus: string;
+  points: number;
+  returnWindowDays: number;
+  unlocksAt: string | null;
+  createdAt: string;
+}
+
 export interface LoyaltyStats {
   totalMembers: number;
   activeMembers: number;
@@ -99,6 +151,7 @@ export interface LoyaltyStats {
   avgPointsPerMember: number;
   tierDistribution: Record<string, number>;
   pointsExpiringSoon: number;
+  pendingOrderPoints?: number;
   recentTransactions: LoyaltyTransaction[];
 }
 
@@ -152,8 +205,8 @@ export type LoyaltyTransactionType = typeof LOYALTY_TRANSACTION_TYPES[number]['v
 export const DEFAULT_EARNING_RULES: LoyaltyEarningRule[] = [
   {
     id: 'purchase_base',
-    name: 'Base Purchase Earnings',
-    description: 'Earn points on every purchase',
+    name: 'Money Spent on Orders',
+    description: 'Earn loyalty points for every eligible rupee spent on completed orders (1 pt = ₹1)',
     pointsPerAmount: 1,
     amount: 100,
     multiplier: 1,
@@ -163,8 +216,8 @@ export const DEFAULT_EARNING_RULES: LoyaltyEarningRule[] = [
   {
     id: 'signup_bonus',
     name: 'Signup Bonus',
-    description: 'Welcome points for new members',
-    pointsPerAmount: 500,
+    description: 'Welcome bonus points awarded when a customer creates an account (1 pt = ₹1)',
+    pointsPerAmount: 100,
     amount: 1,
     multiplier: 1,
     isActive: true,
@@ -172,9 +225,9 @@ export const DEFAULT_EARNING_RULES: LoyaltyEarningRule[] = [
   },
   {
     id: 'review_bonus',
-    name: 'Review Bonus',
-    description: 'Points for writing product reviews',
-    pointsPerAmount: 100,
+    name: 'Verified Review Bonus',
+    description: 'Points awarded for submitting a verified product review (1 pt = ₹1)',
+    pointsPerAmount: 50,
     amount: 1,
     multiplier: 1,
     isActive: true,
@@ -183,8 +236,8 @@ export const DEFAULT_EARNING_RULES: LoyaltyEarningRule[] = [
   {
     id: 'referral_bonus',
     name: 'Referral Bonus',
-    description: 'Points for referring friends',
-    pointsPerAmount: 1000,
+    description: 'Points awarded when a friend signs up using your referral code (1 pt = ₹1)',
+    pointsPerAmount: 200,
     amount: 1,
     multiplier: 1,
     isActive: true,
@@ -193,7 +246,7 @@ export const DEFAULT_EARNING_RULES: LoyaltyEarningRule[] = [
   {
     id: 'birthday_bonus',
     name: 'Birthday Bonus',
-    description: 'Annual birthday points',
+    description: 'Annual birthday privilege points (1 pt = ₹1)',
     pointsPerAmount: 100,
     amount: 1,
     multiplier: 1,

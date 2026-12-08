@@ -36,7 +36,17 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
-import type { LoyaltyStats, LoyaltyTransaction, LoyaltyTier, LoyaltyEarningRule, LoyaltyRedemptionRule, LoyaltyTransactionType } from '@/lib/actions/loyalty-types';
+import type { LoyaltyMemberOption } from '@/lib/actions/loyalty';
+import {
+  DEFAULT_DIRECT_CHECKOUT_REDEMPTION,
+  type DirectCheckoutRedemptionConfig,
+  type LoyaltyStats,
+  type LoyaltyTransaction,
+  type LoyaltyTier,
+  type LoyaltyEarningRule,
+  type LoyaltyRedemptionRule,
+  type LoyaltyTransactionType,
+} from '@/lib/actions/loyalty-types';
 
 interface LoyaltyClientProps {
   initialStats: LoyaltyStats;
@@ -45,6 +55,8 @@ interface LoyaltyClientProps {
   tiers: LoyaltyTier[];
   earningRules: LoyaltyEarningRule[];
   redemptionRules: LoyaltyRedemptionRule[];
+  initialDirectCheckoutConfig?: DirectCheckoutRedemptionConfig;
+  initialMembers?: LoyaltyMemberOption[];
 }
 
 const TRANSACTION_TYPE_LABELS: Record<LoyaltyTransactionType, string> = {
@@ -97,8 +109,10 @@ export default function LoyaltyClient({
   initialTransactions,
   initialTotal,
   tiers,
-  earningRules,
-  redemptionRules,
+  earningRules: initialEarningRules,
+  redemptionRules: initialRedemptionRules,
+  initialDirectCheckoutConfig,
+  initialMembers = [],
 }: LoyaltyClientProps) {
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'tiers' | 'earning' | 'redemption'>('overview');
@@ -107,6 +121,21 @@ export default function LoyaltyClient({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(20);
   const [isLoading, setIsLoading] = useState(false);
+
+  const [earningRules, setEarningRules] = useState<LoyaltyEarningRule[]>(initialEarningRules);
+  const [redemptionRules, setRedemptionRules] = useState<LoyaltyRedemptionRule[]>(initialRedemptionRules);
+  const [directCheckout, setDirectCheckout] = useState<DirectCheckoutRedemptionConfig>(
+    initialDirectCheckoutConfig || DEFAULT_DIRECT_CHECKOUT_REDEMPTION
+  );
+  const [savingRules, setSavingRules] = useState(false);
+
+  const [editingEarningRule, setEditingEarningRule] = useState<LoyaltyEarningRule | null>(null);
+  const [editingRedemptionRule, setEditingRedemptionRule] = useState<LoyaltyRedemptionRule | null>(null);
+
+  const [members, setMembers] = useState<LoyaltyMemberOption[]>(initialMembers);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [searchingMembers, setSearchingMembers] = useState(false);
+
   const [filters, setFilters] = useState({
     search: '',
     type: '',
@@ -125,6 +154,59 @@ export default function LoyaltyClient({
     description: '',
     expiresAt: '',
   });
+
+  const handleMemberSearch = useCallback(async (q: string) => {
+    setMemberSearch(q);
+    setSearchingMembers(true);
+    try {
+      const res = await fetch(`/api/admin/loyalty?action=search-members&q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (data.success && Array.isArray(data.members)) {
+        setMembers(data.members);
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setSearchingMembers(false);
+    }
+  }, []);
+
+  const persistRulesConfig = async (next: {
+    earningRules?: LoyaltyEarningRule[];
+    redemptionRules?: LoyaltyRedemptionRule[];
+    directCheckoutRedemption?: DirectCheckoutRedemptionConfig;
+  }, successMsg: string) => {
+    setSavingRules(true);
+    try {
+      const res = await fetch('/api/admin/loyalty', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save-rules',
+          config: {
+            earningRules: next.earningRules ?? earningRules,
+            redemptionRules: next.redemptionRules ?? redemptionRules,
+            directCheckoutRedemption: next.directCheckoutRedemption ?? directCheckout,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!data.success || !data.config) {
+        addToast({ title: 'Save Failed', type: 'error', message: data.error || 'Could not update loyalty rules.' });
+        return false;
+      }
+      setEarningRules(data.config.earningRules);
+      setRedemptionRules(data.config.redemptionRules);
+      setDirectCheckout(data.config.directCheckoutRedemption);
+      addToast({ title: 'Rules Saved', type: 'success', message: successMsg });
+      return true;
+    } catch {
+      addToast({ title: 'Error', type: 'error', message: 'Failed to save loyalty rules.' });
+      return false;
+    } finally {
+      setSavingRules(false);
+    }
+  };
 
   const totalPages = Math.ceil(totalTransactions / pageSize);
 
@@ -242,9 +324,9 @@ export default function LoyaltyClient({
               { label: 'Total Members', value: initialStats.totalMembers.toLocaleString(), icon: Users, color: 'var(--color-info)' },
               { label: 'Active Members', value: initialStats.activeMembers.toLocaleString(), icon: User, color: 'var(--color-success)' },
               { label: 'Points Issued', value: initialStats.totalPointsIssued.toLocaleString(), icon: Coins, color: 'var(--color-gold)' },
+              { label: 'Pending Order Pts', value: (initialStats.pendingOrderPoints ?? 0).toLocaleString(), icon: History, color: 'var(--color-warning)' },
               { label: 'Points Redeemed', value: initialStats.totalPointsRedeemed.toLocaleString(), icon: Gift, color: 'var(--color-purple)' },
               { label: 'Avg Points/Member', value: initialStats.avgPointsPerMember.toLocaleString(), icon: TrendingUp, color: 'var(--color-teal)' },
-              { label: 'Expiring Soon', value: initialStats.pointsExpiringSoon.toLocaleString(), icon: History, color: 'var(--color-warning)' },
             ].map((stat, index) => (
               <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 + index * 0.05 }}>
                 <Card variant="elevated" padding="lg" className="h-full">
@@ -534,11 +616,11 @@ export default function LoyaltyClient({
         </TabsContent>
 
         {/* Earning Rules Tab */}
-        <TabsContent value="earning">
+        <TabsContent value="earning" className="space-y-6">
           <Card variant="elevated" padding="lg">
             <CardHeader>
-              <CardTitle className="text-[var(--font-display)] text-lg">Earning Rules</CardTitle>
-              <p className="text-[var(--color-slate)]">Configure how customers earn loyalty points</p>
+              <CardTitle className="text-[var(--font-display)] text-lg">Earning Rules (1 Loyalty Point = ₹1)</CardTitle>
+              <p className="text-[var(--color-slate)]">Configure how many points customers earn for signup, referrals, orders, reviews, and birthdays.</p>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -551,16 +633,93 @@ export default function LoyaltyClient({
                       </div>
                       <p className="text-sm text-[var(--color-slate)]">{rule.description}</p>
                       <div className="mt-2 flex flex-wrap gap-4 text-sm text-[var(--color-slate)]">
-                        <span>{rule.pointsPerAmount} point{rule.pointsPerAmount !== 1 ? 's' : ''} per ₹{rule.amount}</span>
+                        {rule.id === 'purchase_base' ? (
+                          <span>
+                            <strong>{rule.pointsPerAmount}</strong> point{rule.pointsPerAmount !== 1 ? 's' : ''} (₹{rule.pointsPerAmount}) per <strong>₹{rule.amount}</strong> spent · <span className="text-amber-700 font-medium">Pending until return period ends</span>
+                          </span>
+                        ) : (
+                          <span>
+                            <strong>{rule.pointsPerAmount}</strong> point{rule.pointsPerAmount !== 1 ? 's' : ''} (₹{rule.pointsPerAmount} value)
+                          </span>
+                        )}
                         <span>Multiplier: {rule.multiplier}x</span>
                         <span>Applies to: {rule.appliesTo}</span>
                       </div>
                     </div>
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" onClick={() => setEditingEarningRule({ ...rule })}>
                       <Edit className="h-4 w-4 mr-2" /> Edit
                     </Button>
                   </div>
                 ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card variant="elevated" padding="lg">
+            <CardHeader>
+              <CardTitle className="text-[var(--font-display)] text-lg">Checkout Redemption Settings (1 Point = ₹1)</CardTitle>
+              <p className="text-[var(--color-slate)]">Allow customers to apply loyalty points directly while placing a new order.</p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid sm:grid-cols-3 gap-4 items-end">
+                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)] cursor-pointer text-sm font-medium text-[var(--color-ink)]">
+                  <input
+                    type="checkbox"
+                    checked={directCheckout.enabled}
+                    onChange={(e) => setDirectCheckout((c) => ({ ...c, enabled: e.target.checked }))}
+                    className="h-4 w-4 accent-[var(--color-gold)]"
+                  />
+                  <span>Enable Direct Points at Checkout</span>
+                </label>
+
+                <div>
+                  <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">
+                    Min Points to Redeem per Order
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={directCheckout.minPointsToRedeem}
+                    onChange={(e) =>
+                      setDirectCheckout((c) => ({
+                        ...c,
+                        minPointsToRedeem: Math.max(1, parseInt(e.target.value || '1', 10) || 1),
+                      }))
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[var(--color-slate)] mb-1">
+                    Max Order % Payable with Points (1–100%)
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="100"
+                    value={directCheckout.maxOrderPercent}
+                    onChange={(e) =>
+                      setDirectCheckout((c) => ({
+                        ...c,
+                        maxOrderPercent: Math.min(100, Math.max(1, parseInt(e.target.value || '100', 10) || 100)),
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  variant="primary"
+                  disabled={savingRules}
+                  onClick={() =>
+                    persistRulesConfig(
+                      { directCheckoutRedemption: directCheckout },
+                      'Checkout point redemption policy updated (1 pt = ₹1).'
+                    )
+                  }
+                >
+                  {savingRules ? 'Saving...' : 'Save Checkout Policy'}
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -570,8 +729,8 @@ export default function LoyaltyClient({
         <TabsContent value="redemption">
           <Card variant="elevated" padding="lg">
             <CardHeader>
-              <CardTitle className="text-[var(--font-display)] text-lg">Redemption Rules</CardTitle>
-              <p className="text-[var(--color-slate)]">Configure rewards customers can redeem points for</p>
+              <CardTitle className="text-[var(--font-display)] text-lg">Voucher Redemption Rules</CardTitle>
+              <p className="text-[var(--color-slate)]">Configure optional voucher presets customers can unlock in addition to direct checkout point redemption (1 pt = ₹1).</p>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -597,10 +756,12 @@ export default function LoyaltyClient({
                         {rule.rewardType === 'gift' && (
                           <span className="flex items-center gap-1"><Gift className="h-4 w-4" /> Gift</span>
                         )}
-                        {rule.minOrderAmount && <span>Min order: ₹{rule.minOrderAmount}</span>}
+                        {rule.minOrderAmount !== undefined && rule.minOrderAmount > 0 && (
+                          <span>Min order: ₹{rule.minOrderAmount}</span>
+                        )}
                       </div>
                     </div>
-                    <Button variant="outline" size="sm">
+                    <Button variant="outline" size="sm" onClick={() => setEditingRedemptionRule({ ...rule })}>
                       <Edit className="h-4 w-4 mr-2" /> Edit
                     </Button>
                   </div>
@@ -611,15 +772,302 @@ export default function LoyaltyClient({
         </TabsContent>
       </Tabs>
 
+      {/* Edit Earning Rule Modal */}
+      <Modal
+        isOpen={Boolean(editingEarningRule)}
+        onClose={() => setEditingEarningRule(null)}
+        title={`Edit Rule: ${editingEarningRule?.name || ''}`}
+        description="Customize how many loyalty points (1 pt = ₹1) customers earn for this condition."
+        size="md"
+      >
+        {editingEarningRule && (
+          <div className="space-y-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editingEarningRule.isActive}
+                onChange={(e) =>
+                  setEditingEarningRule((prev) => (prev ? { ...prev, isActive: e.target.checked } : prev))
+                }
+                className="h-4 w-4 accent-[var(--color-gold)]"
+              />
+              <span>Rule Active</span>
+            </label>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">
+                {editingEarningRule.id === 'purchase_base' ? 'Points Awarded per Spend Block' : 'Points Awarded'}
+              </label>
+              <Input
+                type="number"
+                min="0"
+                value={editingEarningRule.pointsPerAmount}
+                onChange={(e) =>
+                  setEditingEarningRule((prev) =>
+                    prev ? { ...prev, pointsPerAmount: Math.max(0, parseInt(e.target.value || '0', 10) || 0) } : prev
+                  )
+                }
+              />
+            </div>
+
+            {editingEarningRule.id === 'purchase_base' && (
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">
+                  Per Spend Amount (₹)
+                </label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={editingEarningRule.amount}
+                  onChange={(e) =>
+                    setEditingEarningRule((prev) =>
+                      prev ? { ...prev, amount: Math.max(1, parseInt(e.target.value || '1', 10) || 1) } : prev
+                    )
+                  }
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">
+                Multiplier (e.g. 1 = standard, 2 = 2x promo)
+              </label>
+              <Input
+                type="number"
+                step="0.25"
+                min="0"
+                value={editingEarningRule.multiplier}
+                onChange={(e) =>
+                  setEditingEarningRule((prev) =>
+                    prev ? { ...prev, multiplier: Math.max(0, parseFloat(e.target.value || '1') || 0) } : prev
+                  )
+                }
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Description</label>
+              <Input
+                value={editingEarningRule.description}
+                onChange={(e) =>
+                  setEditingEarningRule((prev) => (prev ? { ...prev, description: e.target.value } : prev))
+                }
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setEditingEarningRule(null)} disabled={savingRules}>
+                Cancel
+              </Button>
+              <Button
+                disabled={savingRules}
+                onClick={async () => {
+                  if (!editingEarningRule) return;
+                  const updated = earningRules.map((r) =>
+                    r.id === editingEarningRule.id ? editingEarningRule : r
+                  );
+                  const ok = await persistRulesConfig(
+                    { earningRules: updated },
+                    `${editingEarningRule.name} rule updated successfully.`
+                  );
+                  if (ok) setEditingEarningRule(null);
+                }}
+              >
+                {savingRules ? 'Saving...' : 'Save Rule'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Edit Redemption Rule Modal */}
+      <Modal
+        isOpen={Boolean(editingRedemptionRule)}
+        onClose={() => setEditingRedemptionRule(null)}
+        title={`Edit Reward: ${editingRedemptionRule?.name || ''}`}
+        description="Update voucher points required, discount value, and minimum order amount."
+        size="md"
+      >
+        {editingRedemptionRule && (
+          <div className="space-y-4">
+            <label className="flex items-center gap-2 text-sm font-medium text-[var(--color-ink)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editingRedemptionRule.isActive}
+                onChange={(e) =>
+                  setEditingRedemptionRule((prev) => (prev ? { ...prev, isActive: e.target.checked } : prev))
+                }
+                className="h-4 w-4 accent-[var(--color-gold)]"
+              />
+              <span>Reward Active</span>
+            </label>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Reward Title</label>
+              <Input
+                value={editingRedemptionRule.name}
+                onChange={(e) =>
+                  setEditingRedemptionRule((prev) => (prev ? { ...prev, name: e.target.value } : prev))
+                }
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Points Required</label>
+                <Input
+                  type="number"
+                  min="1"
+                  value={editingRedemptionRule.pointsRequired}
+                  onChange={(e) =>
+                    setEditingRedemptionRule((prev) =>
+                      prev ? { ...prev, pointsRequired: Math.max(1, parseInt(e.target.value || '1', 10) || 1) } : prev
+                    )
+                  }
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">
+                  {editingRedemptionRule.rewardType === 'discount_percent' ? 'Discount (%)' : 'Reward Value (₹)'}
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  disabled={editingRedemptionRule.rewardType === 'free_shipping'}
+                  value={editingRedemptionRule.rewardValue}
+                  onChange={(e) =>
+                    setEditingRedemptionRule((prev) =>
+                      prev ? { ...prev, rewardValue: Math.max(0, parseInt(e.target.value || '0', 10) || 0) } : prev
+                    )
+                  }
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Min Order Amount (₹)</label>
+              <Input
+                type="number"
+                min="0"
+                value={editingRedemptionRule.minOrderAmount ?? 0}
+                onChange={(e) =>
+                  setEditingRedemptionRule((prev) =>
+                    prev ? { ...prev, minOrderAmount: Math.max(0, parseInt(e.target.value || '0', 10) || 0) } : prev
+                  )
+                }
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Description</label>
+              <Input
+                value={editingRedemptionRule.description}
+                onChange={(e) =>
+                  setEditingRedemptionRule((prev) => (prev ? { ...prev, description: e.target.value } : prev))
+                }
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setEditingRedemptionRule(null)} disabled={savingRules}>
+                Cancel
+              </Button>
+              <Button
+                disabled={savingRules}
+                onClick={async () => {
+                  if (!editingRedemptionRule) return;
+                  const updated = redemptionRules.map((r) =>
+                    r.id === editingRedemptionRule.id ? editingRedemptionRule : r
+                  );
+                  const ok = await persistRulesConfig(
+                    { redemptionRules: updated },
+                    `${editingRedemptionRule.name} reward updated successfully.`
+                  );
+                  if (ok) setEditingRedemptionRule(null);
+                }}
+              >
+                {savingRules ? 'Saving...' : 'Save Reward'}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       {/* Adjust Points Modal */}
       <Modal
         isOpen={pointsDialog.open}
         onClose={() => setPointsDialog({ open: false, mode: 'add', userId: '', userName: '' })}
-        title={pointsDialog.mode === 'add' ? 'Add Points' : 'Deduct Points'}
-        description={`Adjust loyalty points for ${pointsDialog.userName}`}
+        title={pointsDialog.mode === 'add' ? 'Add Loyalty Points' : 'Deduct Loyalty Points'}
+        description={pointsDialog.userId ? `Adjust loyalty points for ${pointsDialog.userName}` : 'Search & select a customer below'}
         size="md"
       >
         <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant={pointsDialog.mode === 'add' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setPointsDialog((d) => ({ ...d, mode: 'add' }))}
+            >
+              Add Points (+)
+            </Button>
+            <Button
+              type="button"
+              variant={pointsDialog.mode === 'deduct' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setPointsDialog((d) => ({ ...d, mode: 'deduct' }))}
+            >
+              Deduct Points (-)
+            </Button>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Select Customer *</label>
+            <Input
+              value={memberSearch}
+              onChange={(e) => handleMemberSearch(e.target.value)}
+              placeholder="Search customer by name or email..."
+              className="mb-2"
+            />
+            <div className="max-h-36 overflow-y-auto border border-[var(--color-whisper)] rounded-lg divide-y divide-[var(--color-whisper)] bg-white">
+              {searchingMembers ? (
+                <p className="p-3 text-xs text-[var(--color-slate)]">Searching members...</p>
+              ) : members.length === 0 ? (
+                <p className="p-3 text-xs text-[var(--color-slate)]">No matching customers found.</p>
+              ) : (
+                members.map((m) => {
+                  const selected = pointsDialog.userId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setPointsDialog((d) => ({
+                          ...d,
+                          userId: m.id,
+                          userName: m.full_name || m.email,
+                        }))
+                      }
+                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between transition-colors ${
+                        selected
+                          ? 'bg-[var(--color-gold)]/15 font-semibold text-[var(--color-ink)]'
+                          : 'hover:bg-[var(--color-snow)] text-[var(--color-ink)]'
+                      }`}
+                    >
+                      <span className="truncate pr-2">
+                        {m.full_name || 'Customer'} <span className="text-[var(--color-slate)]">({m.email})</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[var(--color-gold)]">
+                        {m.loyalty_points.toLocaleString('en-IN')} pts
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-[var(--color-ink)] mb-1">Points</label>
             <Input

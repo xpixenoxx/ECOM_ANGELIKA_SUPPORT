@@ -22,6 +22,7 @@ import {
   sendPaymentFailedNotification,
   sendRefundStatusNotification,
 } from '@/lib/actions/notifications';
+import { recordPendingOrderLoyaltyPointsInternal } from '@/lib/services/loyalty-engine';
 import type { Database, Json } from '@/types/database';
 
 type OrderRow = Database['public']['Tables']['orders']['Row'];
@@ -295,6 +296,18 @@ export async function confirmAndMarkOrderPaid(params: {
   }
 
   await sendOrderConfirmedNotification(order.id);
+
+  if (order.user_id) {
+    try {
+      await recordPendingOrderLoyaltyPointsInternal({
+        orderId: order.id,
+        userId: order.user_id,
+        eligibleAmountInr: Number(order.total_amount || 0),
+      });
+    } catch {
+      // Non-fatal in webhook & payment confirmation flow
+    }
+  }
 
   return { confirmed: true };
 }

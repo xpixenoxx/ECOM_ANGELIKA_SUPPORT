@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { hmacSha256Hex, randomInt, timingSafeEqualStrings } from '@/lib/utils/edge-crypto';
 import { supabaseAdmin, adminCreateUser } from '@/lib/supabase/admin';
 import { sendEmailViaResend, isResendConfigured } from '@/lib/email/resend';
+import { awardSignupAndReferralPointsInternal } from '@/lib/services/loyalty-engine';
 import { getOptionalEnv, isCloudServerlessEnv } from '@/lib/env';
 import { isAdminRole } from '@/lib/supabase/rbac';
 import { checkRateLimitAsync, getClientIpFromHeaders } from '@/lib/utils/rate-limit';
@@ -276,6 +277,7 @@ export async function verifySignupOtp(data: {
   otp: string;
   password: string;
   fullName: string;
+  referralCode?: string;
 }): Promise<{ success: boolean; message: string; user?: any }> {
   try {
     const cleanEmail = (data.email || '').trim().toLowerCase();
@@ -348,6 +350,18 @@ export async function verifySignupOtp(data: {
     const newUser = await adminCreateUser(cleanEmail, cleanPassword, {
       full_name: cleanName,
     });
+
+    if (newUser?.id) {
+      try {
+        await awardSignupAndReferralPointsInternal({
+          newUserId: newUser.id,
+          newUserEmail: cleanEmail,
+          referralCode: data.referralCode,
+        });
+      } catch {
+        // Non-fatal during account creation
+      }
+    }
 
     await supabaseAdmin.from('content_blocks').delete().eq('id', record.id);
 

@@ -36,6 +36,11 @@ import {
   verifyRazorpayCheckoutSignature,
 } from '@/lib/services/razorpay';
 import { confirmAndMarkOrderPaid } from '@/lib/services/payment-lifecycle';
+import {
+  recordPendingOrderLoyaltyPointsInternal,
+  refundLoyaltyPointsForOrderInternal,
+  reserveLoyaltyPointsForOrderInternal,
+} from '@/lib/services/loyalty-engine';
 import { sendOrderConfirmedNotification } from '@/lib/actions/notifications';
 import { getCheckoutOtpStatus } from '@/lib/actions/checkout-otp';
 import type { CartItem, Address, AppliedCoupon } from '@/types/commerce';
@@ -62,6 +67,7 @@ export interface OrderData {
   phone: string;
   notes?: string;
   coupon?: AppliedCoupon;
+  loyaltyPointsToRedeem?: number;
   userId?: string;
   giftWrap?: boolean;
   giftMessage?: string;
@@ -457,6 +463,7 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     const checkoutFingerprint = [
       orderData.paymentMethod,
       (orderData.coupon?.code || '').trim().toUpperCase(),
+      `lp:${Math.max(0, Math.floor(Number(orderData.loyaltyPointsToRedeem || 0)))}`,
       orderData.giftWrap ? 'gw1' : 'gw0',
       cleanShipping.postalCode,
       normalizedItems
@@ -556,6 +563,14 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
             })
             .eq('id', existingOrder.id);
           await supabase.rpc('release_order_inventory', { p_order_id: existingOrder.id });
+          try {
+            await refundLoyaltyPointsForOrderInternal({
+              orderId: existingOrder.id,
+              reason: 'Superseded by updated checkout attempt',
+            });
+          } catch {
+            // Non-fatal rollback
+          }
         }
       }
     }
@@ -733,8 +748,19 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
     }
 
     let casDecremented: Array<{ variant_id: string; quantity: number; usedReservationTable: boolean }> = [];
+    let reservedLoyaltyPoints = 0;
 
     const cleanupOrder = async (releaseInventoryFirst: boolean) => {
+      if (reservedLoyaltyPoints > 0) {
+        try {
+          await refundLoyaltyPointsForOrderInternal({
+            orderId: order.id,
+            reason: 'Checkout rollback',
+          });
+        } catch {
+          // Non-fatal rollback
+        }
+      }
       if (releaseInventoryFirst) {
         let releasedCount = 0;
         try {
@@ -894,6 +920,45 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
       };
     }
 
+    // 10b. Authoritative Direct Loyalty Point Redemption (1 Loyalty Point = ₹1)
+    const preLoyaltyTotals = calculateOrderTotals({
+      items: verifiedItems.map((i) => ({
+        unitPrice: i.unitPrice,
+        quantity: i.quantity,
+        gstSlab: i.gstSlab,
+      })),
+      coupon: appliedCouponSpec,
+      paymentMethod: orderData.paymentMethod,
+      giftWrap: orderData.giftWrap,
+    });
+
+    const requestedLoyaltyPoints = Math.max(0, Math.floor(Number(orderData.loyaltyPointsToRedeem || 0)));
+    if (requestedLoyaltyPoints > 0) {
+      if (!userId) {
+        await cleanupOrder(true);
+        return {
+          success: false,
+          error: 'Please sign in to redeem loyalty points at checkout.',
+        };
+      }
+      const reserveLoyaltyRes = await reserveLoyaltyPointsForOrderInternal({
+        userId,
+        orderId: order.id,
+        orderNumber: order.order_number,
+        requestedPoints: requestedLoyaltyPoints,
+        maxRedeemableInr: preLoyaltyTotals.total,
+        paymentMethod: orderData.paymentMethod,
+      });
+      if (!reserveLoyaltyRes.success) {
+        await cleanupOrder(true);
+        return {
+          success: false,
+          error: reserveLoyaltyRes.error || 'Could not redeem loyalty points for this order.',
+        };
+      }
+      reservedLoyaltyPoints = reserveLoyaltyRes.pointsRedeemed;
+    }
+
     // 11. Compute Final Authoritative Totals in rupees & integer paise
     const finalTotals = calculateOrderTotals({
       items: verifiedItems.map((i) => ({
@@ -902,6 +967,7 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
         gstSlab: i.gstSlab,
       })),
       coupon: appliedCouponSpec,
+      loyaltyPointsToRedeem: reservedLoyaltyPoints,
       paymentMethod: orderData.paymentMethod,
       giftWrap: orderData.giftWrap,
     });
@@ -926,9 +992,16 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
       };
     }
 
+    const couponDiscountOnly = Math.max(0, finalTotals.discountAmount - finalTotals.loyaltyDiscountAmount);
+    const orderPaymentStatus =
+      orderData.paymentMethod === 'cod' && finalTotals.total === 0 && reservedLoyaltyPoints > 0
+        ? 'paid'
+        : 'pending';
+
     await supabase
       .from('orders')
       .update({
+        payment_status: orderPaymentStatus,
         shipping_cost: finalTotals.shippingCost,
         discount_amount: finalTotals.discountAmount,
         total_amount: finalTotals.total,
@@ -937,6 +1010,9 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
           gift_wrap_fee: finalTotals.giftWrapFee,
           included_gst_amount: finalTotals.includedGstAmount,
           coupon_code: appliedCouponSpec?.code || null,
+          coupon_discount_inr: couponDiscountOnly,
+          loyalty_points_used: reservedLoyaltyPoints,
+          loyalty_discount_inr: finalTotals.loyaltyDiscountAmount,
           gift_wrap: Boolean(orderData.giftWrap),
           amount_paise: amountPaise,
           checkout_fingerprint: checkoutFingerprint,
@@ -953,10 +1029,25 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
         await supabase.from('carts').delete().eq('user_id', userId);
       }
       await sendOrderConfirmedNotification(order.id);
+      if (userId && finalTotals.total > 0) {
+        try {
+          await recordPendingOrderLoyaltyPointsInternal({
+            orderId: order.id,
+            userId,
+            eligibleAmountInr: finalTotals.total,
+          });
+        } catch {
+          // Non-fatal during COD confirmation
+        }
+      }
       try {
         safeRevalidatePath('/admin/orders');
         safeRevalidatePath('/admin');
         safeRevalidatePath('/account/orders');
+        if (reservedLoyaltyPoints > 0) {
+          safeRevalidatePath('/account');
+          safeRevalidatePath('/account/loyalty');
+        }
       } catch {
         // Non-blocking outside request context
       }
@@ -1003,6 +1094,9 @@ export async function createOrder(orderData: OrderData): Promise<CreateOrderResu
           gift_wrap_fee: finalTotals.giftWrapFee,
           included_gst_amount: finalTotals.includedGstAmount,
           coupon_code: appliedCouponSpec?.code || null,
+          coupon_discount_inr: couponDiscountOnly,
+          loyalty_points_used: reservedLoyaltyPoints,
+          loyalty_discount_inr: finalTotals.loyaltyDiscountAmount,
           gift_wrap: Boolean(orderData.giftWrap),
           amount_paise: amountPaise,
           checkout_fingerprint: checkoutFingerprint,

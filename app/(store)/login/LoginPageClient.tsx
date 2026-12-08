@@ -68,6 +68,7 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState(() => (searchParams.get('ref') || '').trim().toUpperCase());
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [agreedToTerms, setAgreedToTerms] = useState(true);
@@ -302,6 +303,7 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
         otp: cleanOtp,
         password,
         fullName: fullName.trim(),
+        referralCode: referralCode.trim() || undefined,
       });
 
       if (!res.success) {
@@ -782,6 +784,29 @@ export function LoginPageClient({ initialMode }: LoginPageClientProps) {
                       className="rounded-[4px] bg-[#ECFDF5] border border-[#A7F3D0] p-3 text-xs text-[#065F46]"
                     >
                       If an account exists for <strong>{email}</strong>, password reset instructions have been sent.
+                    </div>
+                  )}
+
+                  {/* Optional Referral Code in Create Account */}
+                  {!isLogin && !forgotPasswordMode && (
+                    <div>
+                      <label
+                        htmlFor="auth-referral-code"
+                        className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#4A433B] mb-1.5"
+                      >
+                        Referral Code <span className="text-[#8A8073] font-normal">(Optional)</span>
+                      </label>
+                      <input
+                        id="auth-referral-code"
+                        name="referralCode"
+                        type="text"
+                        autoCapitalize="characters"
+                        placeholder="e.g. REF-1A2B3C4D"
+                        value={referralCode}
+                        onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                        disabled={isSubmitting}
+                        className={`${inputBaseClass} font-mono uppercase tracking-wider border-[#E6E0D6]`}
+                      />
                     </div>
                   )}
 
