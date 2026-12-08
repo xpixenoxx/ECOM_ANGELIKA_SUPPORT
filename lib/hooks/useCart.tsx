@@ -113,6 +113,15 @@ function isSameCartLine(
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const isTestEnv = process.env.NODE_ENV === 'test';
+  const [sizePrompt, setSizePrompt] = useState<{
+    productName: string;
+    sizes: { label: string; inStock: boolean }[];
+    resolve: (size: string | null) => void;
+  } | null>(null);
+  const closeSizePrompt = (size: string | null) => {
+    sizePrompt?.resolve(size);
+    setSizePrompt(null);
+  };
   const [state, setState] = useState<CartState>({
     items: [],
     itemCount: 0,
@@ -553,6 +562,78 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const promptForSizeIfNeeded = async (
+    variantId: string,
+    productData?: { product_id?: string; product_name?: string }
+  ): Promise<string | null | undefined> => {
+    try {
+      const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      let productId: string | null = null;
+      if (uuidRe.test(variantId)) {
+        const { data: v } = await supabase
+          .from('product_variants')
+          .select('product_id')
+          .eq('id', variantId)
+          .maybeSingle();
+        productId = (v as any)?.product_id || variantId;
+      }
+      if (!productId && productData?.product_id && uuidRe.test(productData.product_id)) {
+        productId = productData.product_id;
+      }
+      if (!productId) {
+        const slugs = Array.from(
+          new Set(
+            [
+              variantId ? resolveAliasedSlug(variantId) : '',
+              productData?.product_name ? resolveAliasedSlug(productData.product_name) : '',
+            ].filter(Boolean)
+          )
+        );
+        for (const slug of slugs) {
+          const { data: p } = await supabase
+            .from('products')
+            .select('id')
+            .eq('slug', slug)
+            .eq('is_active', true)
+            .maybeSingle();
+          if ((p as any)?.id) {
+            productId = (p as any).id;
+            break;
+          }
+        }
+      }
+      if (!productId) return undefined;
+
+      const { data: vars } = await supabase
+        .from('product_variants')
+        .select('size, inventory_quantity, sort_order')
+        .eq('product_id', productId)
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true });
+
+      const seen = new Map<string, boolean>();
+      for (const v of (vars || []) as any[]) {
+        const s = String(v.size || '').trim();
+        if (!s) continue;
+        seen.set(s, Boolean(seen.get(s)) || Number(v.inventory_quantity ?? 0) > 0);
+      }
+      const sizes = Array.from(seen.entries()).map(([label, inStock]) => ({ label, inStock }));
+      const realSizes = sizes.filter((s) => !/^(free\s*size|default)$/i.test(s.label));
+      if (sizes.length < 2 || realSizes.length === 0) return undefined;
+
+      return await new Promise<string | null>((resolve) => {
+        setSizePrompt({
+          productName: productData?.product_name || 'Select your size',
+          sizes,
+          resolve,
+        });
+      });
+    } catch (err) {
+      console.warn('Size prompt lookup notice:', err);
+      return undefined;
+    }
+  };
+
   const addItem: CartContextType['addItem'] = async (
     variantIdOrObj,
     quantityArg = 1,
@@ -579,6 +660,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       };
     } else {
       variantId = String(variantIdOrObj || '');
+    }
+
+    // Ask for a size everywhere (quick-add, buy-now, etc.) when the product has several sizes
+    if (!isTestEnv && hasValidSupabaseConfig() && (!size || /^(free\s*size|default)$/i.test(String(size).trim()))) {
+      const chosen = await promptForSizeIfNeeded(variantId, productData);
+      if (chosen === null) return false;
+      if (chosen) size = chosen;
     }
 
     if (isTestEnv) {
@@ -1164,6 +1252,43 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {sizePrompt && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select size"
+          onClick={() => closeSizePrompt(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-[#FAF8F5] p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-xs uppercase tracking-[0.16em] text-[#74590E]">Select size</p>
+            <h3 className="mt-1 mb-4 font-serif text-xl text-[#1A1A1A]">{sizePrompt.productName}</h3>
+            <div className="flex flex-wrap gap-2">
+              {sizePrompt.sizes.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  disabled={!s.inStock}
+                  onClick={() => closeSizePrompt(s.label)}
+                  className="min-w-[48px] border border-[#1A1A1A] px-4 py-2 text-sm text-[#1A1A1A] hover:bg-[#1A1A1A] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:line-through"
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => closeSizePrompt(null)}
+              className="mt-5 text-xs uppercase tracking-[0.16em] text-[#1A1A1A]/60 underline"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
     </CartContext.Provider>
   );
 }

@@ -688,6 +688,46 @@ export default function AdminProductsClientNew({ initialProducts, categories }: 
           </select>
         </div>
 
+        {/* Category Tabs (view each category's products separately) */}
+        <div
+          role="tablist"
+          aria-label="Filter products by category"
+          className="flex gap-2 flex-wrap pt-1 border-t border-[var(--color-whisper,#E5E5E5)]"
+        >
+          <span className="text-[10px] uppercase tracking-widest text-[var(--color-mist,#999999)] self-center mr-1 pt-2">
+            Category
+          </span>
+          {[{ id: 'all', name: 'All Categories' }, ...categories].map((c) => {
+            const count =
+              c.id === 'all'
+                ? products.length
+                : products.filter((p) => p.category_id === c.id).length;
+            const active = categoryFilter === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setCategoryFilter(c.id);
+                  setCurrentPage(1);
+                }}
+                className={`mt-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  active
+                    ? 'bg-[var(--color-ink,#111111)] text-white border-[var(--color-ink,#111111)]'
+                    : 'bg-white text-[var(--color-slate,#666666)] border-[var(--color-whisper,#E5E5E5)] hover:border-[var(--color-gold,#C9A84C)]'
+                }`}
+              >
+                {c.name}
+                <span className={`ml-1.5 ${active ? 'text-white/70' : 'text-[var(--color-mist,#999999)]'}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Status Pills & Items Per Page */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
           <div className="flex gap-2 flex-wrap">
