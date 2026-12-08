@@ -8,14 +8,14 @@ import { Button } from '@/components/ui/Button';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon';
-import { Plus, Trash2, Upload, Images as ImagesIcon, ArrowUp, ArrowDown } from 'lucide-react';
+import { Plus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   HomepageHeroData,
   HeroImageSlide,
   defaultHeroData,
   NavItemEdit,
-  resolveMobileHeroUrl,
+  getDefaultMobileHeroSlides,
 } from '@/lib/actions/homepage-hero-types';
 
 interface HomepageHeroEditorProps {
@@ -43,73 +43,16 @@ const PRESET_LOGOS = [
   { label: 'Alternative Logo (JPG)', url: '/images/logo.jpg' },
 ];
 
-const HERO_ALIGNMENT_OPTIONS: Array<{
-  value: 'left' | 'center' | 'right';
-  label: string;
-  badgeLabel: string;
-}> = [
-  { value: 'left', label: '← Text on Left', badgeLabel: '← Text on Left' },
-  { value: 'center', label: '↔ Center', badgeLabel: '↔ Centered' },
-  { value: 'right', label: 'Text on Right →', badgeLabel: 'Text on Right →' },
-];
-
-function HeroAlignmentControl({
-  title,
-  hint,
-  value,
-  onChange,
-}: {
-  title: string;
-  hint: string;
-  value: 'left' | 'center' | 'right';
-  onChange: (alignment: 'left' | 'center' | 'right') => void;
-}) {
-  const activeBadge =
-    HERO_ALIGNMENT_OPTIONS.find((opt) => opt.value === value)?.badgeLabel || '← Text on Left';
-
-  return (
-    <div className="p-3.5 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-snow)]/60 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <label className="text-xs font-semibold text-[var(--color-ink)] flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-[var(--color-gold)]" />
-          <span>{title}</span>
-        </label>
-        <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-white border border-[var(--color-whisper)] text-[var(--color-ink)] shadow-2xs">
-          {activeBadge}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 gap-2 max-w-md pt-0.5">
-        {HERO_ALIGNMENT_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => onChange(opt.value)}
-            className={cn(
-              'px-3 py-2 text-xs rounded-lg border font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer',
-              value === opt.value
-                ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] text-[var(--color-ink)] font-semibold shadow-xs ring-1 ring-[var(--color-gold)]'
-                : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-ink)] hover:bg-zinc-50'
-            )}
-          >
-            <span>{opt.label}</span>
-          </button>
-        ))}
-      </div>
-      <p className="text-[10px] text-[var(--color-slate)]">{hint}</p>
-    </div>
-  );
-}
-
 export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProps) {
   const [formData, setFormData] = useState<HomepageHeroData>(defaultHeroData);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<'navigation' | 'brand' | 'hero' | 'media' | 'concierge'>('hero');
+  const [mediaDeviceTab, setMediaDeviceTab] = useState<'desktop' | 'mobile'>('desktop');
 
   // File upload state
-  const [uploadingTarget, setUploadingTarget] = useState<'hero' | 'logo' | null>(null);
-  const [uploadingMobileSlide, setUploadingMobileSlide] = useState<number | null>(null);
+  const [uploadingTarget, setUploadingTarget] = useState<'desktop-slide' | 'mobile-slide' | 'logo' | null>(null);
   const [uploadMessage, setUploadMessage] = useState<{ target: 'hero' | 'logo'; text: string; error?: boolean } | null>(null);
 
   // Load existing data via Edge API route (avoids Next-Action skew/Edge Server Action issues)
@@ -143,17 +86,21 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
   };
 
   // Local device file upload handler
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: 'hero' | 'logo') => {
+  const handleFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: 'desktop-slide' | 'mobile-slide' | 'logo'
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploadingTarget(target);
+    const msgTarget: 'hero' | 'logo' = target === 'logo' ? 'logo' : 'hero';
     setUploadMessage(null);
 
     try {
       const body = new FormData();
       body.append('file', file);
-      body.append('target', target === 'hero' ? 'hero-bg' : 'logo');
+      body.append('target', target === 'logo' ? 'logo' : target === 'mobile-slide' ? 'hero-mobile' : 'hero-bg');
 
       const res = await fetch('/api/admin/content/upload', {
         method: 'POST',
@@ -162,25 +109,51 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
       const data = await res.json().catch(() => null);
       if (res.ok && data?.success && data?.url) {
-        if (target === 'hero') {
-          handleChange('backgroundImage', data.url);
+        const cleanAlt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Hero Slide';
+        if (target === 'desktop-slide') {
+          setFormData((prev) => {
+            const current =
+              Array.isArray(prev.backgroundImages) && prev.backgroundImages.length > 0
+                ? prev.backgroundImages
+                : [{ url: prev.backgroundImage || '/images/hero-mauve-saree.jpg', alt: prev.backgroundImageAlt || 'Hero Slide 1' }];
+            const next = [...current, { url: data.url, alt: cleanAlt }];
+            return {
+              ...prev,
+              backgroundImages: next,
+              backgroundImage: next[0]?.url || prev.backgroundImage,
+            };
+          });
+        } else if (target === 'mobile-slide') {
+          setFormData((prev) => {
+            const current =
+              Array.isArray(prev.mobileBackgroundImages) && prev.mobileBackgroundImages.length > 0
+                ? prev.mobileBackgroundImages
+                : getDefaultMobileHeroSlides(prev.backgroundImages);
+            return {
+              ...prev,
+              mobileBackgroundImages: [...current, { url: data.url, alt: cleanAlt }],
+            };
+          });
         } else {
           handleChange('logoUrl', data.url);
         }
         setUploadMessage({
-          target,
-          text: `✓ Uploaded "${file.name}" from your local device!`,
+          target: msgTarget,
+          text:
+            target === 'logo'
+              ? `✓ Uploaded "${file.name}" from your local device!`
+              : `✓ Added "${file.name}" as a new ${target === 'mobile-slide' ? 'Mobile' : 'Desktop'} Hero slide!`,
         });
       } else {
         setUploadMessage({
-          target,
+          target: msgTarget,
           text: data?.error || 'Upload failed',
           error: true,
         });
       }
     } catch (err: any) {
       setUploadMessage({
-        target,
+        target: msgTarget,
         text: err?.message || 'Error uploading file',
         error: true,
       });
@@ -248,21 +221,24 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
     try {
       const cleanedSlides = (formData.backgroundImages || [])
         .filter((slide) => slide?.url)
-        .map((slide) => {
-          const effectiveMobileUrl =
-            typeof slide.mobileUrl === 'string'
-              ? slide.mobileUrl.trim()
-              : resolveMobileHeroUrl(slide);
-          return {
-            url: slide.url,
-            ...(typeof effectiveMobileUrl === 'string' ? { mobileUrl: effectiveMobileUrl } : {}),
-            ...(slide.alt ? { alt: slide.alt } : {}),
-            ...(slide.textAlignment ? { textAlignment: slide.textAlignment } : {}),
-          };
-        });
+        .map((slide) => ({
+          url: slide.url,
+          ...(slide.alt ? { alt: slide.alt } : {}),
+        }));
+      const rawMobileSlides =
+        Array.isArray(formData.mobileBackgroundImages) && formData.mobileBackgroundImages.length > 0
+          ? formData.mobileBackgroundImages
+          : getDefaultMobileHeroSlides(cleanedSlides.length > 0 ? cleanedSlides : formData.backgroundImages);
+      const cleanedMobileSlides = rawMobileSlides
+        .filter((slide) => slide?.url)
+        .map((slide) => ({
+          url: slide.url,
+          ...(slide.alt ? { alt: slide.alt } : {}),
+        }));
       const payload: HomepageHeroData = {
         ...formData,
         backgroundImages: cleanedSlides.length > 0 ? cleanedSlides : formData.backgroundImages,
+        mobileBackgroundImages: cleanedMobileSlides,
       };
       const response = await fetch('/api/admin/homepage-hero', {
         method: 'POST',
@@ -365,7 +341,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
               : 'bg-[var(--color-snow)] text-[var(--color-slate)] hover:text-[var(--color-ink)]'
           )}
         >
-          🖼️ Hero Slides &amp; Images ({formData.backgroundImages?.length || 1})
+          🖼️ Hero Slides &amp; Images ({(formData.backgroundImages?.length || 1)} Desktop · {(formData.mobileBackgroundImages?.length || getDefaultMobileHeroSlides(formData.backgroundImages).length)} Mobile)
         </button>
         <button
           type="button"
@@ -512,121 +488,151 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
         </div>
       )}
 
-      {/* Hero Background Images (Multiple Slides Carousel) */}
+      {/* Hero Background Images (Separate Desktop & Mobile Carousels) */}
       {activeSubTab === 'media' && (() => {
-        const heroImagesList: HeroImageSlide[] = Array.isArray(formData.backgroundImages) && formData.backgroundImages.length > 0
-          ? formData.backgroundImages
-          : [{
-              url: formData.backgroundImage || '/images/hero-mauve-saree.jpg',
-              alt: formData.backgroundImageAlt || 'Hero Image',
-            }];
+        const desktopSlides: HeroImageSlide[] =
+          Array.isArray(formData.backgroundImages) && formData.backgroundImages.length > 0
+            ? formData.backgroundImages
+            : [
+                {
+                  url: formData.backgroundImage || '/images/hero-mauve-saree.jpg',
+                  alt: formData.backgroundImageAlt || 'Hero Image',
+                },
+              ];
 
-        const updateHeroImages = (updated: HeroImageSlide[]) => {
-          setFormData((prev) => ({
-            ...prev,
-            backgroundImages: updated,
-            backgroundImage: updated[0]?.url || prev.backgroundImage,
-            backgroundImageAlt: updated[0]?.alt || prev.backgroundImageAlt,
-          }));
+        const mobileSlides: HeroImageSlide[] =
+          Array.isArray(formData.mobileBackgroundImages) && formData.mobileBackgroundImages.length > 0
+            ? formData.mobileBackgroundImages
+            : getDefaultMobileHeroSlides(desktopSlides);
+
+        const isMobileTab = mediaDeviceTab === 'mobile';
+        const activeSlides = isMobileTab ? mobileSlides : desktopSlides;
+        const activePresets = isMobileTab ? PRESET_MOBILE_IMAGES : PRESET_BACKGROUND_IMAGES;
+        const uploadTarget = isMobileTab ? 'mobile-slide' : 'desktop-slide';
+        const isUploadingCurrent = uploadingTarget === uploadTarget;
+
+        const updateSlidesForActiveDevice = (updated: HeroImageSlide[]) => {
+          if (isMobileTab) {
+            setFormData((prev) => ({
+              ...prev,
+              mobileBackgroundImages: updated,
+            }));
+          } else {
+            setFormData((prev) => ({
+              ...prev,
+              backgroundImages: updated,
+              backgroundImage: updated[0]?.url || prev.backgroundImage,
+              backgroundImageAlt: updated[0]?.alt || prev.backgroundImageAlt,
+            }));
+          }
         };
 
-        const handleAddSlide = (
-          presetUrl: string = '/images/hero-new-couture.jpg',
-          presetAlt: string = 'Angelika Luxury Ensemble'
-        ) => {
-          updateHeroImages([
-            ...heroImagesList,
-            {
-              url: presetUrl,
-              alt: presetAlt,
-            },
-          ]);
+        const handleAddSlide = () => {
+          const defaultPreset = isMobileTab
+            ? { url: '/images/hero-mobile-gold-saree.webp', alt: 'Angelika Mobile Couture Slide' }
+            : { url: '/images/hero-banner-luxury.jpg', alt: 'Angelika Couture Collection' };
+          updateSlidesForActiveDevice([...activeSlides, defaultPreset]);
         };
 
-        const handleUpdateSlide = (idx: number, field: keyof HeroImageSlide, val: any) => {
-          const currentItem = heroImagesList[idx] || { url: '', alt: '' };
-          const updated = [...heroImagesList];
+        const handleUpdateSlide = (idx: number, field: 'url' | 'alt', val: string) => {
+          const currentItem = activeSlides[idx] || { url: '', alt: '' };
+          const updated = [...activeSlides];
           updated[idx] = {
             ...currentItem,
             [field]: val,
           };
-          updateHeroImages(updated);
-        };
-
-        const handleSlideMobileUpload = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          setUploadingMobileSlide(idx);
-          setUploadMessage(null);
-          try {
-            const body = new FormData();
-            body.append('file', file);
-            body.append('target', 'hero-mobile');
-            const res = await fetch('/api/admin/content/upload', { method: 'POST', body });
-            const data = await res.json().catch(() => null);
-            if (res.ok && data?.success && data?.url) {
-              handleUpdateSlide(idx, 'mobileUrl', data.url);
-              setUploadMessage({
-                target: 'hero',
-                text: `✓ Uploaded mobile hero image "${file.name}" for Slide ${idx + 1}!`,
-              });
-            } else {
-              setUploadMessage({
-                target: 'hero',
-                text: data?.error || 'Mobile image upload failed',
-                error: true,
-              });
-            }
-          } catch (err: any) {
-            setUploadMessage({
-              target: 'hero',
-              text: err?.message || 'Error uploading mobile image',
-              error: true,
-            });
-          } finally {
-            setUploadingMobileSlide(null);
-            e.target.value = '';
-          }
+          updateSlidesForActiveDevice(updated);
         };
 
         const handleRemoveSlide = (idx: number) => {
-          if (heroImagesList.length <= 1) return;
-          const updated = heroImagesList.filter((_, i) => i !== idx);
-          updateHeroImages(updated);
+          if (activeSlides.length <= 1) return;
+          updateSlidesForActiveDevice(activeSlides.filter((_, i) => i !== idx));
         };
 
         const handleMoveSlide = (idx: number, direction: 'up' | 'down') => {
           const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
-          if (targetIdx < 0 || targetIdx >= heroImagesList.length) return;
-          const updated = [...heroImagesList];
+          if (targetIdx < 0 || targetIdx >= activeSlides.length) return;
+          const updated = [...activeSlides];
           const current = updated[idx];
           const target = updated[targetIdx];
           if (!current || !target) return;
           updated[idx] = target;
           updated[targetIdx] = current;
-          updateHeroImages(updated);
+          updateSlidesForActiveDevice(updated);
         };
 
         return (
           <div className="space-y-6">
+            {/* Separate Desktop Hero vs Mobile Hero Switcher */}
+            <div className="p-2 rounded-xl bg-[var(--color-snow)] border border-[var(--color-whisper)] grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMediaDeviceTab('desktop')}
+                className={cn(
+                  'px-4 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-2',
+                  mediaDeviceTab === 'desktop'
+                    ? 'bg-[var(--color-ink)] text-white shadow-xs'
+                    : 'bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] border border-[var(--color-whisper)]'
+                )}
+              >
+                <span>Desktop Hero</span>
+                <span
+                  className={cn(
+                    'px-2 py-0.5 rounded-full text-[10px]',
+                    mediaDeviceTab === 'desktop'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[var(--color-snow)] text-[var(--color-ink)]'
+                  )}
+                >
+                  {desktopSlides.length} Slides
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMediaDeviceTab('mobile')}
+                className={cn(
+                  'px-4 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-2',
+                  mediaDeviceTab === 'mobile'
+                    ? 'bg-[var(--color-ink)] text-white shadow-xs'
+                    : 'bg-white text-[var(--color-slate)] hover:text-[var(--color-ink)] border border-[var(--color-whisper)]'
+                )}
+              >
+                <span>Mobile Hero (3:4 Portrait)</span>
+                <span
+                  className={cn(
+                    'px-2 py-0.5 rounded-full text-[10px]',
+                    mediaDeviceTab === 'mobile'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[var(--color-snow)] text-[var(--color-ink)]'
+                  )}
+                >
+                  {mobileSlides.length} Slides
+                </span>
+              </button>
+            </div>
+
             <div className="p-4 rounded-lg bg-[var(--color-snow)] border border-[var(--color-whisper)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--color-ink)] mb-1">
-                  Hero Background Images ({heroImagesList.length} Slides)
+                  {isMobileTab
+                    ? `Mobile Hero Images (${mobileSlides.length} Slides)`
+                    : `Desktop Hero Images (${desktopSlides.length} Slides)`}
                 </h3>
                 <p className="text-xs text-[var(--color-slate)]">
-                  Add 3, 4 or more carousel images. The storefront will automatically cross-fade smoothly across these slides.
+                  {isMobileTab
+                    ? 'Vertical 3:4 portrait images shown on mobile screens (< 768px). Shared headlines & buttons stay anchored at the bottom-left.'
+                    : 'Wide landscape images shown on tablet & desktop screens. Shared headlines, badge & CTAs apply across all slides.'}
                 </p>
               </div>
               <Button
                 type="button"
                 variant="gold"
                 size="sm"
-                onClick={() => handleAddSlide('/images/hero-banner-luxury.jpg', 'Angelika Couture Collection')}
+                onClick={handleAddSlide}
                 className="gap-1.5 shrink-0"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Image Slide</span>
+                <span>{isMobileTab ? 'Add Mobile Slide' : 'Add Desktop Slide'}</span>
               </Button>
             </div>
 
@@ -639,31 +645,35 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                   </div>
                   <div>
                     <h4 className="text-sm font-semibold text-[var(--color-ink)]">
-                      Upload New Slide Image from Device
+                      {isMobileTab
+                        ? 'Upload New Mobile Hero Slide (3:4 Portrait)'
+                        : 'Upload New Desktop Hero Slide (Landscape)'}
                     </h4>
                     <p className="text-xs text-[var(--color-slate)]">
-                      Upload any JPG, PNG, or WebP photo to append as a new hero slide
+                      {isMobileTab
+                        ? 'Upload an optimized WebP, JPG, or PNG portrait photo to append as a new Mobile Hero slide'
+                        : 'Upload any JPG, PNG, or WebP photo to append as a new Desktop Hero slide'}
                     </p>
                   </div>
                 </div>
                 <div>
                   <input
                     type="file"
-                    id="hero-file-upload"
+                    id={`hero-file-upload-${mediaDeviceTab}`}
                     accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml"
                     className="hidden"
-                    onChange={(e) => handleFileUpload(e, 'hero')}
+                    onChange={(e) => handleFileUpload(e, uploadTarget)}
                   />
                   <label
-                    htmlFor="hero-file-upload"
+                    htmlFor={`hero-file-upload-${mediaDeviceTab}`}
                     className={cn(
                       'inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold cursor-pointer transition-all shadow-xs',
-                      uploadingTarget === 'hero'
+                      isUploadingCurrent
                         ? 'bg-zinc-200 text-zinc-500 cursor-not-allowed'
                         : 'bg-[var(--color-gold)] text-[var(--color-ink)] hover:brightness-105 active:scale-95'
                     )}
                   >
-                    {uploadingTarget === 'hero' ? (
+                    {isUploadingCurrent ? (
                       <>
                         <span className="w-3.5 h-3.5 border-2 border-zinc-600 border-t-transparent rounded-full animate-spin" />
                         <span>Uploading Image...</span>
@@ -696,22 +706,24 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
             {/* Configured Image Slides List */}
             <div className="space-y-4">
-              {heroImagesList.map((img, idx) => (
+              {activeSlides.map((img, idx) => (
                 <div
-                  key={idx}
+                  key={`${mediaDeviceTab}-${idx}`}
                   className="p-4 rounded-xl border border-[var(--color-whisper)] bg-[var(--color-white)] shadow-xs space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Badge variant="gold">Slide {idx + 1}</Badge>
+                      <Badge variant="gold">
+                        {isMobileTab ? `Mobile Slide ${idx + 1}` : `Slide ${idx + 1}`}
+                      </Badge>
                       {idx === 0 && (
                         <span className="text-[11px] text-[var(--color-slate)] font-medium">
-                          (Primary Hero Image)
+                          {isMobileTab ? '(Primary Mobile Hero Image)' : '(Primary Hero Image)'}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {heroImagesList.length > 1 && (
+                      {activeSlides.length > 1 && (
                         <>
                           <button
                             type="button"
@@ -726,7 +738,7 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                           <button
                             type="button"
                             onClick={() => handleMoveSlide(idx, 'down')}
-                            disabled={idx === heroImagesList.length - 1}
+                            disabled={idx === activeSlides.length - 1}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--color-snow)] hover:bg-[var(--color-whisper)] text-[var(--color-ink)] border border-[var(--color-whisper)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
                             title="Move slide down"
                           >
@@ -749,13 +761,18 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
                   <div className="grid sm:grid-cols-12 gap-3 items-start">
                     <div className="sm:col-span-3">
-                      <div className="relative h-24 sm:h-28 rounded-lg overflow-hidden border border-[var(--color-whisper)] bg-zinc-900">
+                      <div
+                        className={cn(
+                          'relative rounded-lg overflow-hidden border border-[var(--color-whisper)] bg-zinc-900',
+                          isMobileTab ? 'w-24 aspect-[3/4] mx-auto sm:mx-0' : 'h-24 sm:h-28'
+                        )}
+                      >
                         {img.url ? (
                           <Image
                             src={img.url}
                             alt={img.alt || `Slide ${idx + 1}`}
                             fill
-                            className="object-cover object-center"
+                            className={cn('object-cover', isMobileTab ? 'object-top' : 'object-center')}
                             unoptimized
                           />
                         ) : (
@@ -768,24 +785,24 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
 
                     <div className="sm:col-span-9 space-y-2.5">
                       <Input
-                        label={`Slide ${idx + 1} Image URL`}
+                        label={`${isMobileTab ? 'Mobile ' : ''}Slide ${idx + 1} Image URL`}
                         value={img.url}
                         onChange={(e) => handleUpdateSlide(idx, 'url', e.target.value)}
-                        placeholder="/images/hero-new-couture.jpg"
+                        placeholder={isMobileTab ? '/images/hero-mobile-mauve-saree.webp' : '/images/hero-new-couture.jpg'}
                       />
                       <Input
-                        label={`Slide ${idx + 1} Alt Text (SEO)`}
+                        label={`${isMobileTab ? 'Mobile ' : ''}Slide ${idx + 1} Alt Text (SEO)`}
                         value={img.alt || ''}
                         onChange={(e) => handleUpdateSlide(idx, 'alt', e.target.value)}
-                        placeholder={`Angelika Fashions Slide ${idx + 1}`}
+                        placeholder={`Angelika Fashions ${isMobileTab ? 'Mobile ' : ''}Slide ${idx + 1}`}
                       />
 
                       <div>
                         <span className="text-[10px] text-[var(--color-slate)] block mb-1">
-                          Apply Preset to Slide {idx + 1}:
+                          Apply Preset to {isMobileTab ? 'Mobile ' : ''}Slide {idx + 1}:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
-                          {PRESET_BACKGROUND_IMAGES.map((preset) => (
+                          {activePresets.map((preset) => (
                             <button
                               key={preset.url}
                               type="button"
@@ -805,110 +822,12 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
                           ))}
                         </div>
                       </div>
-
-                      {/* Optional Mobile-Optimized Vertical Image (3:4 Portrait) */}
-                      <div className="pt-2 border-t border-dashed border-[var(--color-whisper)] space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[var(--color-ink)]">
-                            Mobile View Image (3:4 Portrait WebP, optional)
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="file"
-                              id={`hero-mobile-upload-${idx}`}
-                              accept="image/webp,image/png,image/jpeg,image/avif"
-                              className="hidden"
-                              onChange={(e) => handleSlideMobileUpload(e, idx)}
-                            />
-                            <label
-                              htmlFor={`hero-mobile-upload-${idx}`}
-                              className={cn(
-                                'inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer transition-colors',
-                                uploadingMobileSlide === idx
-                                  ? 'bg-zinc-100 text-zinc-500 border-zinc-200 cursor-not-allowed'
-                                  : 'bg-[var(--color-snow)] hover:bg-[var(--color-gold-light)] text-[var(--color-ink)] border-[var(--color-whisper)]'
-                              )}
-                            >
-                              <Upload className="w-3 h-3" />
-                              <span>{uploadingMobileSlide === idx ? 'Uploading...' : 'Upload Mobile Image'}</span>
-                            </label>
-                          </div>
-                        </div>
-
-                        {(() => {
-                          const displayMobileUrl =
-                            typeof img.mobileUrl === 'string'
-                              ? img.mobileUrl
-                              : resolveMobileHeroUrl(img) || '';
-                          return (
-                            <div className="flex items-start gap-3">
-                              <div className="relative w-14 h-[74px] shrink-0 rounded-md overflow-hidden border border-[var(--color-whisper)] bg-zinc-900">
-                                {displayMobileUrl ? (
-                                  <Image
-                                    src={displayMobileUrl}
-                                    alt={`${img.alt || `Slide ${idx + 1}`} mobile preview`}
-                                    fill
-                                    className="object-cover object-top"
-                                    unoptimized
-                                  />
-                                ) : (
-                                  <div className="h-full flex items-center justify-center text-[9px] text-center px-1 text-zinc-400">
-                                    Uses desktop
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex-1 space-y-1.5">
-                                <Input
-                                  label={`Slide ${idx + 1} Mobile Image URL`}
-                                  value={displayMobileUrl}
-                                  onChange={(e) => handleUpdateSlide(idx, 'mobileUrl', e.target.value)}
-                                  placeholder="/images/hero-mobile-mauve-saree.webp (leave empty to use desktop image)"
-                                />
-                                <div className="flex flex-wrap gap-1.5">
-                                  {PRESET_MOBILE_IMAGES.map((preset) => (
-                                    <button
-                                      key={preset.url}
-                                      type="button"
-                                      onClick={() => handleUpdateSlide(idx, 'mobileUrl', preset.url)}
-                                      className={cn(
-                                        'px-2 py-0.5 text-[11px] rounded border transition-all',
-                                        displayMobileUrl === preset.url
-                                          ? 'border-[var(--color-gold)] bg-[var(--color-gold-light)] font-semibold text-[var(--color-ink)]'
-                                          : 'border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:border-gray-400'
-                                      )}
-                                    >
-                                      {preset.label}
-                                    </button>
-                                  ))}
-                                  {displayMobileUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleUpdateSlide(idx, 'mobileUrl', '')}
-                                      className="px-2 py-0.5 text-[11px] rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                    >
-                                      Clear Mobile Override
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      </div>
                     </div>
                   </div>
 
-                  {/* Per-Slide Hero Text Position on Screen */}
-                  <HeroAlignmentControl
-                    title={`Hero Text Position on Screen (Slide ${idx + 1})`}
-                    hint={`Choose where the shared headline, description, badge, and CTA buttons sit on Slide ${idx + 1}.`}
-                    value={img.textAlignment || formData.textAlignment || 'left'}
-                    onChange={(alignment) => handleUpdateSlide(idx, 'textAlignment', alignment)}
-                  />
-
                   <div className="pt-2.5 mt-1 border-t border-[var(--color-whisper)] flex items-center justify-between text-[11px] text-[var(--color-slate)]">
                     <span>
-                      Hero badge, headline, description, and CTA buttons are shared across all slides.
+                      Hero badge, headline, description, and CTA buttons are shared across all desktop &amp; mobile slides.
                     </span>
                     <button
                       type="button"
@@ -926,11 +845,15 @@ export function HomepageHeroEditor({ onCancel, onSaved }: HomepageHeroEditorProp
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => handleAddSlide('/images/hero-banner-luxury.jpg', 'Angelika Couture Collection')}
+                onClick={handleAddSlide}
                 className="gap-2 w-full sm:w-auto"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Another Hero Slide ({heroImagesList.length + 1})</span>
+                <span>
+                  {isMobileTab
+                    ? `Add Another Mobile Slide (${activeSlides.length + 1})`
+                    : `Add Another Desktop Slide (${activeSlides.length + 1})`}
+                </span>
               </Button>
             </div>
           </div>

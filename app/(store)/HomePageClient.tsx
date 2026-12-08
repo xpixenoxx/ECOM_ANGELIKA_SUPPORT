@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import Image from 'next/image';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -20,7 +19,10 @@ import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { HomepageProductCard, LookData } from '@/lib/actions/homepage-types';
 import type { HomepageHeroData, HeroImageSlide } from '@/lib/actions/homepage-hero-types';
-import { resolveMobileHeroUrl } from '@/lib/actions/homepage-hero-types';
+import { getDefaultMobileHeroSlides } from '@/lib/actions/homepage-hero-types';
+
+const HERO_TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 import type { SiteContent } from '@/lib/actions/site-content-types';
 import { mergeSyncedBrandStoryContent } from '@/lib/utils/about-sync';
 import type { Database } from '@/types/database';
@@ -385,33 +387,51 @@ export default function HomePageClient({
   const heroBg = heroData?.backgroundImage || heroContent.backgroundImage || '/images/hero-mauve-saree.jpg';
   const heroBgAlt = heroData?.backgroundImageAlt || (heroContent.title ? `Angelika Fashions - ${heroContent.title}` : 'Angelika Fashions - Grace in Every Drape | Luxury Indian Ethnic Wear by Vidhya');
 
-  const heroImages = useMemo(() => {
+  const desktopHeroImages = useMemo<HeroImageSlide[]>(() => {
     if (Array.isArray(heroData?.backgroundImages) && heroData.backgroundImages.length > 0) {
-      return heroData.backgroundImages.filter((img) => img?.url);
+      const valid = heroData.backgroundImages.filter((img) => img?.url);
+      if (valid.length > 0) return valid;
     }
     return [{ url: heroBg, alt: heroBgAlt }];
   }, [heroData?.backgroundImages, heroBg, heroBgAlt]);
 
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [hasSlideChanged, setHasSlideChanged] = useState(false);
+  const mobileHeroImages = useMemo<HeroImageSlide[]>(() => {
+    if (Array.isArray(heroData?.mobileBackgroundImages) && heroData.mobileBackgroundImages.length > 0) {
+      const valid = heroData.mobileBackgroundImages.filter((img) => img?.url);
+      if (valid.length > 0) return valid;
+    }
+    return getDefaultMobileHeroSlides(desktopHeroImages);
+  }, [heroData?.mobileBackgroundImages, desktopHeroImages]);
 
-  const safeActiveSlide = activeSlide < heroImages.length ? activeSlide : 0;
+  const [activeDesktopSlide, setActiveDesktopSlide] = useState(0);
+  const [activeMobileSlide, setActiveMobileSlide] = useState(0);
 
-  // Auto-advance slides smoothly every 5.5s if multiple hero images exist
+  const safeDesktopSlide = activeDesktopSlide < desktopHeroImages.length ? activeDesktopSlide : 0;
+  const safeMobileSlide = activeMobileSlide < mobileHeroImages.length ? activeMobileSlide : 0;
+
+  // Auto-advance desktop slides smoothly every 5.5s
   useEffect(() => {
-    if (heroImages.length <= 1) return;
+    if (desktopHeroImages.length <= 1) return;
     const timer = setTimeout(() => {
-      setHasSlideChanged(true);
-      setActiveSlide((prev) => (prev + 1) % heroImages.length);
+      setActiveDesktopSlide((prev) => (prev + 1) % desktopHeroImages.length);
     }, 5500);
     return () => clearTimeout(timer);
-  }, [safeActiveSlide, heroImages.length]);
+  }, [safeDesktopSlide, desktopHeroImages.length]);
+
+  // Auto-advance mobile slides smoothly every 5.5s
+  useEffect(() => {
+    if (mobileHeroImages.length <= 1) return;
+    const timer = setTimeout(() => {
+      setActiveMobileSlide((prev) => (prev + 1) % mobileHeroImages.length);
+    }, 5500);
+    return () => clearTimeout(timer);
+  }, [safeMobileSlide, mobileHeroImages.length]);
 
   const showBadge = Boolean(heroData?.showBadge);
   const badgeText = (heroData?.badgeText ?? 'A N G E L I K A').trim();
   const badgeTagline = (heroData?.badgeTagline ?? 'Tradition in Every Thread').trim();
 
-  // Section-level alignment (defaults to 'left')
+  // Section-level alignment (defaults to 'left'; mobile is always anchored bottom-left)
   const heroAlignment = normalizeHeroAlignment(heroData?.textAlignment, 'left');
 
   // Determine if heroData exists (allows user to explicitly empty fields so no text appears)
@@ -439,10 +459,8 @@ export default function HomePageClient({
     : (heroContent.secondaryCtaText || "Vidhya's Picks");
   const rawSecondaryCtaLink = heroData?.secondaryCtaLink?.trim() || heroContent.secondaryCtaLink || '/vidhyas-picks';
 
-  // Unified hero copy & CTA content shared across ALL hero slide images,
-  // with per-slide customizable screen position (left / center / right).
-  const currentSlide = (heroImages[safeActiveSlide] as any) || heroImages[0] || {};
-  const currentAlignment = normalizeHeroAlignment(currentSlide?.textAlignment, heroAlignment);
+  // Unified hero copy & CTA content shared across all desktop & mobile hero slides
+  const currentAlignment = heroAlignment;
 
   const currentHeadlinePrimary = rawHeadline;
   const currentHeadlineHighlight = rawHighlight;
@@ -465,65 +483,91 @@ export default function HomePageClient({
     <div className="bg-[var(--color-sand)] text-[var(--color-ink)]">
       {/* Hero Section */}
       <section className="relative min-h-[600px] sm:min-h-[640px] md:min-h-[660px] lg:min-h-[720px] max-h-[820px] flex items-end md:items-center overflow-hidden mb-[10px]" style={{ marginBottom: '10px' }}>
-        {heroImages.map((img: HeroImageSlide, idx: number) => {
-          const mobileUrl = resolveMobileHeroUrl(img);
-          return (
-            <div
-              key={img.url + idx}
-              className={cn(
-                "absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
-                idx === safeActiveSlide ? "opacity-100" : "opacity-0 pointer-events-none"
-              )}
-            >
-              {mobileUrl && mobileUrl !== img.url ? (
-                <picture className="block w-full h-full">
-                  <source media="(max-width: 767px)" srcSet={mobileUrl} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={img.url}
-                    alt={img.alt || heroBgAlt}
-                    loading={idx === 0 ? 'eager' : 'lazy'}
-                    decoding={idx === 0 ? 'sync' : 'async'}
-                    fetchPriority={idx === 0 ? 'high' : undefined}
-                    className="w-full h-full object-cover object-top md:object-left"
-                  />
-                </picture>
-              ) : (
-                <Image
-                  src={img.url}
-                  alt={img.alt || heroBgAlt}
-                  fill
-                  priority={idx === 0}
-                  quality={100}
-                  unoptimized
-                  className="object-cover object-left"
-                  sizes="100vw"
-                />
-              )}
-            </div>
-          );
-        })}
+        {/* Desktop Hero Carousel (Landscape) */}
+        {desktopHeroImages.map((img: HeroImageSlide, idx: number) => (
+          <div
+            key={`desktop-${img.url}-${idx}`}
+            data-hero-device="desktop"
+            className={cn(
+              "hidden md:block absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
+              idx === safeDesktopSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+            )}
+          >
+            <picture className="block w-full h-full">
+              <source media="(max-width: 767px)" srcSet={HERO_TRANSPARENT_PIXEL} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={img.url}
+                alt={img.alt || heroBgAlt}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding={idx === 0 ? 'sync' : 'async'}
+                fetchPriority={idx === 0 ? 'high' : undefined}
+                className="w-full h-full object-cover object-left"
+              />
+            </picture>
+          </div>
+        ))}
 
-        {/* Minimalist Carousel Slide Indicators */}
-        {heroImages.length > 1 && (
-          <div className="absolute bottom-4 md:bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20">
-            {heroImages.map((_: { url: string; alt?: string }, dotIdx: number) => (
+        {/* Mobile Hero Carousel (3:4 Portrait) */}
+        {mobileHeroImages.map((img: HeroImageSlide, idx: number) => (
+          <div
+            key={`mobile-${img.url}-${idx}`}
+            data-hero-device="mobile"
+            className={cn(
+              "md:hidden absolute inset-0 transition-opacity duration-1000 ease-in-out z-0",
+              idx === safeMobileSlide ? "opacity-100" : "opacity-0 pointer-events-none"
+            )}
+          >
+            <picture className="block w-full h-full">
+              <source media="(min-width: 768px)" srcSet={HERO_TRANSPARENT_PIXEL} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={img.url}
+                alt={img.alt || heroBgAlt}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding={idx === 0 ? 'sync' : 'async'}
+                fetchPriority={idx === 0 ? 'high' : undefined}
+                className="w-full h-full object-cover object-top"
+              />
+            </picture>
+          </div>
+        ))}
+
+        {/* Desktop Carousel Slide Indicators */}
+        {desktopHeroImages.length > 1 && (
+          <div className="hidden md:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-20 items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20">
+            {desktopHeroImages.map((_: HeroImageSlide, dotIdx: number) => (
               <button
-                key={dotIdx}
+                key={`desktop-dot-${dotIdx}`}
                 type="button"
-                onClick={() => {
-                  if (dotIdx !== safeActiveSlide) {
-                    setHasSlideChanged(true);
-                    setActiveSlide(dotIdx);
-                  }
-                }}
+                onClick={() => setActiveDesktopSlide(dotIdx)}
                 className={cn(
                   "transition-all duration-300 rounded-full cursor-pointer",
-                  dotIdx === safeActiveSlide
+                  dotIdx === safeDesktopSlide
                     ? "w-6 h-2 bg-[var(--color-gold)]"
                     : "w-2 h-2 bg-white/60 hover:bg-white"
                 )}
-                aria-label={`Go to slide ${dotIdx + 1}`}
+                aria-label={`Go to desktop slide ${dotIdx + 1}`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Mobile Carousel Slide Indicators */}
+        {mobileHeroImages.length > 1 && (
+          <div className="flex md:hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-20 items-center gap-2 px-3 py-1.5 rounded-full bg-black/40 backdrop-blur-xs border border-white/20">
+            {mobileHeroImages.map((_: HeroImageSlide, dotIdx: number) => (
+              <button
+                key={`mobile-dot-${dotIdx}`}
+                type="button"
+                onClick={() => setActiveMobileSlide(dotIdx)}
+                className={cn(
+                  "transition-all duration-300 rounded-full cursor-pointer",
+                  dotIdx === safeMobileSlide
+                    ? "w-6 h-2 bg-[var(--color-gold)]"
+                    : "w-2 h-2 bg-white/60 hover:bg-white"
+                )}
+                aria-label={`Go to mobile slide ${dotIdx + 1}`}
               />
             ))}
           </div>
@@ -571,11 +615,9 @@ export default function HomePageClient({
             )}
           >
             <div
-              key={currentAlignment}
               data-hero-alignment={currentAlignment}
               className={cn(
                 "max-w-[92%] sm:max-w-lg lg:max-w-xl flex flex-col text-left mr-auto items-start",
-                hasSlideChanged && "hero-text-enter",
                 currentAlignment === 'left'
                   ? "md:text-left md:mr-auto md:items-start"
                   : currentAlignment === 'center'

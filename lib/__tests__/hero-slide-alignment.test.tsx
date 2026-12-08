@@ -2,7 +2,11 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import HomePageClient from '@/app/(store)/HomePageClient';
-import { resolveMobileHeroUrl, type HomepageHeroData } from '@/lib/actions/homepage-hero-types';
+import { HomepageHeroEditor } from '@/components/admin/HomepageHeroEditor';
+import {
+  getDefaultMobileHeroSlides,
+  type HomepageHeroData,
+} from '@/lib/actions/homepage-hero-types';
 
 vi.mock('next/image', () => ({
   default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => (
@@ -38,7 +42,7 @@ vi.mock('@/components/composite/CoutureAssurancesStrip', () => ({
   CoutureAssurancesStrip: () => <div data-testid="couture-assurances" />,
 }));
 
-const multiAlignmentHeroData: HomepageHeroData = {
+const dualCarouselHeroData: HomepageHeroData = {
   brandName: 'Angelika',
   brandTagline: 'Fashions',
   logoUrl: '/images/logo.png',
@@ -58,109 +62,115 @@ const multiAlignmentHeroData: HomepageHeroData = {
   backgroundImage: '/images/hero-mauve-saree.jpg',
   backgroundImageAlt: 'Hero slide 1',
   backgroundImages: [
-    { url: '/images/hero-mauve-saree.jpg', alt: 'Slide 1', textAlignment: 'left' },
-    { url: '/images/hero-banner-luxury.jpg', alt: 'Slide 2', textAlignment: 'right' },
-    { url: '/images/hero-new-couture.jpg', alt: 'Slide 3', textAlignment: 'center' },
+    { url: '/images/hero-mauve-saree.jpg', alt: 'Desktop 1', textAlignment: 'left' },
+    { url: '/images/hero-banner-luxury.jpg', alt: 'Desktop 2', textAlignment: 'right' },
+  ],
+  mobileBackgroundImages: [
+    { url: '/images/hero-mobile-mauve-saree.webp', alt: 'Mobile 1' },
+    { url: '/images/hero-mobile-gold-saree.webp', alt: 'Mobile 2' },
+    { url: '/images/hero-mobile-royal-couture.webp', alt: 'Mobile 3' },
   ],
   conciergeTitle: "Vidhya's Concierge",
   conciergeSubtitle: 'Bespoke Styling Chat',
   conciergeWhatsApp: '919704644780',
 };
 
-describe('HomePageClient Hero Slide Alignment & Text Visibility', () => {
+describe('HomePageClient Hero Dual Desktop & Mobile Carousels', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('keeps hero text and CTAs mounted with the right alignment across auto-advance and dot clicks', () => {
+  it('keeps hero text mounted at bottom-left on mobile and runs independent desktop & mobile slide carousels', () => {
     const { container } = render(
       <HomePageClient
         vidhyasPicks={[]}
         newArrivals={[]}
         looks={[]}
-        heroData={multiAlignmentHeroData}
+        heroData={dualCarouselHeroData}
       />
     );
 
-    const getHeroTextBlock = () => container.querySelector('[data-hero-alignment]') as HTMLElement | null;
     const heroSection = container.querySelector('section');
     expect(heroSection?.className).toContain('items-end');
     expect(heroSection?.className).toContain('md:items-center');
 
-    // Slide 1 (initial): left-aligned, immediately visible without entrance delay
+    const getHeroTextBlock = () => container.querySelector('[data-hero-alignment]') as HTMLElement | null;
     expect(screen.getByText('Grace in')).toBeInTheDocument();
     expect(screen.getByText('Every Drape')).toBeInTheDocument();
-    expect(screen.getByText('Explore Collection')).toBeInTheDocument();
     expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('left');
-    expect(getHeroTextBlock()?.className).not.toContain('hero-text-enter');
 
-    // Auto-advance after 5.5s -> Slide 2 (right alignment)
-    act(() => {
-      vi.advanceTimersByTime(5500);
-    });
-    expect(screen.getByText('Grace in')).toBeInTheDocument();
-    expect(screen.getByText('Every Drape')).toBeInTheDocument();
-    expect(screen.getByText('Explore Collection')).toBeInTheDocument();
-    expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('right');
-    expect(getHeroTextBlock()?.className).toContain('hero-text-enter');
+    // Separate desktop (2 slides) and mobile (3 slides) slide layers
+    const desktopSlides = container.querySelectorAll('[data-hero-device="desktop"]');
+    const mobileSlides = container.querySelectorAll('[data-hero-device="mobile"]');
+    expect(desktopSlides).toHaveLength(2);
+    expect(mobileSlides).toHaveLength(3);
 
-    // Auto-advance another 5.5s -> Slide 3 (center alignment)
-    act(() => {
-      vi.advanceTimersByTime(5500);
-    });
-    expect(screen.getByText('Grace in')).toBeInTheDocument();
-    expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('center');
+    // Media-guarded <picture> sources prevent cross-device image downloads
+    expect(desktopSlides[0]?.querySelector('source')?.getAttribute('media')).toBe('(max-width: 767px)');
+    expect(mobileSlides[0]?.querySelector('source')?.getAttribute('media')).toBe('(min-width: 768px)');
 
-    // Auto-advance another 5.5s -> wraps back to Slide 1 (left alignment)
+    // Advance desktop and mobile independently via timers
     act(() => {
       vi.advanceTimersByTime(5500);
     });
     expect(screen.getByText('Grace in')).toBeInTheDocument();
     expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('left');
+    expect(desktopSlides[1]?.className).toContain('opacity-100');
+    expect(mobileSlides[1]?.className).toContain('opacity-100');
 
-    // Clicking slide 2 indicator directly switches immediately to right alignment with text intact
-    fireEvent.click(screen.getByRole('button', { name: 'Go to slide 2' }));
+    // Click 3rd mobile slide indicator directly
+    fireEvent.click(screen.getByRole('button', { name: 'Go to mobile slide 3' }));
+    expect(mobileSlides[2]?.className).toContain('opacity-100');
     expect(screen.getByText('Grace in')).toBeInTheDocument();
-    expect(getHeroTextBlock()?.getAttribute('data-hero-alignment')).toBe('right');
   });
 
-  it('renders responsive <picture> mobile sources when mobileUrl or default mobile mapping exists', () => {
-    const { container } = render(
-      <HomePageClient
-        vidhyasPicks={[]}
-        newArrivals={[]}
-        looks={[]}
-        heroData={{
-          ...multiAlignmentHeroData,
-          backgroundImages: [
-            { url: '/images/hero-mauve-saree.jpg', alt: 'Slide 1', textAlignment: 'left' },
-            {
-              url: '/images/hero-banner-luxury.jpg',
-              mobileUrl: '/images/custom-mobile.webp',
-              alt: 'Slide 2',
-              textAlignment: 'right',
-            },
-            { url: '/images/cat-sarees.jpg', mobileUrl: '', alt: 'Slide 3', textAlignment: 'center' },
-          ],
-        }}
-      />
-    );
-
-    const sources = Array.from(container.querySelectorAll('section picture source'));
-    expect(sources.map((s) => s.getAttribute('srcset'))).toEqual([
-      '/images/hero-mobile-mauve-saree.webp',
-      '/images/custom-mobile.webp',
+  it('derives default mobile slides when legacy heroData has no mobileBackgroundImages', () => {
+    const legacySlides = getDefaultMobileHeroSlides([
+      { url: '/images/hero-mauve-saree.jpg', alt: 'S1' },
+      { url: '/images/hero-banner-luxury.jpg', alt: 'S2' },
     ]);
-    expect(sources.every((s) => s.getAttribute('media') === '(max-width: 767px)')).toBe(true);
+    expect(legacySlides).toEqual([
+      { url: '/images/hero-mobile-mauve-saree.webp', alt: 'S1' },
+      { url: '/images/hero-mobile-gold-saree.webp', alt: 'S2' },
+    ]);
+  });
+});
 
-    // Explicitly cleared mobileUrl falls back to desktop URL on all viewports
-    expect(resolveMobileHeroUrl({ url: '/images/hero-mauve-saree.jpg' })).toBe(
-      '/images/hero-mobile-mauve-saree.webp'
+describe('HomepageHeroEditor Separate Desktop & Mobile Tabs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows separate Desktop Hero and Mobile Hero slide editors without per-slide text position controls', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data: dualCarouselHeroData }),
+      })
     );
-    expect(resolveMobileHeroUrl({ url: '/images/hero-mauve-saree.jpg', mobileUrl: '' })).toBeUndefined();
+
+    render(<HomepageHeroEditor />);
+
+    const mediaTab = await screen.findByRole('button', { name: /Hero Slides & Images/i });
+    fireEvent.click(mediaTab);
+
+    // Per-slide text position UI should be completely gone
+    expect(screen.queryByText(/Hero Text Position on Screen/i)).not.toBeInTheDocument();
+
+    // Desktop Hero is shown by default (2 slides)
+    expect(screen.getByText('Desktop Hero Images (2 Slides)')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('/images/hero-mauve-saree.jpg')).toBeInTheDocument();
+
+    // Switch to Mobile Hero tab (3 slides)
+    fireEvent.click(screen.getByRole('button', { name: /Mobile Hero \(3:4 Portrait\)/i }));
+    expect(screen.getByText('Mobile Hero Images (3 Slides)')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('/images/hero-mobile-mauve-saree.webp')).toBeInTheDocument();
+    expect(screen.queryByText(/Hero Text Position on Screen/i)).not.toBeInTheDocument();
   });
 });

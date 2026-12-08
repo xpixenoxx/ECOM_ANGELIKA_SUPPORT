@@ -10,6 +10,7 @@ import { safeRevalidatePath, safeRevalidateTag } from '@/lib/utils/revalidate';
 import {
   HomepageHeroData,
   defaultHeroData,
+  getDefaultMobileHeroSlides,
 } from './homepage-hero-types';
 
 export type { HomepageHeroData, NavItemEdit } from './homepage-hero-types';
@@ -157,21 +158,23 @@ export async function getHomepageHeroData(): Promise<HomepageHeroData> {
     heroData.backgroundImages = [
       {
         url: heroData.backgroundImage || '/images/hero-mauve-saree.jpg',
-        mobileUrl: '/images/hero-mobile-mauve-saree.webp',
         alt: heroData.backgroundImageAlt || 'Hero Slide 1',
       },
       {
         url: '/images/hero-new-couture.jpg',
-        mobileUrl: '/images/hero-mobile-royal-couture.webp',
         alt: 'Royal Festive Silks Collection',
       },
       {
         url: '/images/hero-banner-luxury.jpg',
-        mobileUrl: '/images/hero-mobile-gold-saree.webp',
         alt: 'Handcrafted Heritage Couture',
       },
       { url: '/images/cat-sarees.jpg', alt: 'Regal Saree Ensembles' },
     ];
+  }
+
+  // Ensure default mobile slides if mobileBackgroundImages is not yet configured
+  if (!Array.isArray(heroData.mobileBackgroundImages) || heroData.mobileBackgroundImages.length === 0) {
+    heroData.mobileBackgroundImages = getDefaultMobileHeroSlides(heroData.backgroundImages);
   }
 
   // Clean any legacy wording
@@ -213,9 +216,6 @@ export async function saveHomepageHeroData(
         if (img?.url && !SafeUrlOrPathSchema.safeParse(img.url).success) {
           return { success: false, error: `Invalid or unsafe image URL: ${img.url}` };
         }
-        if (img?.mobileUrl && !SafeUrlOrPathSchema.safeParse(img.mobileUrl).success) {
-          return { success: false, error: `Invalid or unsafe mobile image URL: ${img.mobileUrl}` };
-        }
         if (img?.primaryCtaLink && !SafeUrlOrPathSchema.safeParse(img.primaryCtaLink).success) {
           return { success: false, error: `Invalid or unsafe primary CTA link in slide: ${img.primaryCtaLink}` };
         }
@@ -225,13 +225,26 @@ export async function saveHomepageHeroData(
         if (img?.url) {
           normalizedSlides.push({
             url: img.url,
-            ...(typeof img.mobileUrl === 'string' ? { mobileUrl: img.mobileUrl.trim() } : {}),
             ...(img.alt ? { alt: img.alt } : {}),
-            ...(img.textAlignment ? { textAlignment: img.textAlignment } : {}),
           });
         }
       }
       data.backgroundImages = normalizedSlides;
+    }
+    if (Array.isArray(data.mobileBackgroundImages)) {
+      const normalizedMobileSlides = [];
+      for (const img of data.mobileBackgroundImages) {
+        if (img?.url && !SafeUrlOrPathSchema.safeParse(img.url).success) {
+          return { success: false, error: `Invalid or unsafe mobile image URL: ${img.url}` };
+        }
+        if (img?.url) {
+          normalizedMobileSlides.push({
+            url: img.url,
+            ...(img.alt ? { alt: img.alt } : {}),
+          });
+        }
+      }
+      data.mobileBackgroundImages = normalizedMobileSlides;
     }
     if (Array.isArray(data.navigation)) {
       for (const navItem of data.navigation) {

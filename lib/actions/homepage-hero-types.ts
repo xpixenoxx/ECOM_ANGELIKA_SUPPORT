@@ -37,6 +37,32 @@ export function resolveMobileHeroUrl(slide?: { url?: string; mobileUrl?: string 
   return desktopUrl ? DEFAULT_MOBILE_HERO_MAP[desktopUrl] : undefined;
 }
 
+export function getDefaultMobileHeroSlides(desktopSlides?: HeroImageSlide[]): HeroImageSlide[] {
+  if (Array.isArray(desktopSlides) && desktopSlides.length > 0) {
+    const mapped = desktopSlides
+      .filter((s) => s?.url)
+      .map((s) => ({
+        url: resolveMobileHeroUrl(s) || s.url,
+        ...(s.alt ? { alt: s.alt } : {}),
+      }));
+    if (mapped.length > 0) return mapped;
+  }
+  return [
+    {
+      url: '/images/hero-mobile-mauve-saree.webp',
+      alt: 'Artisanal Mauve Saree Drape',
+    },
+    {
+      url: '/images/hero-mobile-gold-saree.webp',
+      alt: 'Handcrafted Heritage Couture',
+    },
+    {
+      url: '/images/hero-mobile-royal-couture.webp',
+      alt: 'Royal Festive Silks Collection',
+    },
+  ];
+}
+
 export interface HomepageHeroData {
   // Brand & Header
   brandName: string;
@@ -62,10 +88,11 @@ export interface HomepageHeroData {
   secondaryCtaText: string;
   secondaryCtaLink: string;
 
-  // Hero Background Image & Multiple Carousel Slides
+  // Hero Background Image & Multiple Carousel Slides (Desktop & Mobile)
   backgroundImage: string;
   backgroundImageAlt: string;
   backgroundImages?: HeroImageSlide[];
+  mobileBackgroundImages?: HeroImageSlide[];
 
   // Floating Concierge Badge
   conciergeTitle: string;
@@ -103,22 +130,33 @@ export const defaultHeroData: HomepageHeroData = {
   backgroundImages: [
     {
       url: '/images/hero-mauve-saree.jpg',
-      mobileUrl: '/images/hero-mobile-mauve-saree.webp',
       alt: 'Artisanal Mauve Saree Drape',
     },
     {
       url: '/images/hero-new-couture.jpg',
-      mobileUrl: '/images/hero-mobile-royal-couture.webp',
       alt: 'Royal Festive Silks Collection',
     },
     {
       url: '/images/hero-banner-luxury.jpg',
-      mobileUrl: '/images/hero-mobile-gold-saree.webp',
       alt: 'Handcrafted Heritage Couture',
     },
     {
       url: '/images/cat-sarees.jpg',
       alt: 'Regal Saree Ensembles',
+    },
+  ],
+  mobileBackgroundImages: [
+    {
+      url: '/images/hero-mobile-mauve-saree.webp',
+      alt: 'Artisanal Mauve Saree Drape',
+    },
+    {
+      url: '/images/hero-mobile-gold-saree.webp',
+      alt: 'Handcrafted Heritage Couture',
+    },
+    {
+      url: '/images/hero-mobile-royal-couture.webp',
+      alt: 'Royal Festive Silks Collection',
     },
   ],
   conciergeTitle: "Vidhya's Concierge",
