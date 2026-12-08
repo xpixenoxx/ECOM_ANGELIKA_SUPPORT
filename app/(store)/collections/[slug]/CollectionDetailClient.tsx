@@ -186,6 +186,7 @@ export function CollectionDetailClient({ section, orderedItems }: CollectionDeta
                       price={Number(product.price) || 0}
                       originalPrice={product.originalPrice ? Number(product.originalPrice) : undefined}
                       category={product.category || ''}
+                      isNew={true}
                       isVidhyasPick={Boolean(product.isVidhyasPick)}
                       discount={product.discount}
                       href={`/product/${cleanSlug}`}

@@ -5,9 +5,11 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { SocialIcon } from '@/components/ui/SocialIcon';
+import { ProductCard } from '@/components/ui/Card';
 import { cn } from '@/lib/utils/cn';
 import { StaggerContainer, StaggerItem, StaggerGrid } from '@/components/animations/Stagger';
 import { LinkButton } from '@/components/ui/LinkButton';
+import { useCart } from '@/lib/hooks/useCart';
 import { useWishlist } from '@/lib/hooks/useWishlist';
 import type {
   VidhyasPicksPageContent,
@@ -99,135 +101,35 @@ function ProductCardGrid({
   product,
   index,
   isWishlisted,
+  onAddToBag,
   onToggleWishlist,
 }: {
   product: PickProduct;
   index: number;
   isWishlisted: boolean;
+  onAddToBag: (product: PickProduct) => Promise<boolean>;
   onToggleWishlist: (product: PickProduct) => void;
 }) {
-  const href = `/product/${product.slug || product.id}`;
-  const whatsappUrl = `https://wa.me/919704644780?text=${encodeURIComponent(
-    `Hi Vidhya, I saw your curated pick "${product.name}" in ${product.color} (₹${product.price.toLocaleString('en-IN')}) and would love personal drape advice on sizing and fabric.`
-  )}`;
+  const cleanSlug = (product.slug || product.id || '').replace(/^\/product\//, '');
+  const href = cleanSlug ? `/product/${cleanSlug}` : '/shop';
 
   return (
-    <StaggerItem key={product.id} variant="scale" style={{ transitionDelay: `${Math.min(index, 8) * 0.03}s` }}>
-      <article className="group relative bg-[var(--color-white)] border border-[var(--color-whisper)] rounded-xl sm:rounded-2xl overflow-hidden hover:shadow-[var(--shadow-lg)] hover:border-[var(--color-gold)]/40 transition-all duration-300 flex flex-col h-full">
-        {/* Product Image */}
-        <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--color-snow)]">
-          <Link href={href} className="block w-full h-full">
-            <Image
-              src={product.image || '/images/collection-kurtis.jpg'}
-              alt={product.name}
-              fill
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              priority={index < 4}
-            />
-          </Link>
-
-          {/* Top Left Discount / Curation Pill */}
-          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-wrap gap-1 z-10 pointer-events-none">
-            <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.12em] bg-[#1A1A1A]/85 text-[#E8CF86] backdrop-blur-xs">
-              Curated
-            </span>
-            {product.discount > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-white/95 text-[#1A1A1A] border border-black/10">
-                -{product.discount}%
-              </span>
-            )}
-          </div>
-
-          {/* Wishlist Toggle */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onToggleWishlist(product);
-            }}
-            aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-            className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/95 backdrop-blur-xs flex items-center justify-center text-[var(--color-ink)] shadow-sm hover:scale-105 transition-transform cursor-pointer"
-          >
-            <svg
-              className={cn(
-                'w-4 h-4 sm:w-[18px] sm:h-[18px] transition-colors',
-                isWishlisted ? 'text-[var(--color-error)] fill-current' : 'text-[var(--color-ink)]'
-              )}
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              fill={isWishlisted ? 'currentColor' : 'none'}
-              strokeWidth="1.9"
-              aria-hidden="true"
-            >
-              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Details */}
-        <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-2.5">
-          <div>
-            <div className="flex items-center justify-between gap-1.5 mb-1">
-              <span className="text-[10px] text-[#74590E] font-semibold uppercase tracking-[0.14em] truncate">
-                {product.category}
-              </span>
-              {product.color && (
-                <span className="hidden sm:inline-block text-[10px] text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full border border-stone-200 truncate max-w-[115px]">
-                  {product.color}
-                </span>
-              )}
-            </div>
-
-            <h3 className="font-serif text-[15px] sm:text-lg font-medium text-[var(--color-ink)] leading-snug line-clamp-2 group-hover:text-[#74590E] transition-colors">
-              <Link href={href}>{product.name}</Link>
-            </h3>
-
-            <p className="text-[11px] sm:text-xs text-[var(--color-slate)] mt-0.5 line-clamp-1">
-              {typeof product.fabric === 'string' ? product.fabric : String(product.fabric || 'Artisanal Weave')}
-            </p>
-
-            <div className="mt-2 flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-sm sm:text-base font-bold text-[var(--color-ink)]">
-                ₹{Number(product.price || 0).toLocaleString('en-IN')}
-              </span>
-              {product.originalPrice > product.price && (
-                <span className="text-[11px] sm:text-xs text-[var(--color-mist)] line-through">
-                  ₹{Number(product.originalPrice || 0).toLocaleString('en-IN')}
-                </span>
-              )}
-            </div>
-
-            {product.vidhyaNote && (
-              <p className="hidden sm:line-clamp-2 text-xs text-[var(--color-slate)]/90 italic mt-2.5 pt-2.5 border-t border-[var(--color-whisper)] leading-relaxed">
-                &ldquo;{product.vidhyaNote}&rdquo;
-              </p>
-            )}
-          </div>
-
-          <div className="pt-1 flex items-center gap-1.5 sm:gap-2">
-            <LinkButton
-              variant="outline"
-              size="sm"
-              className="flex-1 rounded-full text-[11px] sm:text-xs py-1.5 sm:py-2 justify-center"
-              href={href}
-            >
-              View Piece
-            </LinkButton>
-            <Link
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Ask Vidhya about ${product.name} on WhatsApp`}
-              className="hidden sm:inline-flex p-2 rounded-full border border-[var(--color-whisper)] bg-[var(--color-white)] text-[var(--color-slate)] hover:text-[var(--color-success)] hover:border-[var(--color-success)] transition-colors items-center justify-center flex-shrink-0"
-              title="Ask Vidhya on WhatsApp"
-            >
-              <SocialIcon platform="whatsapp" size="sm" className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-      </article>
+    <StaggerItem key={product.id || index} variant="scale" style={{ transitionDelay: `${Math.min(index, 8) * 0.03}s` }} className="w-full">
+      <ProductCard
+        id={product.id}
+        image={product.image || '/images/collection-kurtis.jpg'}
+        name={product.name}
+        price={Number(product.price) || 0}
+        originalPrice={product.originalPrice > product.price ? product.originalPrice : undefined}
+        category={product.category}
+        isNew={true}
+        isVidhyasPick={true}
+        discount={product.discount}
+        href={href}
+        onAddToBag={() => onAddToBag(product)}
+        onAddToWishlist={() => onToggleWishlist(product)}
+        isWishlisted={isWishlisted}
+      />
     </StaggerItem>
   );
 }
@@ -361,6 +263,7 @@ function ProductCardList({
 function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicksPageContent }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { addItem } = useCart();
   const { isInWishlist, toggleItem } = useWishlist();
 
   const urlSearch = searchParams.get('search') || searchParams.get('q') || '';
@@ -450,6 +353,17 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
 
     return result;
   }, [allPicks, activeCategory, activeColor, searchQuery, sortBy]);
+
+  const handleAddToBag = async (product: PickProduct) => {
+    const targetId = product.id || product.slug || 'vp-1';
+    return await addItem(targetId, 1, 'Free Size', {
+      product_id: product.id || targetId,
+      product_name: product.name,
+      price: Number(product.price) || 0,
+      image: product.image || '/images/collection-kurtis.jpg',
+      is_vidyas_pick: true,
+    });
+  };
 
   const handleToggleWishlist = (product: PickProduct) => {
     void toggleItem({
@@ -994,7 +908,7 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
 
       {/* Main Curated Pieces Grid */}
       <section className="py-6 sm:py-10 md:py-12 bg-white">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1560px] mx-auto px-4 sm:px-6">
           <div className="hidden sm:flex items-center justify-between mb-6">
             <p className="text-xs uppercase tracking-[0.16em] text-[var(--color-slate)] font-medium">
               Showing <span className="font-semibold text-[var(--color-ink)]">{filteredProducts.length}</span> curated{' '}
@@ -1014,14 +928,15 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
               <StaggerGrid
                 items={filteredProducts}
                 columns={4}
-                gap={16}
-                className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6"
+                gap={0}
+                className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full"
                 renderItem={(product, index) => (
                   <ProductCardGrid
                     key={product.id}
                     product={product}
                     index={index}
                     isWishlisted={isInWishlist(product.slug || product.id) || isInWishlist(product.id)}
+                    onAddToBag={handleAddToBag}
                     onToggleWishlist={handleToggleWishlist}
                   />
                 )}
@@ -1065,14 +980,15 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
                   <StaggerGrid
                     items={allPicks.slice(0, 4)}
                     columns={4}
-                    gap={16}
-                    className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6"
+                    gap={0}
+                    className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-x-4 lg:gap-y-8 w-full"
                     renderItem={(product, index) => (
                       <ProductCardGrid
                         key={product.id}
                         product={product}
                         index={index}
                         isWishlisted={isInWishlist(product.slug || product.id) || isInWishlist(product.id)}
+                        onAddToBag={handleAddToBag}
                         onToggleWishlist={handleToggleWishlist}
                       />
                     )}

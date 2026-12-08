@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils/cn';
 import { ScrollReveal } from '@/components/animations/ScrollReveal';
 import { StaggerContainer, StaggerItem, StaggerGrid } from '@/components/animations/Stagger';
 import { MagneticButton } from '@/components/animations/MagneticButton';
+import { useCart } from '@/lib/hooks/useCart';
+import { useWishlist } from '@/lib/hooks/useWishlist';
 import type { NewArrivalsPageContent } from '@/lib/actions/site-content-types';
 
 const sortOptions = [
@@ -90,18 +92,32 @@ const mockNewArrivals: NewArrivalProduct[] = Array.from({ length: 24 }, (_, i) =
   };
 });
 
-function ProductCardGrid({ product }: { product: NewArrivalProduct }) {
+function ProductCardGrid({
+  product,
+  isWishlisted,
+  onAddToBag,
+  onAddToWishlist,
+}: {
+  product: NewArrivalProduct;
+  isWishlisted: boolean;
+  onAddToBag: () => void | boolean | Promise<void | boolean>;
+  onAddToWishlist: () => void;
+}) {
   return (
     <ProductCard
+      id={product.id}
       image={product.image}
       name={product.name}
       price={product.price}
       originalPrice={product.originalPrice > product.price ? product.originalPrice : undefined}
       category={product.category}
-      isNew={product.isNew}
+      isNew={true}
       discount={product.discount}
       colors={[product.color]}
       href={`/product/${product.slug || product.id}`}
+      onAddToBag={onAddToBag}
+      onAddToWishlist={onAddToWishlist}
+      isWishlisted={isWishlisted}
     />
   );
 }
@@ -188,6 +204,9 @@ export default function NewArrivalsClient({
   initialContent?: NewArrivalsPageContent | null;
   isCurated?: boolean;
 }) {
+  const { addItem } = useCart();
+  const { isInWishlist, toggleItem } = useWishlist();
+
   const content = initialContent;
   const pageCategories = content?.categories && content.categories.length > 0 ? content.categories : categories;
   const rawProductsList = isCurated
@@ -203,6 +222,31 @@ export default function NewArrivalsClient({
       return true;
     });
   })();
+
+  const handleAddToBag = async (product: NewArrivalProduct) => {
+    const targetId = product.id || product.slug || 'na-1';
+    return await addItem(targetId, 1, 'Free Size', {
+      product_id: product.id || targetId,
+      product_name: product.name,
+      price: Number(product.price) || 0,
+      image: product.image || '/images/collection-kurtis.jpg',
+    });
+  };
+
+  const handleToggleWishlist = (product: NewArrivalProduct) => {
+    void toggleItem({
+      id: product.id,
+      productId: product.id,
+      slug: product.slug || product.id,
+      name: product.name,
+      price: product.price,
+      originalPrice: product.originalPrice,
+      discount: product.discount,
+      image: product.image,
+      category: product.category,
+      color: product.color,
+    });
+  };
 
   const [activeCategory, setActiveCategory] = useState('All');
   const [sortBy, setSortBy] = useState('newest');
@@ -353,8 +397,13 @@ export default function NewArrivalsClient({
             <StaggerGrid
               items={paginatedProducts}
               renderItem={(product, index) => (
-                <StaggerItem key={product.id} variant="scale" style={{ transitionDelay: `${index * 0.03}s` }}>
-                  <ProductCardGrid product={product} />
+                <StaggerItem key={product.id} variant="scale" style={{ transitionDelay: `${index * 0.03}s` }} className="w-full">
+                  <ProductCardGrid
+                    product={product}
+                    isWishlisted={isInWishlist(product.slug || product.id) || isInWishlist(product.id)}
+                    onAddToBag={() => handleAddToBag(product)}
+                    onAddToWishlist={() => handleToggleWishlist(product)}
+                  />
                 </StaggerItem>
               )}
               columns={4}

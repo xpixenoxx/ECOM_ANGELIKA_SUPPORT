@@ -325,6 +325,7 @@ export default function HomePageClient({
                     price={Number(product.price) || 0}
                     originalPrice={product.originalPrice ? Number(product.originalPrice) : undefined}
                     category={product.category || ''}
+                    isNew={true}
                     isVidhyasPick={Boolean(product.isVidhyasPick)}
                     discount={product.discount}
                     href={`/product/${cleanSlug}`}
@@ -733,6 +734,7 @@ export default function HomePageClient({
                         price={product.price}
                         originalPrice={product.compare_at_price || undefined}
                         category={product.category?.name || ''}
+                        isNew={true}
                         isVidhyasPick={product.is_vidyas_pick}
                         discount={product.discount}
                         href={`/product/${product.slug || product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`}
@@ -887,6 +889,7 @@ export default function HomePageClient({
                           price={Number(product.price)}
                           originalPrice={origPrice ? Number(origPrice) : undefined}
                           category={categoryName}
+                          isNew={true}
                           isVidhyasPick={isVPick}
                           discount={product.discount}
                           href={productHref}
