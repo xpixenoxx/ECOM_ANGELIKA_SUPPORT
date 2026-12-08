@@ -194,13 +194,6 @@ const staticPagesList: StaticPageMeta[] = [
     description: 'Hero spread, Vidhya founder note & house ethos — changes sync live with Homepage Brand Story',
   },
   {
-    id: 'designer-vidhya-page',
-    name: 'Meet Designer Vidhya',
-    path: '/about/vidhya',
-    category: 'Brand Heritage',
-    description: 'Creative director profile, boutique heritage, and styling philosophy',
-  },
-  {
     id: 'vidhyas-picks-page',
     name: "Vidhya's Picks Editorial Page",
     path: '/vidhyas-picks',

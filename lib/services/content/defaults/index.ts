@@ -3122,7 +3122,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         experience: 'Curating pure handloom weaves since 2018',
         avatar: '/images/about/vidhya-profile.jpg',
         storyLinkText: 'Meet Vidhya →',
-        storyLinkHref: '/about/vidhya',
+        storyLinkHref: '/about',
       },
     },
     concierge: {
@@ -3741,7 +3741,6 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
         title: 'About Angelika',
         links: [
           { label: 'Our Story', href: '/about' },
-          { label: 'Meet Designer Vidhya', href: '/about/vidhya' },
           { label: 'Angelika on Instagram', href: 'https://www.instagram.com/angelika_fashions?cnvx=NzBlcmx5c29hdzA5', external: true },
           { label: 'The Edit', href: '/vidhyas-picks' },
           { label: 'New Arrivals', href: '/new-arrivals' },

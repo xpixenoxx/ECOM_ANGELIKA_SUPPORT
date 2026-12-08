@@ -302,7 +302,7 @@ const defaultNavigation: NavItem[] = [
           links: [
             { label: 'Limited Edition Collections', href: '/new-arrivals' },
             { label: 'Custom Tailoring & Sizing', href: '/size-guide' },
-            { label: 'Styling Consultation', href: '/about/vidhya' },
+            { label: 'Styling Consultation', href: '/about' },
           ],
         },
       ],

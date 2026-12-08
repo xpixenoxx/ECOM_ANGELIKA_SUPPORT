@@ -504,7 +504,12 @@ function VidhyasPicksContent({ initialContent }: { initialContent?: VidhyasPicks
               </div>
               {header.founder?.storyLinkText && (
                 <Link
-                  href={header.founder.storyLinkHref || '/about/vidhya'}
+                  href={
+                    header.founder.storyLinkHref &&
+                    header.founder.storyLinkHref !== '/about/vidhya'
+                      ? header.founder.storyLinkHref
+                      : '/about'
+                  }
                   className="text-[11px] sm:text-xs font-semibold text-[#74590E] hover:text-[var(--color-ink)] transition-colors whitespace-nowrap shrink-0 pl-2"
                 >
                   {header.founder.storyLinkText}
