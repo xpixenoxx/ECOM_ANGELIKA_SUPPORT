@@ -1,3 +1,6 @@
+export const runtime = 'edge';
+export const dynamic = 'force-dynamic';
+
 import type { MetadataRoute } from 'next';
 import { createPublicClient } from '@/lib/supabase/server';
 import { hasValidSupabaseConfig } from '@/lib/env';
@@ -18,7 +21,6 @@ const STATIC_ROUTES: Array<{ path: string; changeFrequency: 'daily' | 'weekly' |
   { path: '/shipping', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/returns', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/wholesale', changeFrequency: 'monthly', priority: 0.6 },
-  { path: '/track-order', changeFrequency: 'monthly', priority: 0.5 },
   { path: '/privacy', changeFrequency: 'monthly', priority: 0.3 },
   { path: '/terms', changeFrequency: 'monthly', priority: 0.3 },
   { path: '/accessibility', changeFrequency: 'monthly', priority: 0.3 },
@@ -42,27 +44,53 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     const supabase = createPublicClient();
-    const [{ data: categories }, { data: products }] = await Promise.all([
+    const [{ data: categories }, { data: products }, { data: collectionsBlock }] = await Promise.all([
       supabase
         .from('categories')
-        .select('slug, updated_at')
+        .select('id, slug, updated_at')
         .eq('is_active', true)
         .order('sort_order', { ascending: true }),
       supabase
         .from('products')
-        .select('slug, updated_at')
+        .select('category_id, slug, updated_at')
         .eq('is_active', true)
         .order('updated_at', { ascending: false })
         .limit(1000),
+      supabase
+        .from('content_blocks')
+        .select('content')
+        .eq('key', 'homepage-collections')
+        .maybeSingle(),
     ]);
 
+    const activeCategoryIds = new Set<string>();
+    for (const prod of products || []) {
+      if (prod.category_id) {
+        activeCategoryIds.add(prod.category_id);
+      }
+    }
+
     for (const cat of categories || []) {
-      if (!cat.slug) continue;
+      if (!cat.slug || !activeCategoryIds.has(cat.id)) continue;
       entries.push({
         url: `${baseUrl}/shop/${encodeURIComponent(cat.slug)}`,
         lastModified: cat.updated_at ? new Date(cat.updated_at) : now,
         changeFrequency: 'daily',
         priority: 0.85,
+      });
+    }
+
+    const hcContent = collectionsBlock?.content as {
+      sections?: Array<{ id?: string; enabled?: boolean; items?: unknown[] }>;
+    } | null;
+    for (const section of hcContent?.sections || []) {
+      if (!section?.id || section.enabled === false) continue;
+      if (!Array.isArray(section.items) || section.items.length === 0) continue;
+      entries.push({
+        url: `${baseUrl}/collections/${encodeURIComponent(section.id)}`,
+        lastModified: now,
+        changeFrequency: 'weekly',
+        priority: 0.8,
       });
     }
 
