@@ -1719,7 +1719,6 @@ export async function updateSectionContent(
       safeRevalidatePath('/shop/lehengas');
       safeRevalidatePath('/shop/sarees');
       safeRevalidatePath('/shop/dupattas');
-      safeRevalidatePath('/sale');
       safeRevalidatePath('/privacy');
       safeRevalidatePath('/terms');
       safeRevalidatePath('/cookies');

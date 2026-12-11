@@ -312,7 +312,6 @@ export default function CouponsClient({ initialCoupons, customers = [] }: Props)
               storefrontImpact="Directly validated and applied in the cart drawer promo field and checkout coupon box (/checkout)."
               targets={[
                 { name: 'Storefront Checkout', path: '/checkout', description: 'Coupon redemption field' },
-                { name: 'Sale & Festive Page', path: '/sale', description: 'Seasonal promotional deals' },
               ]}
             />
           </div>

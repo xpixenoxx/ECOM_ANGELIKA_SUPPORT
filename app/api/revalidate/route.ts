@@ -8,7 +8,7 @@ import { getOptionalEnv } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
 
-const REVALIDATE_PATHS = ['/', '/shop', '/new-arrivals', '/sale', '/vidhyas-picks'];
+const REVALIDATE_PATHS = ['/', '/shop', '/new-arrivals', '/vidhyas-picks'];
 const CATEGORY_SLUGS = ['kurtis', 'sarees', 'lehengas', 'salwars', 'dupattas'];
 
 export async function POST(request: NextRequest) {

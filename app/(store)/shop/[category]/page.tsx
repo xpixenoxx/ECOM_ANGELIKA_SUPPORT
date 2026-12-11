@@ -254,19 +254,6 @@ export default async function CategoryPage({
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     } as any;
-  } else if (!category && categorySlug === 'sale') {
-    category = {
-      id: 'cat-sale',
-      name: 'Sale & Special Edits',
-      slug: 'sale',
-      description: 'Seasonal luxury markdowns on selected handcrafted styles.',
-      parent_id: null,
-      image_url: '/images/hero-bg.jpg',
-      sort_order: 8,
-      is_active: true,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    } as any;
   } else if (!category) {
     notFound();
   }

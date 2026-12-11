@@ -363,53 +363,6 @@ const defaultNavigation: NavItem[] = [
       },
     },
   },
-  {
-    label: 'Sale',
-    href: '/sale',
-    children: [
-      { label: 'All Sale Items', href: '/sale' },
-      { label: 'Kurtis on Sale', href: '/shop/kurtis' },
-      { label: 'Salwar Sets on Sale', href: '/shop/salwars' },
-      { label: 'Sarees on Sale', href: '/shop/sarees' },
-    ],
-    megaMenu: {
-      columns: [
-        {
-          title: 'Curated Deals',
-          links: [
-            { label: 'Kurtis with Savings', href: '/shop/kurtis' },
-            { label: 'Salwar & Palazzo Suits', href: '/shop/salwars' },
-            { label: 'Handwoven Sarees', href: '/shop/sarees' },
-            { label: 'Festive Lehengas', href: '/shop/lehengas' },
-          ],
-        },
-        {
-          title: 'Special Discounts',
-          links: [
-            { label: 'Up to 25% Off Kurtis', href: '/shop/kurtis' },
-            { label: 'Up to 20% Off Festive Wear', href: '/sale' },
-            { label: 'End of Season Clearance', href: '/sale' },
-            { label: 'Complete Wardrobe Sets', href: '/shop' },
-          ],
-        },
-        {
-          title: 'Customer Perks',
-          links: [
-            { label: 'Free Insured Express Shipping', href: '/shipping' },
-            { label: '15-Day Easy Exchanges', href: '/returns' },
-            { label: 'WhatsApp Concierge', href: '/contact' },
-          ],
-        },
-      ],
-      featured: {
-        image: '/images/collection-sale.jpg',
-        title: 'Festive Season Clearance',
-        description: 'Enjoy exclusive savings on timeless luxury Indian ethnic silhouettes.',
-        href: '/sale',
-        cta: 'Shop Sale',
-      },
-    },
-  },
 ];
 
 export { defaultNavigation };

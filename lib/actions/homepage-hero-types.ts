@@ -112,7 +112,6 @@ export const defaultHeroData: HomepageHeroData = {
     { label: 'SAREES', href: '/shop/sarees', is_active: true },
     { label: 'DUPATTAS', href: '/shop/dupattas', is_active: true },
     { label: 'NEW ARRIVALS', href: '/new-arrivals', is_active: true },
-    { label: 'SALE', href: '/sale', is_active: true },
   ],
   badgeText: 'A N G E L I K A',
   badgeTagline: 'Tradition in Every Thread',

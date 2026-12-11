@@ -154,13 +154,6 @@ const staticPagesList: StaticPageMeta[] = [
     description: 'Editorial masthead, unified curated picks catalog, styling concierge, and SEO',
   },
   {
-    id: 'sale-page',
-    name: 'Sale & Festive Offers Page',
-    path: '/sale',
-    category: 'Catalog',
-    description: 'Seasonal promotions, festival discounts, and clearance collections',
-  },
-  {
     id: 'size-guide-page',
     name: 'Garment Size Guide',
     path: '/size-guide',

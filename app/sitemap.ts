@@ -10,7 +10,6 @@ const STATIC_ROUTES: Array<{ path: string; changeFrequency: 'daily' | 'weekly' |
   { path: '', changeFrequency: 'daily', priority: 1.0 },
   { path: '/shop', changeFrequency: 'daily', priority: 0.9 },
   { path: '/new-arrivals', changeFrequency: 'daily', priority: 0.9 },
-  { path: '/sale', changeFrequency: 'daily', priority: 0.85 },
   { path: '/vidhyas-picks', changeFrequency: 'weekly', priority: 0.85 },
   { path: '/about', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/size-guide', changeFrequency: 'monthly', priority: 0.65 },
